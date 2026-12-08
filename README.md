@@ -1,11 +1,28 @@
 # Arke-Delivery-Telegram-Bot
 
-A Telegram-based delivery bot that allows users to select pickup and drop-off locations, automatically calculates delivery costs based on the selected locations, and streamlines the delivery process from pickup to drop-off.
+A Telegram-based delivery bot for selecting pickup and drop-off locations, calculating the approved delivery price, and submitting delivery requests.
 
-## Project documentation
+## Getting started
 
-- [Project Charter](docs/project-charter.md) — project goal, objectives, scope, deliverables, success criteria, stakeholders, and pending decisions.
-- [Initial Requirements](docs/initial-requirements.md) — initial user journey, functional and non-functional requirements, acceptance criteria, and test scenarios.
-- [Development Workflow](docs/development-workflow.md) — how the team will use GitHub Issues, branches, pull requests, reviews, and the definition of done.
+Requirements: Python 3.12+ and uv.
 
-The project documents are a working baseline. Business details such as approved locations, pricing rules, and delivery handoff must be confirmed with the relevant stakeholder before implementation is finalized.
+1. Install dependencies: `uv sync`
+2. Copy `.env.example` to `.env` and set `BOT_TOKEN`.
+3. Run tests: `uv run pytest`
+4. Run lint: `uv run ruff check .`
+5. Start the bot: `uv run python -m main`
+
+Commit the generated `uv.lock` file. Never commit your real `.env` or bot token.
+
+## Documentation
+
+- [Project charter](docs/project-charter.md)
+- [Initial requirements](docs/initial-requirements.md)
+- [Development workflow](docs/development-workflow.md)
+- [Architecture and starting point](docs/architecture.md)
+- [Shared contracts](docs/shared-contracts.md)
+- [Stack and tooling guide (uv, pip, pyproject.toml)](docs/stack-and-tooling.md)
+- [Developer onboarding](docs/developer-onboarding.md)
+- [Implementation plan](docs/implementation-plan.md)
+
+Business details such as approved locations, pricing, and request handoff must be confirmed by the business representative before implementation is finalized.
