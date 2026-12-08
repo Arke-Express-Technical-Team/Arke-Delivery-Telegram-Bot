@@ -10,9 +10,9 @@ Requirements: Python 3.12+ and uv.
 2. Copy `.env.example` to `.env` and set `BOT_TOKEN`.
 3. Run tests: `uv run pytest`
 4. Run lint: `uv run ruff check .`
-5. Start the bot: `uv run python -m main`
+5. Start the bot: `uv run python src/main.py`
 
-Commit the generated `uv.lock` file. Never commit your real `.env` or bot token.
+Generate and commit `uv.lock` after dependency resolution so the team and CI use the same versions. Never commit your real `.env` or bot token.
 
 ## Documentation
 
@@ -21,8 +21,8 @@ Commit the generated `uv.lock` file. Never commit your real `.env` or bot token.
 - [Development workflow](docs/development-workflow.md)
 - [Architecture and starting point](docs/architecture.md)
 - [Shared contracts](docs/shared-contracts.md)
-- [Stack and tooling guide (uv, pip, pyproject.toml)](docs/stack-and-tooling.md)
+- [Stack and tooling guide: uv, pip, and pyproject.toml](docs/stack-and-tooling.md)
 - [Developer onboarding](docs/developer-onboarding.md)
 - [Implementation plan](docs/implementation-plan.md)
 
-Business details such as approved locations, pricing, and request handoff must be confirmed by the business representative before implementation is finalized.
+Approved locations, pricing, and request handoff must be confirmed by the business representative before implementation is finalized.
