@@ -8,4 +8,6 @@ router = Router(name="start")
 
 @router.message(CommandStart())
 async def start_handler(message: Message) -> None:
-    await message.answer("Welcome to Arke Express delivery. Start a delivery request from the menu.")
+    await message.answer(
+        "Welcome to Arke Express delivery. Start a delivery request from the menu."
+    )
