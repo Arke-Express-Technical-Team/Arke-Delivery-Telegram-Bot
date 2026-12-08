@@ -9,7 +9,7 @@
 
 ## Logging
 
-- Use a module-level logger: `logging.getLogger(__name__`.
+- Use a module-level logger: `logging.getLogger(__name__)`.
 - Use INFO for lifecycle milestones, WARNING for recoverable unexpected conditions, and ERROR/exception logging for failures that prevent an operation.
 - Prefer structured context in the log message, such as request ID, Telegram update ID, or module operation, where available.
 - Never log `BOT_TOKEN`, environment contents, full secrets, or unnecessary customer personal data.
