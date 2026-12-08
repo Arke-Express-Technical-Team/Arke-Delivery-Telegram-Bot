@@ -1,0 +1,1 @@
+"""Persistence adapters implement repository contracts."""
