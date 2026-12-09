@@ -8,6 +8,7 @@ from enum import StrEnum
 class Location:
     id: str
     name: str
+    requires_manual_arrangement: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +22,10 @@ class DeliveryRequest:
     pickup: Location
     dropoff: Location
     price: PricingResult
+
+
+class ManualArrangementRequiredError(Exception):
+    """Raised when a location requires direct coordination with the owner."""
 
 
 class RequestStatus(StrEnum):
