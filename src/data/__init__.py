@@ -1,0 +1,1 @@
+"""Central project data and configuration."""
