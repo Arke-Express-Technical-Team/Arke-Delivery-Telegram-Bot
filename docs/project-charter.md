@@ -25,12 +25,16 @@ Provide a simple and reliable Telegram interface through which a customer can su
 ### In scope for the initial release
 
 - Telegram bot entry point and user interaction.
-- Selection or entry of approved pickup and drop-off locations.
+- Selection of owner-approved pickup locations.
+- Handling of the Other pickup option through direct owner contact on Telegram.
+- Selection or entry of approved drop-off locations once confirmed.
 - Delivery price calculation based on the approved location pricing rules.
 - Collection of delivery details required by the business.
 - Summary and confirmation of a delivery request.
 - Basic handling of invalid input and recoverable errors.
 - Documentation, testing, and setup instructions.
+
+The confirmed pickup options are Female Halls, Chapel, Male Halls, Cafe 1 and 2, CMSS, and Other. The list is maintained centrally in src/data/locations/approved_pickup_locations.py. Other requires manual arrangement with the owner and is not processed as a normal delivery request.
 
 ### Out of scope unless approved
 
@@ -56,6 +60,8 @@ Any change to this scope should be discussed and agreed before implementation.
 The initial release will be considered ready for review when:
 
 - A user can complete the defined delivery request flow in Telegram.
+- The bot presents the approved pickup options from the central data source.
+- Selecting Other directs the user to contact the owner and does not continue normal price calculation.
 - The bot calculates the correct price for the approved pickup/drop-off combinations.
 - The bot clearly displays the selected locations and calculated cost before confirmation.
 - Invalid or unsupported selections are handled with understandable feedback.
@@ -75,10 +81,11 @@ Specific individual assignments will be tracked through GitHub Issues.
 
 The following must be confirmed by the business representative before the related implementation is finalized:
 
-- Approved pickup and drop-off locations.
+- Approved drop-off locations and whether they use the same list as pickup.
 - Pricing table or pricing formula, including any special cases.
 - Required customer and delivery details.
-- What happens after a request is confirmed (for example, who receives it and how it is processed).
+- Owner Telegram username/link if the bot should provide a clickable DM button.
+- What happens after a normal request is confirmed (for example, who receives it and how it is processed).
 - Whether users may cancel or edit a request.
 - Required delivery status updates and who is responsible for updating them.
 
@@ -86,11 +93,11 @@ The following must be confirmed by the business representative before the relate
 
 | Risk | Response |
 |---|---|
-| Pricing or location rules are unclear | Confirm and document the rules before implementing price calculation. |
+| Pricing or drop-off rules are unclear | Confirm and document the rules before implementing price calculation. |
 | Requirements change during development | Record changes and assess their impact on scope and tasks. |
 | Integration or configuration errors | Provide setup instructions and test the bot in a controlled environment. |
 | A task is blocked | Raise the issue early in GitHub Issues and request clarification or assistance. |
 
 ## 10. Approval
 
-This charter is a working project baseline. Business rules and pending decisions should be confirmed by the relevant stakeholder. Changes to objectives or scope should be agreed by the project team and stakeholder before being treated as requirements.
+This charter is a working project baseline. Confirmed pickup options are recorded above and in the central location data file. Other business rules and pending decisions should be confirmed by the relevant stakeholder. Changes to objectives or scope should be agreed by the project team and stakeholder before being treated as requirements.
