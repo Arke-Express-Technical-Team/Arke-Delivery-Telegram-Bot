@@ -14,7 +14,7 @@ This document defines the expected behavior of the Arke Delivery Telegram Bot, i
 6. The user confirms the request.
 7. The bot acknowledges the request and follows the agreed operational handoff.
 
-If the user selects **Other** as the pickup location, the bot must stop the normal request flow and ask the user to contact the owner directly through Telegram DM to arrange the pickup. The bot must not treat Other as a normal delivery location or attempt price calculation for it.
+If the user selects Other as the pickup location, the bot must stop the normal request flow and ask the user to contact the owner directly through Telegram DM to arrange the pickup.
 
 ## 2. Functional requirements
 
@@ -22,25 +22,21 @@ If the user selects **Other** as the pickup location, the bot must stop the norm
 
 The bot must provide a clear way for a user to begin a delivery request.
 
-**Acceptance criteria**
-- The user can start the request through the Telegram bot.
-- The bot explains what information is needed next.
-
 ### FR-02: Select pickup location
 
 The bot must present the approved pickup options from the central location data source.
 
-**Confirmed pickup options**
-- Female Halls
-- Chapel
-- Male Halls
-- Cafe 1 and 2
-- CMSS
-- Other
+**Confirmed pickup options (15 individual locations)**
+
+- Female halls: Deborah, Lydia, Dorcas, Mary.
+- Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
+- Other: Chapel, Cafe 1 and 2, CMSS, Other.
 
 **Acceptance criteria**
-- The five approved service locations and the Other option are displayed.
-- The bot uses the central location data source; handlers must not maintain their own duplicate lists.
+
+- Each hall appears as an individual selectable location, not as a generic Female Halls or Male Halls option.
+- The bot uses the central location data source; handlers must not maintain duplicate lists.
+- Location records expose their classification through the shared Location model.
 - Selecting Other stops the normal delivery flow and displays the owner-contact instruction.
 - Other is not passed to pricing or used to create a normal delivery request.
 - Invalid pickup IDs are rejected.
@@ -49,56 +45,39 @@ The bot must present the approved pickup options from the central location data 
 
 The bot must allow the user to select or enter a valid drop-off location according to the confirmed drop-off requirements.
 
-**Acceptance criteria**
-- The bot retains the user's pickup selection while collecting the drop-off.
-- Unsupported or invalid drop-off locations receive clear feedback.
-
-The confirmed pickup list applies to pickup locations. Do not assume it is also the approved drop-off list. The destination names present in the pricing data are route identifiers and do not establish the complete drop-off selection catalogue.
+The confirmed pickup list does not automatically define the approved drop-off list. The destination names present in the pricing data are route identifiers and do not establish the complete drop-off selection catalogue.
 
 ### FR-04: Retrieve delivery cost
 
-The bot must retrieve the delivery cost based on the selected pickup and drop-off locations and the approved pricing data.
+The bot must retrieve the delivery cost based on the selected pickup and drop-off locations and approved pricing data.
 
-**Confirmed price combinations**
-- Chapel -> Deborah: ₦800
-- Chapel -> Lydia: ₦800
-- Chapel -> Mary: ₦800
-- Chapel -> Dorcas: ₦850
-- Chapel -> John: ₦900
-- Chapel -> Peter: ₦900
-- Chapel -> Joseph: ₦900
-- Chapel -> Joshua: ₦900
-- Chapel -> Paul: ₦900
-- Chapel -> Daniel: ₦950
-- Female Halls -> Female Halls: ₦700
-- Male Halls -> Male Halls: ₦800
-- Female Halls -> Male Halls: ₦850
-- Male Halls -> Female Halls: ₦850
+**Confirmed pricing behavior**
+
+- Chapel to Deborah: ₦800; Lydia: ₦800; Mary: ₦800; Dorcas: ₦850.
+- Chapel to John, Peter, Joseph, Joshua, Paul: ₦900 each; Daniel: ₦950.
+- Female-hall to female-hall: ₦700.
+- Male-hall to male-hall: ₦800.
+- Female-hall to male-hall: ₦850.
+- Male-hall to female-hall: ₦850.
+
+The hall-to-hall amounts apply by hall category, regardless of which individual halls are selected. These are the existing owner-confirmed group prices, not newly invented per-hall prices.
 
 **Acceptance criteria**
-- The lookup uses the exact selected pickup and drop-off IDs.
-- The returned price matches the configured price for the selected combination.
-- A missing or unsupported combination returns no price and is handled with clear feedback.
+
+- The lookup uses the selected pickup and drop-off locations.
+- For hall-to-hall routes, the service resolves the selected halls to their categories and uses the matching confirmed category-pair price.
+- The returned price matches the configured amount.
+- A missing or unsupported combination returns no price.
 - The bot must not infer a reverse route, use a default fee, or fabricate a price.
 - A location marked as requiring manual arrangement is rejected before price calculation.
 
 ### FR-05: Review and confirm request
 
-The bot must show the user a summary before the request is submitted.
-
-**Acceptance criteria**
-- The summary includes pickup, drop-off, and retrieved cost.
-- The user can confirm or return to correct the selection, subject to the final interaction design.
-- The bot acknowledges a confirmed request.
+The bot must show the user a summary before the request is submitted. The final interaction and operational handoff remain subject to the outstanding business decisions.
 
 ### FR-06: Handle errors and unexpected input
 
-The bot must provide useful feedback when a user enters invalid information or an operation cannot be completed.
-
-**Acceptance criteria**
-- The bot does not silently fail during the core flow.
-- The user receives a clear next step when possible.
-- Technical errors are logged without exposing secrets or sensitive configuration.
+The bot must provide useful feedback when a user enters invalid information or an operation cannot be completed. Technical errors must be logged without exposing secrets or sensitive configuration.
 
 ## 3. Non-functional requirements
 
@@ -106,33 +85,15 @@ The bot must provide useful feedback when a user enters invalid information or a
 - **Reliability:** The core request flow should work consistently for valid inputs.
 - **Maintainability:** Pickup locations and pricing data should be easy to update without rewriting service logic.
 - **Security:** Bot tokens and other secrets must be stored in environment variables or an approved secret store, never committed to the repository.
-- **Testability:** Core location validation and price lookup should be covered by automated tests.
 - **Documentation:** Developers should be able to install, configure, and run the project from the repository instructions.
 
 ## 4. Business rules still requiring confirmation
 
-The following items must not be invented in code:
-- Complete approved drop-off locations and whether they follow the same list as pickup.
-- Additional routes or pricing exceptions beyond the 14 combinations currently supplied.
-- Whether pickup and drop-off may be the same location when that exact pair has no configured fee.
-- Required customer details (for example, name, contact, item description, or recipient information).
-- Owner Telegram username/link, if the bot should provide a clickable DM button rather than text instructions.
-- Delivery request recipient and processing workflow after a normal request is confirmed.
-- Request cancellation or editing rules.
-- Statuses and status-update responsibilities.
+Do not invent the complete approved drop-off catalogue, additional routes or pricing exceptions, same-location behavior where no fee is configured, required customer details, owner Telegram username/link, request recipient and handoff, cancellation/editing rules, or request-status responsibilities.
 
-## 5. Initial test scenarios
+## 5. Test scenarios
 
-- Each approved pickup option is returned by the location service.
-- Other is marked as requiring manual arrangement.
-- Selecting Other produces the owner-contact instruction and does not continue normal request preparation.
-- An unknown pickup ID is rejected.
-- Each of the 14 confirmed pricing pairs returns its configured fee.
-- A location pair with no configured price returns None.
-- A manual-arrangement location cannot be priced, even if a matching mapping is injected.
-- User changes a selection before confirmation.
-- User confirms a request and receives an acknowledgement.
-- Unexpected input during each major step.
+The scaffold stage contains documentation of test scenarios only. See docs/testing-scenarios.md for expected cases and outcomes. No executable test code is included in this scaffold.
 
 ## 6. Requirement changes
 
