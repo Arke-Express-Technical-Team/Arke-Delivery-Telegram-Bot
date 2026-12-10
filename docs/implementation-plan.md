@@ -4,30 +4,31 @@
 
 - Establish uv/Python project configuration and directory layout.
 - Add settings, logging, bot entry point, and router registration.
-- Define shared models and module interfaces.
-- Add the centrally maintained approved pickup options and manual-arrangement behavior for Other.
-- Add central pricing data for the exact pickup/drop-off combinations confirmed by the owner.
-- Implement PricingService as a reusable exact-pair lookup with no fallback price.
-- Add unit tests for configured routes, missing routes, and manual-arrangement locations.
+- Define shared models and module interfaces, including LocationCategory.
+- Maintain all 15 approved pickup options in one central catalogue, with the ten halls represented individually.
+- Add location-service methods for category lists, classification, lookup, and existence checks.
+- Preserve manual-arrangement behavior for Other.
+- Keep central pricing data limited to owner-confirmed amounts. Resolve individual hall selections through the existing confirmed hall-category prices.
+- Document expected test scenarios and outcomes in docs/testing-scenarios.md.
+- Do not add executable test files or a pytest CI step during the scaffold stage.
 - Add a minimal start handler and architecture/stack/onboarding documentation.
 
 ## Phase 2 — Business data and request flow
 
-The current price list confirms Chapel-to-named-destination fees and four hall-to-hall fees. These are maintained in src/data/pricing/delivery_prices.py. The pickup options remain maintained in src/data/locations/approved_pickup_locations.py.
-
 - Implement the Telegram FSM for pickup and drop-off.
 - Render pickup options from LocationProvider; do not hardcode a second list in the keyboard.
+- Use LocationCategory to group or classify hall selections where the conversation requires it.
 - When Other is selected, display the owner-contact instruction and end the normal request flow.
 - Confirm and implement the complete approved drop-off selection catalogue; the names in the pricing table are not, by themselves, a complete catalogue.
-- Use PricingProvider.calculate(pickup, dropoff) to retrieve the exact configured fee.
+- Use PricingProvider.calculate(pickup, dropoff) to retrieve the configured fee.
 - Treat None as an unsupported/unpriced route and show a clear response; do not estimate or substitute a fee.
 - Confirm any additional routes or pricing exceptions with the owner before adding them.
 - Implement request persistence based on the agreed storage choice.
-- Add conversation integration tests.
+- Use docs/testing-scenarios.md as the behavior checklist when implementation testing is authorized in a later stage.
 
 ## Phase 3 — Integration and release readiness
 
 - Integrate feature modules against shared contracts.
 - Add expected operational error handling and observability.
-- Run unit/integration tests and controlled Telegram test.
+- Validate the implemented behavior against the documented scenarios when executable testing is introduced.
 - Review setup instructions and known limitations.

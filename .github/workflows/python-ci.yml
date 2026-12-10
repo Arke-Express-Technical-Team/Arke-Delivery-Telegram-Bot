@@ -2,9 +2,9 @@ name: Python CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/modular-hall-location-classification]
   pull_request:
-    branches: [main]
+    branches: [main, feat/project-scaffold-shared-contracts]
 
 permissions:
   contents: read
@@ -29,8 +29,6 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-groups
 
-      - name: Run tests
-        run: uv run pytest
-
+      # Scaffold stage: executable tests are intentionally not part of CI.
       - name: Run lint
         run: uv run ruff check .

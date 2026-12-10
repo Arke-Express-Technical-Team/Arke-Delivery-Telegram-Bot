@@ -1,17 +1,15 @@
-"""Owner-confirmed delivery fees keyed by (pickup_id, dropoff_id).
+"""Owner-confirmed fees keyed by (pickup_id, dropoff_id).
 
-Keep this business data separate from PricingService. Add a route only after
-the owner confirms its fee; an absent route is intentionally unpriced.
+Hall-to-hall keys use the category identifiers female_halls and male_halls.
+PricingService maps individual hall locations to these confirmed groups.
+Add a route only after the owner confirms its fee.
 """
 from decimal import Decimal
 
 from models.delivery import PricingResult
 
-# IDs correspond to Location.id values. Destination IDs such as "deborah"
-# are pricing destination identifiers; this file does not define the drop-off
-# selection catalogue.
 DELIVERY_PRICES: dict[tuple[str, str], PricingResult] = {
-    # Chapel pickup
+    # Chapel pickup to individual named hall destinations
     ("chapel", "deborah"): PricingResult(amount=Decimal("800")),
     ("chapel", "lydia"): PricingResult(amount=Decimal("800")),
     ("chapel", "mary"): PricingResult(amount=Decimal("800")),
@@ -22,7 +20,7 @@ DELIVERY_PRICES: dict[tuple[str, str], PricingResult] = {
     ("chapel", "joshua"): PricingResult(amount=Decimal("900")),
     ("chapel", "paul"): PricingResult(amount=Decimal("900")),
     ("chapel", "daniel"): PricingResult(amount=Decimal("950")),
-    # Hall-to-hall deliveries
+    # Confirmed hall-category to hall-category fees
     ("female_halls", "female_halls"): PricingResult(amount=Decimal("700")),
     ("male_halls", "male_halls"): PricingResult(amount=Decimal("800")),
     ("female_halls", "male_halls"): PricingResult(amount=Decimal("850")),
