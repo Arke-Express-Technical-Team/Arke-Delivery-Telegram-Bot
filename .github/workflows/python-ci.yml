@@ -2,7 +2,7 @@ name: Python CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/modular-hall-location-classification]
   pull_request:
     branches: [main, feat/project-scaffold-shared-contracts]
 
