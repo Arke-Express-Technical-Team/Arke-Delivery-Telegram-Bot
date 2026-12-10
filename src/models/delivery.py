@@ -4,10 +4,17 @@ from decimal import Decimal
 from enum import StrEnum
 
 
+class LocationCategory(StrEnum):
+    FEMALE_HALL = "female_hall"
+    MALE_HALL = "male_hall"
+    OTHER = "other"
+
+
 @dataclass(frozen=True, slots=True)
 class Location:
     id: str
     name: str
+    category: LocationCategory = LocationCategory.OTHER
     requires_manual_arrangement: bool = False
 
 
