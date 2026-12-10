@@ -4,7 +4,6 @@ from collections.abc import Mapping
 from data.pricing.delivery_prices import DELIVERY_PRICES
 from models.delivery import Location, LocationCategory, PricingResult
 
-
 _HALL_PRICE_IDS = {
     LocationCategory.FEMALE_HALL: "female_halls",
     LocationCategory.MALE_HALL: "male_halls",
