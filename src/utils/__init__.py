@@ -1,1 +1,4 @@
-"""Reusable utility functions that support multiple application packages without owning business rules."""
+"""Reusable helpers shared across application packages.
+
+Utilities support common technical tasks without owning business rules.
+"""
