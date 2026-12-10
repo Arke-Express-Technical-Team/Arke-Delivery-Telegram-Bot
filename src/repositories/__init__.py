@@ -1,1 +1,1 @@
-"""Persistence adapters implement repository contracts."""
+"""Persistence adapters for storing and retrieving application data."""
