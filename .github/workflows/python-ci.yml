@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, feat/project-scaffold-shared-contracts]
 
 permissions:
   contents: read
