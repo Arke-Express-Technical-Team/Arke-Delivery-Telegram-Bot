@@ -1,9 +1,8 @@
 """Look up owner-approved delivery fees without Telegram dependencies."""
 from collections.abc import Mapping
 
-from data.pricing.delivery_prices import DELIVERY_PRICES
-
 from models.delivery import Location, LocationCategory, PricingResult
+from data.pricing.delivery_prices import DELIVERY_PRICES
 
 
 _HALL_PRICE_IDS = {
