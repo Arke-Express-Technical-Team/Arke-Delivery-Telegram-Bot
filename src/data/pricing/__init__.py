@@ -1,1 +1,1 @@
-"""Owner-confirmed delivery pricing data."""
+"""Owner-confirmed delivery fee data used for supported pickup and drop-off routes."""
