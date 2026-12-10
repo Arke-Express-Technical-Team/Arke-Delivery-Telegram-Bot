@@ -8,6 +8,12 @@
 - **Application/domain exception**: raise a named exception when an operation cannot proceed. Keep exception messages suitable for internal handling; avoid including credentials or unnecessary personal data.
 - **Infrastructure failure**: database, network, or Telegram API failures should be logged with exception context and handled at the boundary where retry/fallback is meaningful. Do not silently replace failures with fake successful values.
 
+## Pricing outcomes
+
+PricingService performs an exact lookup using the pair (pickup.id, dropoff.id). It returns None when that pair is absent from src/data/pricing/delivery_prices.py. None is an expected business outcome, not a system failure. The caller must not substitute a default, estimated, reverse-direction, or previously cached fee.
+
+Locations marked requires_manual_arrangement are not eligible for normal pricing. DeliveryService raises ManualArrangementRequiredError before invoking the pricing provider; PricingService also returns None if called directly with such a location. This second check protects the pricing boundary from accidental direct use.
+
 ## Logging
 
 - Use a module-level logger: logging.getLogger(__name__).
@@ -51,10 +57,12 @@ A centralized error handler is a suitable place for a final safety net; it does 
 ## Testing
 
 Test expected business outcomes separately from raised infrastructure failures. Assert that:
-
 - Invalid input receives a helpful correction message.
 - Selecting Other shows the owner-contact instruction and stops normal request preparation.
 - Manual-arrangement locations do not reach the pricing provider.
+- Configured location pairs return their exact Decimal fee.
+- Missing or unsupported pairs return None and never produce a fabricated amount.
+- A manual-arrangement location cannot be priced directly, even if a mapping entry exists.
 - Unexpected exceptions produce a generic user-facing message, while technical details are recorded in logs.
 - User-facing responses do not contain exception text or traceback details.
 - Errors do not create a successful delivery request or display an invented price.
