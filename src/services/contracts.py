@@ -10,7 +10,11 @@ class LocationProvider(Protocol):
 
 
 class PricingProvider(Protocol):
-    async def calculate(self, pickup: Location, dropoff: Location) -> PricingResult | None: ...
+    """Reusable exact-pair pricing contract shared by application components."""
+
+    async def calculate(self, pickup: Location, dropoff: Location) -> PricingResult | None:
+        """Return the configured fee, or None for an unsupported/manual route."""
+        ...
 
 
 class DeliveryRequestRepository(Protocol):
