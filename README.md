@@ -1,11 +1,50 @@
 # Arke-Delivery-Telegram-Bot
 
-A Telegram-based delivery bot that allows users to select pickup and drop-off locations, automatically calculates delivery costs based on the selected locations, and streamlines the delivery process from pickup to drop-off.
+A Telegram-based delivery bot for selecting pickup and drop-off locations, retrieving the approved delivery price, and submitting delivery requests.
 
-## Project documentation
+## Getting started
 
-- [Project Charter](docs/project-charter.md) — project goal, objectives, scope, deliverables, success criteria, stakeholders, and pending decisions.
-- [Initial Requirements](docs/initial-requirements.md) — initial user journey, functional and non-functional requirements, acceptance criteria, and test scenarios.
-- [Development Workflow](docs/development-workflow.md) — how the team will use GitHub Issues, branches, pull requests, reviews, and the definition of done.
+Requirements: Python 3.12+ and uv.
 
-The project documents are a working baseline. Business details such as approved locations, pricing rules, and delivery handoff must be confirmed with the relevant stakeholder before implementation is finalized.
+1. Install dependencies: uv sync
+2. Copy .env.example to .env and set BOT_TOKEN.
+3. Run lint: uv run ruff check .
+4. Start the bot: uv run python src/main.py
+
+Generate and commit uv.lock after dependency resolution so the team and CI use the same versions. Never commit your real .env or bot token.
+
+## Approved pickup locations
+
+The central catalogue in src/data/locations/approved_pickup_locations.py contains 15 individual options:
+
+- Female halls: Deborah, Lydia, Dorcas, Mary.
+- Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
+- Other approved locations: Chapel, Cafe 1 and 2, CMSS, Other.
+
+Each hall carries a category in the shared Location model. LocationService provides the full list, each category list, category lookup, and existence checks. Update the central catalogue rather than duplicating locations in handlers or other modules.
+
+Other is marked as requiring manual arrangement. It must stop the normal delivery flow and direct the customer to contact the owner through Telegram DM.
+
+## Delivery pricing
+
+Confirmed delivery fees are maintained separately in src/data/pricing/delivery_prices.py. Chapel-to-hall prices remain associated with the named destination IDs. Hall-to-hall prices use the confirmed female-hall/male-hall category combinations, so any individual halls in the same categories resolve against those existing group prices. No new price amounts are introduced.
+
+A route without a confirmed price remains unpriced. Do not assign an estimated or default amount. The destination names in the price data do not define the complete drop-off selection catalogue.
+
+## Scaffold testing policy
+
+This branch is a project scaffold. It contains no executable test files and no pytest CI step. The expected test cases and outcomes are documented in [Testing Scenarios](docs/testing-scenarios.md). Do not add test implementation at this stage.
+
+## Documentation
+
+- [Documentation guide](docs/README.md)
+- [Project charter](docs/project-charter.md)
+- [Initial requirements](docs/initial-requirements.md)
+- [Development workflow](docs/development-workflow.md)
+- [Architecture and starting point](docs/architecture.md)
+- [Shared contracts](docs/shared-contracts.md)
+- [Testing scenarios](docs/testing-scenarios.md)
+- [Stack and tooling guide](docs/stack-and-tooling.md)
+- [Developer onboarding](docs/developer-onboarding.md)
+- [Implementation plan](docs/implementation-plan.md)
+- [Error handling and logging conventions](docs/error-handling-and-logging.md)

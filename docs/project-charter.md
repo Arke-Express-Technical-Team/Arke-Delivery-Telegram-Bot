@@ -6,7 +6,7 @@
 **Project team:** Arke Express Technical Team  
 **Project status:** Initiation
 
-The project is to develop a Telegram-based delivery bot that enables users to select pickup and drop-off locations, automatically calculates the delivery cost from the selected locations, and supports the delivery process from pickup to drop-off.
+The project is to develop a Telegram-based delivery bot that enables users to select pickup and drop-off locations, automatically retrieves the delivery cost for the selected location combination, and supports the delivery process from pickup to drop-off.
 
 ## 2. Project goal
 
@@ -15,22 +15,35 @@ Provide a simple and reliable Telegram interface through which a customer can su
 ## 3. Objectives
 
 - Make the pickup and drop-off selection process clear and straightforward.
-- Calculate delivery costs using an approved pricing configuration.
+- Retrieve delivery costs from the owner-approved pricing configuration for supported location combinations.
 - Collect the information required to process a delivery request.
 - Provide clear confirmation and status information to users.
-- Build the bot in a maintainable way that the technical team can test and extend.
+- Build the bot in a maintainable way that the technical team can validate and extend.
 
 ## 4. Scope
 
 ### In scope for the initial release
 
 - Telegram bot entry point and user interaction.
-- Selection or entry of approved pickup and drop-off locations.
-- Delivery price calculation based on the approved location pricing rules.
+- Selection of owner-approved pickup locations.
+- Individual selection and classification of the ten approved halls.
+- Handling of the Other pickup option through direct owner contact on Telegram.
+- Selection or entry of approved drop-off locations once confirmed.
+- Delivery fee lookup using the approved pricing data.
 - Collection of delivery details required by the business.
 - Summary and confirmation of a delivery request.
 - Basic handling of invalid input and recoverable errors.
-- Documentation, testing, and setup instructions.
+- Documentation, validation scenarios, and setup instructions.
+
+The confirmed pickup catalogue contains 15 records and is maintained centrally in src/data/locations/approved_pickup_locations.py:
+
+- Female halls: Deborah, Lydia, Dorcas, Mary.
+- Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
+- Other locations: Chapel, Cafe 1 and 2, CMSS, Other.
+
+Each hall is an individual location with a hall category. Other requires manual arrangement with the owner and is not processed as a normal delivery request.
+
+The pricing data is maintained separately in src/data/pricing/delivery_prices.py. It contains the confirmed Chapel-to-named-destination and hall-category combinations. The four hall-to-hall fees continue to apply by category; no additional fee amounts are introduced by splitting the hall catalogue into individual records. A route without a confirmed price must not receive an estimated or default fee. The destination names in the pricing list do not define the complete drop-off selection catalogue.
 
 ### Out of scope unless approved
 
@@ -45,9 +58,9 @@ Any change to this scope should be discussed and agreed before implementation.
 ## 5. Expected deliverables
 
 1. A working Telegram delivery bot.
-2. A configurable and tested delivery pricing mechanism.
+2. A centrally configurable location catalogue and pricing lookup.
 3. A delivery request flow covering pickup, drop-off, price display, and request confirmation.
-4. Tests for the core user flow and price calculation.
+4. Validation of the core user flow and price lookup against documented scenarios.
 5. Setup, configuration, and usage documentation.
 6. A documented list of known limitations and future improvements.
 
@@ -56,17 +69,21 @@ Any change to this scope should be discussed and agreed before implementation.
 The initial release will be considered ready for review when:
 
 - A user can complete the defined delivery request flow in Telegram.
-- The bot calculates the correct price for the approved pickup/drop-off combinations.
-- The bot clearly displays the selected locations and calculated cost before confirmation.
+- The bot presents the 15 approved pickup options from the central data source.
+- Individual halls retain their identity and expose the correct female/male classification.
+- Selecting Other directs the user to contact the owner and does not continue normal price calculation.
+- The bot returns the configured fee for each supported pickup/drop-off combination.
+- An unsupported combination does not produce a fabricated price and receives clear feedback.
+- The bot clearly displays the selected locations and retrieved cost before confirmation.
 - Invalid or unsupported selections are handled with understandable feedback.
-- Core automated tests pass.
+- Implemented behavior is validated against the documented scenarios.
 - A team member can set up and run the project using the documentation.
 
 ## 7. Stakeholders and responsibilities
 
 - **Project stakeholder / business representative:** Confirms business rules, service locations, pricing, and operational requirements.
 - **Technical team lead:** Coordinates implementation, clarifies requirements, tracks progress, and reviews delivery against scope.
-- **Developers:** Implement assigned tasks, test their changes, and document relevant decisions.
+- **Developers:** Implement assigned tasks, validate their changes, and document relevant decisions.
 - **Reviewers:** Review pull requests for correctness, maintainability, and alignment with requirements.
 
 Specific individual assignments will be tracked through GitHub Issues.
@@ -75,10 +92,12 @@ Specific individual assignments will be tracked through GitHub Issues.
 
 The following must be confirmed by the business representative before the related implementation is finalized:
 
-- Approved pickup and drop-off locations.
-- Pricing table or pricing formula, including any special cases.
+- Complete approved drop-off selection catalogue and whether it is shared with pickup options.
+- Any additional delivery routes, fees, or pricing exceptions beyond the combinations in the current price list.
+- Whether pickup and drop-off may be the same location when no explicit fee is listed.
 - Required customer and delivery details.
-- What happens after a request is confirmed (for example, who receives it and how it is processed).
+- Owner Telegram username/link if the bot should provide a clickable DM button.
+- What happens after a normal request is confirmed (for example, who receives it and how it is processed).
 - Whether users may cancel or edit a request.
 - Required delivery status updates and who is responsible for updating them.
 
@@ -86,11 +105,12 @@ The following must be confirmed by the business representative before the relate
 
 | Risk | Response |
 |---|---|
-| Pricing or location rules are unclear | Confirm and document the rules before implementing price calculation. |
+| Pricing or drop-off rules are unclear | Confirm and document the rules before implementing price calculation. |
+| A selected route has no configured fee | Return an unavailable result and request clarification; do not estimate a fee. |
 | Requirements change during development | Record changes and assess their impact on scope and tasks. |
-| Integration or configuration errors | Provide setup instructions and test the bot in a controlled environment. |
+| Integration or configuration errors | Provide setup instructions and validate the bot in a controlled environment. |
 | A task is blocked | Raise the issue early in GitHub Issues and request clarification or assistance. |
 
 ## 10. Approval
 
-This charter is a working project baseline. Business rules and pending decisions should be confirmed by the relevant stakeholder. Changes to objectives or scope should be agreed by the project team and stakeholder before being treated as requirements.
+This charter is a working project baseline. Confirmed pickup options and the currently supplied pricing combinations are recorded above and in their respective central data files. Other business rules and pending decisions should be confirmed by the relevant stakeholder. Changes to objectives or scope should be agreed by the project team and stakeholder before being treated as requirements.

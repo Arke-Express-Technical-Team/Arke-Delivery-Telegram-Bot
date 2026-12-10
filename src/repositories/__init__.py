@@ -1,0 +1,1 @@
+"""Persistence adapters for storing and retrieving application data."""
