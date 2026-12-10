@@ -1,1 +1,4 @@
-"""Persistence adapters that implement repository contracts for storing and retrieving application data."""
+"""Persistence adapters implementing repository contracts for application data.
+
+This package isolates storage and retrieval details from domain and service logic.
+"""
