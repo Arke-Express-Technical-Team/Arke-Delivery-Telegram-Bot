@@ -1,1 +1,1 @@
-"""Owner-confirmed delivery pricing data."""
+"""Owner-confirmed delivery fee data for supported location combinations."""

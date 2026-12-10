@@ -1,0 +1,1 @@
+"""Application configuration, startup coordination, and runtime components."""
