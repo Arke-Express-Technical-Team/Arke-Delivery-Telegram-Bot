@@ -23,3 +23,6 @@ src = ["src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["bot", "core", "data", "models", "repositories", "services", "utils"]
