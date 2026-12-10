@@ -2,6 +2,7 @@
 from collections.abc import Mapping
 
 from data.pricing.delivery_prices import DELIVERY_PRICES
+
 from models.delivery import Location, LocationCategory, PricingResult
 
 
