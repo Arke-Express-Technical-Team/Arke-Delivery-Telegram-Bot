@@ -1,13 +1,27 @@
-"""Owner-approved pickup options.
+"""Owner-approved pickup locations and their classifications.
 
-Update this file when the owner approves a pickup-location change. Other is a
-manual-arrangement option, not a normal location for pricing or delivery requests.
+Update this file when the owner approves a location change. Other is a
+manual-arrangement option, not a normal location for pricing or delivery.
 """
-from models.delivery import Location
+from models.delivery import Location, LocationCategory
 
-FEMALE_HALLS = Location(id="female_halls", name="Female Halls")
+FEMALE_HALLS: tuple[Location, ...] = (
+    Location(id="deborah", name="Deborah", category=LocationCategory.FEMALE_HALL),
+    Location(id="lydia", name="Lydia", category=LocationCategory.FEMALE_HALL),
+    Location(id="dorcas", name="Dorcas", category=LocationCategory.FEMALE_HALL),
+    Location(id="mary", name="Mary", category=LocationCategory.FEMALE_HALL),
+)
+
+MALE_HALLS: tuple[Location, ...] = (
+    Location(id="joshua", name="Joshua", category=LocationCategory.MALE_HALL),
+    Location(id="john", name="John", category=LocationCategory.MALE_HALL),
+    Location(id="peter", name="Peter", category=LocationCategory.MALE_HALL),
+    Location(id="daniel", name="Daniel", category=LocationCategory.MALE_HALL),
+    Location(id="paul", name="Paul", category=LocationCategory.MALE_HALL),
+    Location(id="joseph", name="Joseph", category=LocationCategory.MALE_HALL),
+)
+
 CHAPEL = Location(id="chapel", name="Chapel")
-MALE_HALLS = Location(id="male_halls", name="Male Halls")
 CAFE_1_AND_2 = Location(id="cafe_1_and_2", name="Cafe 1 and 2")
 CMSS = Location(id="cmss", name="CMSS")
 OTHER = Location(
@@ -16,11 +30,15 @@ OTHER = Location(
     requires_manual_arrangement=True,
 )
 
-APPROVED_PICKUP_LOCATIONS: tuple[Location, ...] = (
-    FEMALE_HALLS,
+OTHER_LOCATIONS: tuple[Location, ...] = (
     CHAPEL,
-    MALE_HALLS,
     CAFE_1_AND_2,
     CMSS,
     OTHER,
+)
+
+APPROVED_PICKUP_LOCATIONS: tuple[Location, ...] = (
+    *FEMALE_HALLS,
+    *MALE_HALLS,
+    *OTHER_LOCATIONS,
 )
