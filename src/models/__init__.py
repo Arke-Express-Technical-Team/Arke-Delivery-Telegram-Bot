@@ -1,0 +1,1 @@
+"""Shared domain models and value types used by application components."""
