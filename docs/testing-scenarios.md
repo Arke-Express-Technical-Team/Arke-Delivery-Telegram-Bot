@@ -79,3 +79,14 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 - Confirm whether the new location has an approved fee before adding pricing data.
 - Update the relevant scenarios in this document and the shared-contract documentation.
 - Do not create duplicate location lists in handlers, keyboards, or feature modules.
+
+## 7. Delivery Request Repository
+
+| Scenario | Expected outcome |
+|---|---|
+| Save a valid delivery request | Returns a unique string ID (UUID format). |
+| Save multiple requests | Each request receives a distinct ID. |
+| Save fails due to storage error | `DeliveryRequestSaveError` is raised; original exception is chained as `__cause__`. |
+| Failed save is never reported as success | The repository does not return an ID when persistence fails. |
+
+*Retrieval scenarios are excluded pending explicit approval.*

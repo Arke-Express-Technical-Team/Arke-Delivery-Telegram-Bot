@@ -66,3 +66,19 @@ PricingProvider.calculate accepts the selected pickup and drop-off Location valu
 3. Update model/interface definitions and this document.
 4. Update the documented scenarios in docs/testing-scenarios.md.
 5. Notify dependent issue owners before merge.
+
+## Delivery Request Repository
+
+In src/services/contracts.py and src/repositories/delivery_request_repository.py:
+
+- `DeliveryRequestRepository.create(request) -> str`: Saves a delivery request and returns its unique identifier.
+- `DeliveryRequestSaveError`: Raised when persistence fails. Implementations must wrap underlying storage errors in this exception.
+- `InMemoryDeliveryRequestRepository`: Temporary in-memory implementation for development and testing. **Not for production use.** Must be replaced with a persistent database implementation after storage technology approval.
+
+### Contract-change procedure (addition)
+
+1. Explain why and which modules are affected in the GitHub issue/PR.
+2. Propose the smallest compatible change.
+3. Update model/interface definitions and this document.
+4. Update the documented scenarios in docs/testing-scenarios.md.
+5. Notify dependent issue owners before merge.

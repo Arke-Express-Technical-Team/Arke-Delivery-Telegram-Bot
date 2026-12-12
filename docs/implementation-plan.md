@@ -32,3 +32,14 @@
 - Add expected operational error handling and observability.
 - Validate the implemented behavior against the documented scenarios when executable testing is introduced.
 - Review setup instructions and known limitations.
+
+## Phase 1.5 — Repository design (this branch)
+
+- Define `DeliveryRequestRepository` protocol in `src/services/contracts.py` (already existed).
+- Implement `InMemoryDeliveryRequestRepository` in `src/repositories/delivery_request_repository.py`.
+- Define `DeliveryRequestSaveError` for domain-specific error handling.
+- Add unit tests for successful save, ID generation, and save failure handling.
+- Document the repository contract in `docs/shared-contracts.md`.
+- Document the persistence boundary in `docs/architecture.md`.
+- Document testing scenarios in `docs/testing-scenarios.md`.
+- No database packages or credentials introduced.
