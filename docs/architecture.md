@@ -45,7 +45,7 @@ When the owner changes a fee, update the central pricing data and the documented
 
 ## Scaffold status
 
-Settings, logging, bot startup, router registration, minimal /start handler, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, and documentation are provided. The full conversation, persistence, and production request workflow are not implemented. This scaffold intentionally contains no executable test files; expected test cases are documented in docs/testing-scenarios.md.
+Settings, logging, bot startup, router registration, minimal /start handler, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, and documentation are provided. The full conversation, persistence, and production request workflow are not implemented. Unit tests for the delivery request repository are now included; expected test cases are documented in docs/testing-scenarios.md.
 
 ## Integration rule
 

@@ -4,7 +4,7 @@ These interfaces are the integration baseline. Discuss changes before dependent 
 
 ## Domain models
 
-In src/models/delivery.py:
+In models/delivery.py:
 
 - LocationCategory: StrEnum with FEMALE_HALL, MALE_HALL, and OTHER values.
 - Location(id: str, name: str, category: LocationCategory = LocationCategory.OTHER, requires_manual_arrangement: bool = False): stable ID, display name, classification, and manual-arrangement flag.
@@ -15,7 +15,7 @@ In src/models/delivery.py:
 
 ## Approved pickup data
 
-In src/data/locations/approved_pickup_locations.py:
+In data/locations/approved_pickup_locations.py:
 
 - APPROVED_PICKUP_LOCATIONS is the single source of truth for all 15 approved pickup options.
 - Female halls: Deborah, Lydia, Dorcas, Mary.
@@ -27,7 +27,7 @@ In src/data/locations/approved_pickup_locations.py:
 
 ## Pricing data
 
-In src/data/pricing/delivery_prices.py:
+In data/pricing/delivery_prices.py:
 
 - DELIVERY_PRICES is the single source of truth for confirmed delivery fees.
 - Chapel-to-hall fees are keyed by individual destination IDs.
@@ -38,7 +38,7 @@ In src/data/pricing/delivery_prices.py:
 
 ## Service interfaces
 
-In src/services/contracts.py:
+In services/contracts.py:
 
 - LocationProvider.list_locations() -> list[Location]
 - LocationProvider.get_location(location_id) -> Location | None
@@ -69,7 +69,7 @@ PricingProvider.calculate accepts the selected pickup and drop-off Location valu
 
 ## Delivery Request Repository
 
-In src/services/contracts.py and src/repositories/delivery_request_repository.py:
+In services/contracts.py and repositories/delivery_request_repository.py:
 
 - `DeliveryRequestRepository.create(request) -> str`: Saves a delivery request and returns its unique identifier.
 - `DeliveryRequestSaveError`: Raised when persistence fails. Implementations must wrap underlying storage errors in this exception.

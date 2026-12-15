@@ -1,7 +1,7 @@
 """Delivery request repository implementations.
 
 This module provides repository implementations for the DeliveryRequestRepository
-protocol defined in src/services/contracts.py.
+protocol defined in services/contracts.py.
 
 NOTE: The InMemoryDeliveryRequestRepository is a TEMPORARY implementation
 for development and testing only. It must be replaced with a persistent
@@ -9,8 +9,8 @@ database implementation once the storage technology is approved.
 """
 import uuid
 
-from src.models.delivery import DeliveryRequest
-from src.services.contracts import DeliveryRequestRepository
+from models.delivery import DeliveryRequest
+from services.contracts import DeliveryRequestRepository
 
 
 class DeliveryRequestSaveError(Exception):
@@ -60,6 +60,6 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             self._storage[request_id] = request
         except Exception as e:
             # Wrap any underlying error in our domain exception
-            raise DeliveryRequestSaveError(f"Failed to save delivery request: {e}") from e
+            raise DeliveryRequestSaveError("Failed to save delivery request") from e
 
         return request_id

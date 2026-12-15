@@ -1,6 +1,6 @@
 # Implementation plan: project foundation
 
-## Phase 1 — Scaffold and contracts (this branch)
+## Phase 1 — Scaffold and contracts
 
 - Establish uv/Python project configuration and directory layout.
 - Add settings, logging, bot entry point, and router registration.
@@ -33,10 +33,10 @@
 - Validate the implemented behavior against the documented scenarios when executable testing is introduced.
 - Review setup instructions and known limitations.
 
-## Phase 1.5 — Repository design (this branch)
+## Phase 1.5 — Repository design
 
-- Define `DeliveryRequestRepository` protocol in `src/services/contracts.py` (already existed).
-- Implement `InMemoryDeliveryRequestRepository` in `src/repositories/delivery_request_repository.py`.
+- Define `DeliveryRequestRepository` protocol in `services/contracts.py` (already existed).
+- Implement `InMemoryDeliveryRequestRepository` in `repositories/delivery_request_repository.py`.
 - Define `DeliveryRequestSaveError` for domain-specific error handling.
 - Add unit tests for successful save, ID generation, and save failure handling.
 - Document the repository contract in `docs/shared-contracts.md`.
