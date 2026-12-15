@@ -41,6 +41,7 @@ class TestInMemoryDeliveryRequestRepository:
         assert isinstance(request_id, str)
         assert len(request_id) > 0
         import uuid
+
         uuid.UUID(request_id)
 
     @pytest.mark.asyncio
@@ -59,13 +60,18 @@ class TestInMemoryDeliveryRequestRepository:
         assert len(repository._storage) == 2
 
     @pytest.mark.asyncio
-    async def test_create_raises_on_save_failure(self, repository, sample_request, monkeypatch):
+    async def test_create_raises_on_save_failure(
+        self, repository, sample_request, monkeypatch
+    ):
         """DeliveryRequestSaveError is raised when storage fails."""
+
         class FailingStorage:
             def __setitem__(self, key, value):
                 raise RuntimeError("Simulated storage failure")
+
         monkeypatch.setattr(repository, "_storage", FailingStorage())
         with pytest.raises(DeliveryRequestSaveError) as exc_info:
             await repository.create(sample_request)
-        assert "Failed to save delivery request" in str(exc_info.value)
-        assert exc_info.value.__cause__ is not None
+
+        assert str(exc_info.value) == "Unable to save delivery request."
+        assert isinstance(exc_info.value.__cause__, RuntimeError)
