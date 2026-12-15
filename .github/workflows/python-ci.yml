@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feat/modular-hall-location-classification]
   pull_request:
-    branches: [main, feat/project-scaffold-shared-contracts]
+    branches: [main, feat/project-scaffold-shared-contracts, feature/delivery-request-repository]
 
 permissions:
   contents: read
