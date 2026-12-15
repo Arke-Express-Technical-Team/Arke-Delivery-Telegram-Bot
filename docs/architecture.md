@@ -45,7 +45,7 @@ When the owner changes a fee, update the central pricing data and the documented
 
 ## Scaffold status
 
-Settings, logging, bot startup, router registration, minimal /start handler, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, and documentation are provided. The full conversation, persistence, and production request workflow are not implemented. This scaffold intentionally contains no executable test files; expected test cases are documented in docs/testing-scenarios.md.
+Settings, logging, bot startup, router registration, minimal /start handler, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, and documentation are provided. The full conversation, persistence, and production request workflow are not implemented. Unit tests for the delivery request repository are now included; expected test cases are documented in docs/testing-scenarios.md.
 
 ## Integration rule
 
@@ -54,3 +54,13 @@ Implement public contracts in shared-contracts.md. Do not import another feature
 ## Decisions still pending stakeholder confirmation
 
 Approved drop-off selection/catalogue and any routes beyond the supplied price list, same-location behavior outside the explicitly priced hall routes, customer data, request recipient/handoff after a normal request, cancellation, and status updates remain business decisions.
+
+## Delivery Request Persistence
+
+The `DeliveryRequestRepository` protocol defines the contract for persisting delivery requests. The application depends only on this interface, not on any specific database technology.
+
+**Current state:** An in-memory implementation (`InMemoryDeliveryRequestRepository`) is provided for development and testing. It stores requests in a local dictionary and generates UUID identifiers.
+
+**Pending decision:** The database technology (PostgreSQL, SQLite, etc.) has not been approved. A persistent implementation must be built only after stakeholder approval.
+
+**Error handling:** Repository implementations raise `DeliveryRequestSaveError` on failure. The application layer catches this to provide safe user feedback without exposing technical details.

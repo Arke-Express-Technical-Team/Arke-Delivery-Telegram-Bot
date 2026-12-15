@@ -1,6 +1,6 @@
 # Implementation plan: project foundation
 
-## Phase 1 — Scaffold and contracts (this branch)
+## Phase 1 — Scaffold and contracts
 
 - Establish uv/Python project configuration and directory layout.
 - Add settings, logging, bot entry point, and router registration.
@@ -13,6 +13,17 @@
 - Do not add executable test files or a pytest CI step during the scaffold stage.
 - Add a minimal start handler and architecture/stack/onboarding documentation.
 
+## Phase 1.5 — Repository design
+
+- Define `DeliveryRequestRepository` protocol in `services/contracts.py` (already existed).
+- Implement `InMemoryDeliveryRequestRepository` in `repositories/delivery_request_repository.py`.
+- Define `DeliveryRequestSaveError` for domain-specific error handling.
+- Add unit tests for successful save, ID generation, and save failure handling.
+- Document the repository contract in `docs/shared-contracts.md`.
+- Document the persistence boundary in `docs/architecture.md`.
+- Document testing scenarios in `docs/testing-scenarios.md`.
+- No database packages or credentials introduced.
+
 ## Phase 2 — Business data and request flow
 
 - Implement the Telegram FSM for pickup and drop-off.
@@ -24,11 +35,11 @@
 - Treat None as an unsupported/unpriced route and show a clear response; do not estimate or substitute a fee.
 - Confirm any additional routes or pricing exceptions with the owner before adding them.
 - Implement request persistence based on the agreed storage choice.
-- Use docs/testing-scenarios.md as the behavior checklist when implementation testing is authorized in a later stage.
+- Use docs/testing-scenarios.md as the behavior checklist during feature implementation and integration testing.
 
 ## Phase 3 — Integration and release readiness
 
 - Integrate feature modules against shared contracts.
 - Add expected operational error handling and observability.
-- Validate the implemented behavior against the documented scenarios when executable testing is introduced.
+- Validate implemented behavior against the documented scenarios using the project's executable test suite.
 - Review setup instructions and known limitations.
