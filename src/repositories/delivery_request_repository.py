@@ -21,6 +21,7 @@ class DeliveryRequestSaveError(Exception):
     etc.). The application layer can catch this and handle it appropriately
     without knowing database-specific details.
     """
+
     pass
 
 
@@ -51,15 +52,13 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         Raises:
             DeliveryRequestSaveError: If the request cannot be saved.
         """
-        # Generate a unique ID for this request
         request_id = str(uuid.uuid4())
 
-        # Simulate a save operation that could fail
-        # In a real implementation, this would be a database INSERT
         try:
             self._storage[request_id] = request
         except Exception as e:
-            # Wrap any underlying error in our domain exception
-            raise DeliveryRequestSaveError("Failed to save delivery request") from e
+            raise DeliveryRequestSaveError(
+                "Unable to save delivery request."
+            ) from e
 
         return request_id
