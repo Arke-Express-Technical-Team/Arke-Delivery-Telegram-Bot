@@ -63,7 +63,7 @@ Implement public contracts in shared-contracts.md. Do not import another feature
 
 ## Decisions still pending stakeholder confirmation
 
-Routes without a configured price remain unavailable. Customer-data collection, automatic owner notification or request handoff after a normal request, cancellation, and delivery-status updates remain outside this issue and require separate business approval. Hall-to-hall selections use the existing category pricing fallback; other unpriced same-location pairs remain unavailable.
+Routes without a configured price remain unavailable, and pickup and drop-off must always be different locations even where the category pricing fallback would otherwise return a fee. Customer-data collection, automatic owner notification or request handoff after a normal request, cancellation, and delivery-status updates remain outside this issue and require separate business approval.
 
 ## Delivery Request Persistence
 
