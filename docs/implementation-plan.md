@@ -5,7 +5,7 @@
 - Establish uv/Python project configuration and directory layout.
 - Add settings, logging, bot entry point, and router registration.
 - Define shared models and module interfaces, including LocationCategory.
-- Maintain all 15 approved pickup options in one central catalogue, with the ten halls represented individually.
+- Maintain the currently approved pickup options in one central catalogue, with the ten halls represented individually. The source currently returns 14 records because Cafe 1 and 2 is combined; confirm before splitting it.
 - Add location-service methods for category lists, classification, lookup, and existence checks.
 - Preserve manual-arrangement behavior for Other.
 - Keep central pricing data limited to owner-confirmed amounts. Resolve individual hall selections through the existing confirmed hall-category prices.
