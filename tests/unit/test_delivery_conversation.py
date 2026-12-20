@@ -9,6 +9,8 @@ from aiogram.types import Message
 from bot.handlers.delivery import (
     DeliveryRequestStates,
     build_pickup_keyboard,
+    change_dropoff_handler,
+    change_pickup_handler,
     confirm_delivery_handler,
     get_priced_dropoffs,
     start_delivery_handler,
@@ -205,6 +207,92 @@ async def test_priced_dropoffs_are_derived_from_delivery_service(
         "joshua", "john", "peter", "daniel", "paul", "joseph",
     }
     assert all(not location.requires_manual_arrangement for location in dropoffs)
+
+
+
+@pytest.mark.asyncio
+async def test_changing_pickup_returns_to_pickup_selection_and_clears_destination(
+    location_provider: LocationService,
+) -> None:
+    callback = make_callback("delivery:change_pickup")
+    state = make_state(
+        DeliveryRequestStates.awaiting_confirmation.state,
+        {"pickup_id": "chapel", "dropoff_id": "deborah"},
+    )
+
+    await change_pickup_handler(callback, state, location_provider)
+
+    state.update_data.assert_awaited_once_with(pickup_id=None, dropoff_id=None)
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_pickup)
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 15
+
+
+@pytest.mark.asyncio
+async def test_changing_dropoff_rebuilds_priced_options_for_current_pickup(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("delivery:change_dropoff")
+    state = make_state(
+        DeliveryRequestStates.awaiting_confirmation.state,
+        {"pickup_id": "chapel", "dropoff_id": "deborah"},
+    )
+
+    await change_dropoff_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+    )
+
+    state.update_data.assert_awaited_once_with(dropoff_id=None)
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_dropoff)
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 10
+
+
+@pytest.mark.asyncio
+async def test_confirmed_price_table_and_hall_category_mapping(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    chapel_prices = {
+        "deborah": "800",
+        "lydia": "800",
+        "mary": "800",
+        "dorcas": "850",
+        "john": "900",
+        "peter": "900",
+        "joseph": "900",
+        "joshua": "900",
+        "paul": "900",
+        "daniel": "950",
+    }
+    chapel = await location_provider.get_location("chapel")
+    assert chapel is not None
+
+    for dropoff_id, expected in chapel_prices.items():
+        dropoff = await location_provider.get_location(dropoff_id)
+        assert dropoff is not None
+        request = await delivery_service.prepare_request(chapel, dropoff)
+        assert request is not None
+        assert str(request.price.amount) == expected
+
+    hall_routes = [
+        ("deborah", "mary", "700"),
+        ("joshua", "john", "800"),
+        ("deborah", "joshua", "850"),
+        ("joshua", "deborah", "850"),
+    ]
+    for pickup_id, dropoff_id, expected in hall_routes:
+        pickup = await location_provider.get_location(pickup_id)
+        dropoff = await location_provider.get_location(dropoff_id)
+        assert pickup is not None
+        assert dropoff is not None
+        request = await delivery_service.prepare_request(pickup, dropoff)
+        assert request is not None
+        assert str(request.price.amount) == expected
 
 
 @pytest.mark.asyncio
