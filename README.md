@@ -15,13 +15,13 @@ Generate and commit uv.lock after dependency resolution so the team and CI use t
 
 ## Approved pickup locations
 
-The central catalogue in src/data/locations/approved_pickup_locations.py contains 15 individual options:
+The central catalogue in src/data/locations/approved_pickup_locations.py currently returns 14 records:
 
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
-- Other approved locations: Chapel, Cafe 1 and 2, CMSS, Other.
+- Other options: Chapel, Cafe 1 and 2 (one combined record), CMSS, Other.
 
-Each hall carries a category in the shared Location model. LocationService provides the full list, each category list, category lookup, and existence checks. Update the central catalogue rather than duplicating locations in handlers or other modules.
+Each hall carries a category in the shared Location model. LocationService provides the full list, each category list, category lookup, and existence checks. Update the central catalogue rather than duplicating locations in handlers or other modules. Earlier project documentation refers to 15 options, but the current file represents Cafe 1 and 2 as one combined record. Confirm whether they should be separate before changing the catalogue.
 
 Other is marked as requiring manual arrangement. It must stop the normal delivery flow and direct the customer to contact the owner through Telegram DM.
 
