@@ -28,6 +28,7 @@ uv.lock is generated from pyproject.toml and pins the resolved dependency graph.
 
 - pydantic-settings: loads and validates environment variables and local .env values into typed settings.
 - Ruff: linting and import/style checks.
+- Mypy: static type checking in CI (pinned through uvx; no runtime dependency).
 
 ## Quick start
 
@@ -37,7 +38,8 @@ uv.lock is generated from pyproject.toml and pins the resolved dependency graph.
 4. Copy .env.example to .env and set BOT_TOKEN. Never commit/share it.
 5. Run lint: uv run ruff check .
 6. Compile application and test modules: uv run python -m compileall -q src tests
-7. Run tests: PYTHONPATH=src uv run pytest -v
-8. Start: uv run python src/main.py from the repository root.
+7. Run type checks: MYPYPATH=src uvx --from mypy==1.18.2 mypy --ignore-missing-imports --follow-imports=silent src
+8. Run tests: PYTHONPATH=src uv run pytest -v
+9. Start: uv run python src/main.py from the repository root.
 
 GitHub Actions runs linting, compilation, and pytest on pull requests targeting main. A live Telegram smoke test requires a valid development BOT_TOKEN.
