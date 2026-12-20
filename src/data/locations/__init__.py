@@ -1,1 +1,1 @@
-"""Approved pickup and drop-off location catalogue and classification."""
+"""Approved pickup location catalogue and hall classification."""
