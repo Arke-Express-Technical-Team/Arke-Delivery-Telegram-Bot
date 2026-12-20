@@ -116,3 +116,19 @@ Retrieval scenarios are excluded pending explicit approval.
 - Run `uv run ruff check .` for linting.
 - Run the checks configured in GitHub Actions on each feature PR.
 - Use controlled Telegram smoke testing only when valid development configuration is available. Do not expose BOT_TOKEN in logs or test output.
+
+
+## 11. Telegram pickup conversation
+
+| Scenario | Expected outcome |
+|---|---|
+| Start a delivery request | The bot sets the pickup-selection state and displays options from LocationProvider. |
+| Render pickup options | All 15 provider locations are shown; no second hardcoded catalogue is maintained. |
+| Select a hall | The individual hall is retained as the selected pickup; its category remains internal. |
+| Select Other | The existing owner-contact message is shown and the conversation state is cleared. |
+| Select an unknown or stale callback | The bot rejects it with a safe corrective message and does not treat it as a valid pickup. |
+| Select a normal pickup while drop-off approval is pending | The bot confirms the pickup selection but does not continue to pricing or persistence. |
+
+## 12. Drop-off approval gate
+
+The complete drop-off catalogue and selection rules have not yet been approved by the owner. Until that decision is recorded, the bot must not show a drop-off keyboard, accept a drop-off callback, calculate a route price, or save a delivery request. The normal delivery-request flow remains incomplete until approval is available and the approved source is integrated.
