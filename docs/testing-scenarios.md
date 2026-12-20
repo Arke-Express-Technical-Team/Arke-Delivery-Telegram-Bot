@@ -143,8 +143,7 @@ Retrieval scenarios are excluded pending explicit approval.
 | Select Cafe 1 and 2 or CMSS as pickup | The bot reports that no configured priced route is available; no price is invented. |
 | Select an unknown or stale callback | The callback is rejected safely and no request is saved. |
 | Select an unpriced route | The bot shows the no-price response and does not proceed to confirmation. |
-| Select the same pickup as drop-off | The bot rejects the combination before request preparation or persistence. |
-| Select the same location as pickup and drop-off | The selection is rejected and the user is asked to choose a different drop-off. |
+| Select the same pickup as drop-off | The bot rejects the combination before request preparation or persistence and asks the customer to choose a different destination. |
 | Select a valid different drop-off | DeliveryService prepares the request and the exact amount/currency appears in the summary. |
 | Change pickup before confirmation | The pickup and destination options are refreshed; the old drop-off is discarded. |
 | Change drop-off before confirmation | Destination choices are refreshed for the current pickup. |
