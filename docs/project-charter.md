@@ -35,15 +35,15 @@ Provide a simple and reliable Telegram interface through which a customer can su
 - Basic handling of invalid input and recoverable errors.
 - Documentation, validation scenarios, and setup instructions.
 
-The pickup catalogue is maintained centrally and currently contains 14 records in src/data/locations/approved_pickup_locations.py:
+The pickup catalogue is maintained centrally and currently contains 15 records in src/data/locations/approved_pickup_locations.py:
 
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
-- Other options: Chapel, Cafe 1 and 2 (one combined record), CMSS, Other.
+- Other options: Chapel, Cafe 1 and Cafe 2 (separate records), CMSS, Other.
 
-Earlier project notes refer to 15 pickup options, but the current catalogue represents Cafe 1 and 2 as one combined Location record. Confirm whether the cafes should be split into separate customer choices before changing the central catalogue. Each hall is an individual location with a hall category. Other requires manual arrangement with the owner and is not processed as a normal delivery request.
+Earlier project notes refer to 15 pickup options, but the current catalogue represents Cafe 1 and Cafe 2 as one combined Location record. Confirm whether the cafes should be split into separate customer choices before changing the central catalogue. Each hall is an individual location with a hall category. Other requires manual arrangement with the owner and is not processed as a normal delivery request.
 
-The pricing data is maintained separately in src/data/pricing/delivery_prices.py. It contains the confirmed Chapel-to-named-destination and hall-category combinations. The four hall-to-hall fees continue to apply by category; no additional fee amounts are introduced by splitting the hall catalogue into individual records. A route without a confirmed price must not receive an estimated or default fee. The Telegram flow offers only provider locations for which DeliveryService can prepare a priced request. With the current approved data, Chapel pickup exposes the ten individual halls; an individual hall pickup exposes the ten individual halls through the confirmed category mapping. Cafe 1 and 2, CMSS, and Other are not offered as normal drop-off choices because no eligible price is configured.
+The pricing data is maintained separately in src/data/pricing/delivery_prices.py. It contains the confirmed Chapel-to-named-destination and hall-category combinations. The four hall-to-hall fees continue to apply by category; no additional fee amounts are introduced by splitting the hall catalogue into individual records. A route without a confirmed price must not receive an estimated or default fee. The Telegram flow offers only provider locations for which DeliveryService can prepare a priced request. With the current approved data, Chapel pickup exposes the ten individual halls; an individual hall pickup exposes the ten individual halls through the confirmed category mapping. Cafe 1 and Cafe 2, CMSS, and Other are not offered as normal drop-off choices because no eligible price is configured.
 
 ### Out of scope unless approved
 
@@ -69,7 +69,7 @@ Any change to this scope should be discussed and agreed before implementation.
 The initial release will be considered ready for review when:
 
 - A user can complete the defined delivery request flow in Telegram.
-- The bot presents every pickup option from the central data source (currently 14 records); any change to the combined Cafe 1 and 2 entry requires owner confirmation.
+- The bot presents every pickup option from the central data source (currently 15 records); any change to the combined Cafe 1 and Cafe 2 entry requires owner confirmation.
 - Individual halls retain their identity and expose the correct female/male classification.
 - Selecting Other directs the user to contact the owner and does not continue normal price calculation.
 - The bot returns the configured fee for each supported pickup/drop-off combination.
