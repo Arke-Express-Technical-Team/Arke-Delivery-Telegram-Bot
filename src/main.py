@@ -12,7 +12,10 @@ from bot.handlers.errors import router as error_router
 from bot.handlers.start import router as start_router
 from core.config import get_settings
 from core.logging import configure_logging
+from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
+from services.delivery_service import DeliveryService
 from services.location_service import LocationService
+from services.pricing_service import PricingService
 
 logger = logging.getLogger(__name__)
 
@@ -33,11 +36,18 @@ async def main() -> None:
     dispatcher.include_router(start_router)
     dispatcher.include_router(delivery_router)
     dispatcher.include_router(error_router)
+
+    location_provider = LocationService()
+    delivery_service = DeliveryService(PricingService())
+    delivery_request_repository = InMemoryDeliveryRequestRepository()
+
     logger.info("Starting Arke Delivery Telegram Bot")
     try:
         await dispatcher.start_polling(
             bot,
-            location_provider=LocationService(),
+            location_provider=location_provider,
+            delivery_service=delivery_service,
+            delivery_request_repository=delivery_request_repository,
         )
     finally:
         await bot.session.close()
