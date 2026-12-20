@@ -1,5 +1,7 @@
 """Telegram handlers for the complete delivery-request conversation."""
 
+import logging
+
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -32,6 +34,7 @@ from services.contracts import DeliveryRequestRepository, LocationProvider
 from services.delivery_service import DeliveryService
 from services.validation import InvalidLocationError, resolve_location
 
+logger = logging.getLogger(__name__)
 router = Router(name="delivery")
 
 
@@ -336,6 +339,7 @@ async def confirm_delivery_handler(
     try:
         request_id = await delivery_request_repository.create(request)
     except DeliveryRequestSaveError:
+        logger.exception("Failed to save delivery request")
         await state.clear()
         if isinstance(callback.message, Message):
             await callback.message.answer(DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE)
