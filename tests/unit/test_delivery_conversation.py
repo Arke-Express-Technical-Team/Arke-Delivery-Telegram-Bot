@@ -10,6 +10,7 @@ from bot.handlers.delivery import (
     DeliveryRequestStates,
     build_pickup_keyboard,
     confirm_delivery_handler,
+    start_delivery_handler,
     get_priced_dropoffs,
     select_dropoff_handler,
     select_pickup_handler,
@@ -23,7 +24,6 @@ from bot.messages import (
     SAVE_SUCCESS_MESSAGE,
     STALE_SELECTION_MESSAGE,
 )
-from models.delivery import ManualArrangementRequiredError
 from repositories.delivery_request_repository import DeliveryRequestSaveError
 from services.delivery_service import DeliveryService
 from services.location_service import LocationService
@@ -77,6 +77,23 @@ async def test_pickup_keyboard_contains_all_15_individual_provider_locations(
     }
     assert "Female hall" not in {button.text for button in buttons}
     assert "Male hall" not in {button.text for button in buttons}
+
+
+
+@pytest.mark.asyncio
+async def test_start_handler_renders_all_provider_pickup_options(
+    location_provider: LocationService,
+) -> None:
+    callback = make_callback("delivery:start")
+    state = make_state(None)
+
+    await start_delivery_handler(callback, state, location_provider)
+
+    state.clear.assert_awaited_once()
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_pickup)
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 15
+    callback.answer.assert_awaited_once()
 
 
 @pytest.mark.asyncio
