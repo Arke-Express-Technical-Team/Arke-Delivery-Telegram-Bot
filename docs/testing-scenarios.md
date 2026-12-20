@@ -73,7 +73,7 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Select Cafe 1 and 2 or CMSS as pickup | No drop-off choices are offered because no configured route price exists. |
 | Select Other as pickup | The owner-contact message is displayed and the normal flow ends. |
 | Select a drop-off with no configured price | The route is rejected without inventing or substituting a fee. |
-| Select a hall-to-hall route | The exact individual hall identities are preserved and the category price is returned by PricingService. |
+| Select a hall-to-hall route | The exact individual hall identities are preserved and the category price is returned by PricingService. |\n| Select the same pickup as drop-off | The combination is rejected before pricing or persistence. |
 | Review a prepared request | The summary shows the selected pickup, drop-off, and exact PricingResult amount/currency. |
 | Change pickup or drop-off before confirmation | The available destinations, prepared request, and displayed price are recalculated. |
 | Confirm a reviewed request | Repository create is called exactly after explicit confirmation. |
