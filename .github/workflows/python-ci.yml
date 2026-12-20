@@ -32,5 +32,13 @@ jobs:
       - name: Run lint
         run: uv run ruff check .
 
+      - name: Compile application and tests
+        run: uv run python -m compileall -q src tests
+
+      - name: Run type checks
+        env:
+          MYPYPATH: src
+        run: uvx --from mypy==1.18.2 mypy --explicit-package-bases --ignore-missing-imports --follow-imports=silent src
+
       - name: Run tests
         run: PYTHONPATH=src uv run pytest -v

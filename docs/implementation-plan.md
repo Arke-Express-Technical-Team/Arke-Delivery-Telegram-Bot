@@ -5,12 +5,12 @@
 - Establish uv/Python project configuration and directory layout.
 - Add settings, logging, bot entry point, and router registration.
 - Define shared models and module interfaces, including LocationCategory.
-- Maintain all 15 approved pickup options in one central catalogue, with the ten halls represented individually.
+- Maintain the currently approved pickup options in one central catalogue, with the ten halls represented individually. The source currently returns 14 records because Cafe 1 and 2 is combined; confirm before splitting it.
 - Add location-service methods for category lists, classification, lookup, and existence checks.
 - Preserve manual-arrangement behavior for Other.
 - Keep central pricing data limited to owner-confirmed amounts. Resolve individual hall selections through the existing confirmed hall-category prices.
 - Document expected test scenarios and outcomes in docs/testing-scenarios.md.
-- Do not add executable test files or a pytest CI step during the scaffold stage.
+- Add executable unit tests and run linting, application compilation, and pytest in CI.
 - Add a minimal start handler and architecture/stack/onboarding documentation.
 
 ## Phase 1.5 — Repository design
@@ -30,11 +30,11 @@
 - Render pickup options from LocationProvider; do not hardcode a second list in the keyboard.
 - Use LocationCategory to group or classify hall selections where the conversation requires it.
 - When Other is selected, display the owner-contact instruction and end the normal request flow.
-- Confirm and implement the complete approved drop-off selection catalogue; the names in the pricing table are not, by themselves, a complete catalogue.
-- Use PricingProvider.calculate(pickup, dropoff) to retrieve the configured fee.
+- Derive drop-off choices by using DeliveryService.prepare_request for provider locations; show only destinations with configured prices.
+- Preserve individual hall identities and reuse PricingService's existing category mapping for hall-to-hall fees.
 - Treat None as an unsupported/unpriced route and show a clear response; do not estimate or substitute a fee.
 - Confirm any additional routes or pricing exceptions with the owner before adding them.
-- Implement request persistence based on the agreed storage choice.
+- Save requests only after explicit customer confirmation through the existing DeliveryRequestRepository. The current in-memory implementation is temporary and non-durable.
 - Use docs/testing-scenarios.md as the behavior checklist during feature implementation and integration testing.
 
 ## Phase 3 — Integration and release readiness

@@ -56,7 +56,7 @@ Use PricingProvider.calculate(pickup, dropoff). PricingService reads exact route
 
 ### When validating behavior
 
-Use [Testing Scenarios](testing-scenarios.md) as the expected-behavior checklist. This scaffold intentionally contains no executable test files or pytest CI step.
+Use [Testing Scenarios](testing-scenarios.md) as the expected-behavior checklist. The project has executable unit tests and a GitHub Actions CI workflow for linting and tests.
 
 ### When setting up or running the project
 
@@ -64,7 +64,7 @@ Follow [Stack and Tooling](stack-and-tooling.md). The root README contains the q
 
 ## Important project rule
 
-The pickup options listed in the central location file and the price combinations listed in the central pricing file are confirmed by the owner. Do not duplicate them elsewhere. The full drop-off selection catalogue, additional price combinations, required customer details, and the handoff after a normal request remain pending unless separately confirmed.
+The pickup options listed in the central location file and the price combinations listed in the central pricing file are confirmed by the owner. Do not duplicate them elsewhere. The currently approved priced destinations are derived from the central pricing data: Chapel and individual halls, with hall-to-hall fees resolved through the existing category mapping. Cafe 1 and 2, CMSS, and Other are not priced destinations. Additional routes, required customer details, and the handoff after a normal request remain pending unless separately confirmed.
 
 Do not invent these details or treat examples and scaffold code as approved production behavior. Raise questions in the relevant GitHub Issue before implementing dependent functionality.
 

@@ -1,0 +1,459 @@
+"""Tests for the complete provider-backed Telegram delivery conversation."""
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from aiogram.types import Message
+
+from bot.handlers.delivery import (
+    DeliveryRequestStates,
+    build_pickup_keyboard,
+    change_dropoff_handler,
+    change_pickup_handler,
+    confirm_delivery_handler,
+    get_priced_dropoffs,
+    select_dropoff_handler,
+    select_pickup_handler,
+    start_delivery_handler,
+)
+from bot.messages import (
+    DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE,
+    DROPOFF_PROMPT,
+    INVALID_LOCATION_MESSAGE,
+    NO_PRICED_DROPOFFS_MESSAGE,
+    OTHER_PICKUP_MESSAGE,
+    SAME_LOCATION_MESSAGE,
+    SAVE_SUCCESS_MESSAGE,
+    STALE_SELECTION_MESSAGE,
+)
+from repositories.delivery_request_repository import DeliveryRequestSaveError
+from services.delivery_service import DeliveryService
+from services.location_service import LocationService
+from services.pricing_service import PricingService
+
+
+def make_callback(data: str) -> SimpleNamespace:
+    message = MagicMock(spec=Message)
+    message.answer = AsyncMock()
+    return SimpleNamespace(data=data, message=message, answer=AsyncMock())
+
+
+def make_state(
+    current_state: str | None,
+    data: dict[str, str] | None = None,
+) -> SimpleNamespace:
+    return SimpleNamespace(
+        get_state=AsyncMock(return_value=current_state),
+        get_data=AsyncMock(return_value=data or {}),
+        set_state=AsyncMock(),
+        update_data=AsyncMock(),
+        clear=AsyncMock(),
+    )
+
+
+@pytest.fixture
+def location_provider() -> LocationService:
+    return LocationService()
+
+
+@pytest.fixture
+def delivery_service() -> DeliveryService:
+    return DeliveryService(PricingService())
+
+
+@pytest.mark.asyncio
+async def test_pickup_keyboard_contains_every_provider_location(
+    location_provider: LocationService,
+) -> None:
+    locations = await location_provider.list_locations()
+
+    keyboard = build_pickup_keyboard(locations)
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+
+    assert len(buttons) == len(locations) == 15
+    assert {button.callback_data for button in buttons} == {
+        f"pickup:{location.id}" for location in locations
+    }
+    assert {button.text for button in buttons} == {
+        location.name for location in locations
+    }
+    assert "Female hall" not in {button.text for button in buttons}
+    assert "Male hall" not in {button.text for button in buttons}
+    assert {"Cafe 1", "Cafe 2"} <= {button.text for button in buttons}
+
+
+
+@pytest.mark.asyncio
+async def test_start_handler_renders_all_provider_pickup_options(
+    location_provider: LocationService,
+) -> None:
+    callback = make_callback("delivery:start")
+    state = make_state(None)
+
+    await start_delivery_handler(callback, state, location_provider)
+
+    state.clear.assert_awaited_once()
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_pickup)
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 15
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_selecting_other_shows_handoff_and_clears_state(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("pickup:other")
+    state = make_state(DeliveryRequestStates.awaiting_pickup.state)
+
+    await select_pickup_handler(callback, state, location_provider, delivery_service)
+
+    callback.message.answer.assert_awaited_once_with(OTHER_PICKUP_MESSAGE)
+    state.clear.assert_awaited_once()
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_pickup_selection_shows_only_priced_dropoff_destinations(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("pickup:chapel")
+    state = make_state(DeliveryRequestStates.awaiting_pickup.state)
+
+    await select_pickup_handler(callback, state, location_provider, delivery_service)
+
+    state.update_data.assert_awaited_once_with(pickup_id="chapel", dropoff_id=None)
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_dropoff)
+    callback.message.answer.assert_awaited_once()
+    assert callback.message.answer.await_args.args[0] == DROPOFF_PROMPT
+
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+    assert len(buttons) == 10
+    assert {button.text for button in buttons} == {
+        "Deborah", "Lydia", "Dorcas", "Mary",
+        "Joshua", "John", "Peter", "Daniel", "Paul", "Joseph",
+    }
+
+
+@pytest.mark.asyncio
+async def test_unpriced_pickup_has_no_dropoff_options(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("pickup:cafe_1")
+    state = make_state(DeliveryRequestStates.awaiting_pickup.state)
+
+    await select_pickup_handler(callback, state, location_provider, delivery_service)
+
+    callback.message.answer.assert_awaited_once_with(NO_PRICED_DROPOFFS_MESSAGE)
+    state.clear.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_cafe_2_is_a_separate_unpriced_pickup_location(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("pickup:cafe_2")
+    state = make_state(DeliveryRequestStates.awaiting_pickup.state)
+
+    await select_pickup_handler(callback, state, location_provider, delivery_service)
+
+    callback.message.answer.assert_awaited_once_with(NO_PRICED_DROPOFFS_MESSAGE)
+    state.clear.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_dropoff_selection_uses_exact_chapel_price_and_shows_review(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("dropoff:deborah")
+    state = make_state(
+        DeliveryRequestStates.awaiting_dropoff.state,
+        {"pickup_id": "chapel"},
+    )
+
+    await select_dropoff_handler(callback, state, location_provider, delivery_service)
+
+    state.update_data.assert_awaited_once_with(dropoff_id="deborah")
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_confirmation)
+    summary = callback.message.answer.await_args.args[0]
+    assert "Pickup: Chapel" in summary
+    assert "Drop-off: Deborah" in summary
+    assert "Delivery fee: NGN 800.00" in summary
+    assert callback.message.answer.await_args.kwargs["reply_markup"] is not None
+
+
+@pytest.mark.asyncio
+async def test_dropoff_selection_uses_existing_hall_category_pricing(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("dropoff:joshua")
+    state = make_state(
+        DeliveryRequestStates.awaiting_dropoff.state,
+        {"pickup_id": "deborah"},
+    )
+
+    await select_dropoff_handler(callback, state, location_provider, delivery_service)
+
+    summary = callback.message.answer.await_args.args[0]
+    assert "Pickup: Deborah" in summary
+    assert "Drop-off: Joshua" in summary
+    assert "Delivery fee: NGN 850.00" in summary
+
+
+@pytest.mark.asyncio
+async def test_priced_dropoffs_are_derived_from_delivery_service(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    pickup = await location_provider.get_location("chapel")
+    assert pickup is not None
+
+    dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
+
+    assert {location.id for location in dropoffs} == {
+        "deborah", "lydia", "dorcas", "mary",
+        "joshua", "john", "peter", "daniel", "paul", "joseph",
+    }
+    assert all(not location.requires_manual_arrangement for location in dropoffs)
+
+
+
+@pytest.mark.asyncio
+async def test_changing_pickup_returns_to_pickup_selection_and_clears_destination(
+    location_provider: LocationService,
+) -> None:
+    callback = make_callback("delivery:change_pickup")
+    state = make_state(
+        DeliveryRequestStates.awaiting_confirmation.state,
+        {"pickup_id": "chapel", "dropoff_id": "deborah"},
+    )
+
+    await change_pickup_handler(callback, state, location_provider)
+
+    state.update_data.assert_awaited_once_with(pickup_id=None, dropoff_id=None)
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_pickup)
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 15
+
+
+@pytest.mark.asyncio
+async def test_changing_dropoff_rebuilds_priced_options_for_current_pickup(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("delivery:change_dropoff")
+    state = make_state(
+        DeliveryRequestStates.awaiting_confirmation.state,
+        {"pickup_id": "chapel", "dropoff_id": "deborah"},
+    )
+
+    await change_dropoff_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+    )
+
+    state.update_data.assert_awaited_once_with(dropoff_id=None)
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_dropoff)
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 10
+
+
+
+@pytest.mark.asyncio
+async def test_hall_pickup_does_not_offer_itself_as_dropoff(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    pickup = await location_provider.get_location("deborah")
+    assert pickup is not None
+
+    dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
+
+    assert len(dropoffs) == 9
+    assert "deborah" not in {location.id for location in dropoffs}
+
+
+@pytest.mark.asyncio
+async def test_same_location_dropoff_is_rejected(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("dropoff:deborah")
+    state = make_state(
+        DeliveryRequestStates.awaiting_dropoff.state,
+        {"pickup_id": "deborah"},
+    )
+
+    await select_dropoff_handler(callback, state, location_provider, delivery_service)
+
+    callback.answer.assert_awaited_once_with(SAME_LOCATION_MESSAGE, show_alert=True)
+    callback.message.answer.assert_not_awaited()
+    state.update_data.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_confirmed_price_table_and_hall_category_mapping(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    chapel_prices = {
+        "deborah": "800",
+        "lydia": "800",
+        "mary": "800",
+        "dorcas": "850",
+        "john": "900",
+        "peter": "900",
+        "joseph": "900",
+        "joshua": "900",
+        "paul": "900",
+        "daniel": "950",
+    }
+    chapel = await location_provider.get_location("chapel")
+    assert chapel is not None
+
+    for dropoff_id, expected in chapel_prices.items():
+        dropoff = await location_provider.get_location(dropoff_id)
+        assert dropoff is not None
+        request = await delivery_service.prepare_request(chapel, dropoff)
+        assert request is not None
+        assert str(request.price.amount) == expected
+
+    hall_routes = [
+        ("deborah", "mary", "700"),
+        ("joshua", "john", "800"),
+        ("deborah", "joshua", "850"),
+        ("joshua", "deborah", "850"),
+    ]
+    for pickup_id, dropoff_id, expected in hall_routes:
+        pickup = await location_provider.get_location(pickup_id)
+        dropoff = await location_provider.get_location(dropoff_id)
+        assert pickup is not None
+        assert dropoff is not None
+        request = await delivery_service.prepare_request(pickup, dropoff)
+        assert request is not None
+        assert str(request.price.amount) == expected
+
+
+@pytest.mark.asyncio
+async def test_confirmation_saves_only_after_explicit_confirmation(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("delivery:confirm")
+    state = make_state(
+        DeliveryRequestStates.awaiting_confirmation.state,
+        {"pickup_id": "chapel", "dropoff_id": "deborah"},
+    )
+    repository = SimpleNamespace(create=AsyncMock(return_value="request-123"))
+
+    await confirm_delivery_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+        repository,
+    )
+
+    repository.create.assert_awaited_once()
+    request = repository.create.await_args.args[0]
+    assert request.pickup.id == "chapel"
+    assert request.dropoff.id == "deborah"
+    assert str(request.price.amount) == "800"
+    callback.message.answer.assert_awaited_once_with(
+        SAVE_SUCCESS_MESSAGE.format(request_id="request-123")
+    )
+    state.clear.assert_awaited_once()
+
+
+
+@pytest.mark.asyncio
+async def test_confirmation_rejects_same_location_without_saving(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("delivery:confirm")
+    state = make_state(
+        DeliveryRequestStates.awaiting_confirmation.state,
+        {"pickup_id": "deborah", "dropoff_id": "deborah"},
+    )
+    repository = SimpleNamespace(create=AsyncMock(return_value="should-not-save"))
+
+    await confirm_delivery_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+        repository,
+    )
+
+    callback.message.answer.assert_awaited_once_with(SAME_LOCATION_MESSAGE)
+    repository.create.assert_not_awaited()
+    state.clear.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_confirmation_does_not_claim_success_when_repository_fails(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("delivery:confirm")
+    state = make_state(
+        DeliveryRequestStates.awaiting_confirmation.state,
+        {"pickup_id": "chapel", "dropoff_id": "deborah"},
+    )
+    repository = SimpleNamespace(
+        create=AsyncMock(side_effect=DeliveryRequestSaveError("storage unavailable"))
+    )
+
+    await confirm_delivery_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+        repository,
+    )
+
+    callback.message.answer.assert_awaited_once_with(DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE)
+    state.clear.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_invalid_dropoff_callback_is_rejected_without_saving(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("dropoff:not-approved")
+    state = make_state(
+        DeliveryRequestStates.awaiting_dropoff.state,
+        {"pickup_id": "chapel"},
+    )
+
+    await select_dropoff_handler(callback, state, location_provider, delivery_service)
+
+    callback.answer.assert_awaited_once_with(INVALID_LOCATION_MESSAGE, show_alert=True)
+    callback.message.answer.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_stale_dropoff_callback_is_rejected() -> None:
+    callback = make_callback("dropoff:deborah")
+    state = make_state(DeliveryRequestStates.awaiting_pickup.state)
+
+    await select_dropoff_handler(
+        callback,
+        state,
+        LocationService(),
+        DeliveryService(PricingService()),
+    )
+
+    callback.answer.assert_awaited_once_with(STALE_SELECTION_MESSAGE, show_alert=True)

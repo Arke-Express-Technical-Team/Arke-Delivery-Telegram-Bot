@@ -16,12 +16,12 @@
 - Treat Other as a manual-arrangement option: show the owner-contact instruction and stop the normal request flow.
 - Retrieve delivery fees through PricingProvider.calculate(pickup, dropoff). Confirmed fee data lives in src/data/pricing/delivery_prices.py; do not hardcode amounts in handlers or service logic.
 - A missing price means the route is not configured. Handle the None result clearly; do not estimate a fee or infer a reverse route.
-- Do not invent drop-off locations, prices, or operational rules.
+- Derive available drop-off choices through DeliveryService and show only configured priced routes. Do not invent prices or reverse routes.
 - Propose contract changes before coding dependent behavior.
 
-## Scaffold-stage validation policy
+## Validation policy
 
-The current scaffold intentionally contains no executable test files and no pytest CI step. Do not add test implementation at this stage. Review docs/testing-scenarios.md and ensure that the expected behavior for your assigned feature is documented. Any later decision to introduce executable tests should be handled as a separate implementation-stage change.
+Add focused tests for feature behavior and relevant service integration. Before opening or updating a PR, run `uv run ruff check .`, `uv run python -m compileall -q src tests`, `MYPYPATH=src uvx --from mypy==1.18.2 mypy --explicit-package-bases --ignore-missing-imports --follow-imports=silent src`, and `PYTHONPATH=src uv run pytest -v`. GitHub Actions repeats lint, compilation, type checking, and tests for pull requests targeting `main`. Controlled Telegram testing requires valid development bot credentials; never expose BOT_TOKEN.
 
 ## Pull request checklist
 

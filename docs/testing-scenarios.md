@@ -6,10 +6,10 @@ This document records the expected behavior for the implemented services and Tel
 
 | Scenario | Expected outcome |
 |---|---|
-| Request all approved locations | Exactly 15 records are returned. |
+| Request all approved locations | Exactly 15 records are returned, including separate Cafe 1 and Cafe 2 records. |
 | Inspect female halls | Deborah, Lydia, Dorcas, and Mary are returned, each classified as FEMALE_HALL. |
 | Inspect male halls | Joshua, John, Peter, Daniel, Paul, and Joseph are returned, each classified as MALE_HALL. |
-| Inspect other locations | Chapel, Cafe 1 and 2, CMSS, and Other are returned, each classified as OTHER. |
+| Inspect other locations | Chapel, Cafe 1, Cafe 2, CMSS, and Other are returned, each classified as OTHER. |
 | Retrieve a known location ID | The matching Location record is returned. |
 | Retrieve an unknown location ID | None is returned by LocationService. |
 | Check a known location ID | True is returned. |
@@ -50,7 +50,7 @@ This document records the expected behavior for the implemented services and Tel
 | Any female hall to any male hall | Uses the confirmed female-to-male category fee of ₦850. |
 | Any male hall to any female hall | Uses the confirmed male-to-female category fee of ₦850. |
 | A non-hall pair without an exact configured price | Returns None. |
-| Cafe 1 and 2 or CMSS used in an unconfigured route | Returns None; no amount is estimated. |
+| Cafe 1 and Cafe 2 or CMSS used in an unconfigured route | Returns None; no amount is estimated. |
 | A route has no exact or confirmed category price | Returns None. |
 | A manual-arrangement location is part of a route | No price is returned. |
 | A price is configured for an exact pair | Exact pair takes precedence over category fallback. |
@@ -67,7 +67,19 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Select a hall | The individual hall identity is retained; its category is available to dependent services. |
 | Change a selected location before confirmation | The request summary and price reflect the latest valid selections. |
 | Select Other | Owner-contact instruction is displayed and normal request flow stops. |
-| Drop-off catalogue has not been approved | Drop-off selection remains unavailable; pickup or pricing data is not assumed to be an approved destination catalogue. |
+| Select a pickup with configured prices | The bot displays only provider locations for which DeliveryService prepares a priced request. |
+| Select Chapel as pickup | The ten individual halls are offered as priced drop-off choices. |
+| Select an individual hall as pickup | The nine other individual halls are offered using the confirmed hall-category pricing fallback. |
+| Select Cafe 1 and Cafe 2 or CMSS as pickup | No drop-off choices are offered because no configured route price exists. |
+| Select Other as pickup | The owner-contact message is displayed and the normal flow ends. |
+| Select a drop-off with no configured price | The route is rejected without inventing or substituting a fee. |
+| Select a hall-to-hall route | The exact individual hall identities are preserved and the category price is returned by PricingService. |
+| Select the same pickup as drop-off | The combination is rejected before pricing or persistence. |
+| Review a prepared request | The summary shows the selected pickup, drop-off, and exact PricingResult amount/currency. |
+| Change pickup or drop-off before confirmation | The available destinations, prepared request, and displayed price are recalculated. |
+| Confirm a reviewed request | Repository create is called exactly after explicit confirmation. |
+| Repository create returns an ID | The bot displays success and the returned reference. |
+| Repository create raises DeliveryRequestSaveError | The bot displays a safe failure response and does not claim success. |
 
 ## 6. Error handling and user communication
 
@@ -114,5 +126,32 @@ Retrieval scenarios are excluded pending explicit approval.
 
 - Run `uv run pytest -v` for unit and integration tests.
 - Run `uv run ruff check .` for linting.
+- Run `MYPYPATH=src uvx --from mypy==1.18.2 mypy --explicit-package-bases --ignore-missing-imports --follow-imports=silent src` for static type checking.
+- Run `uv run python -m compileall -q src tests` for application/test compilation.
 - Run the checks configured in GitHub Actions on each feature PR.
 - Use controlled Telegram smoke testing only when valid development configuration is available. Do not expose BOT_TOKEN in logs or test output.
+
+
+## 11. Telegram delivery conversation
+
+| Scenario | Expected outcome |
+|---|---|
+| Start a delivery request | The bot displays every provider-backed pickup choice (currently 15 records). |
+| Render pickup choices | Individual halls appear by name; Female hall and Male hall are not shown as locations. |
+| Select Other | The existing owner-contact message is shown and FSM state is cleared. |
+| Select Chapel as pickup | Ten individual hall destinations are offered; each uses its exact configured price. |
+| Select a hall as pickup | The nine other individual hall destinations are offered using the configured category mapping. |
+| Select Cafe 1 and Cafe 2 or CMSS as pickup | The bot reports that no configured priced route is available; no price is invented. |
+| Select an unknown or stale callback | The callback is rejected safely and no request is saved. |
+| Select an unpriced route | The bot shows the no-price response and does not proceed to confirmation. |
+| Select the same pickup as drop-off | The bot rejects the combination before request preparation or persistence and asks the customer to choose a different destination. |
+| Select a valid different drop-off | DeliveryService prepares the request and the exact amount/currency appears in the summary. |
+| Change pickup before confirmation | The pickup and destination options are refreshed; the old drop-off is discarded. |
+| Change drop-off before confirmation | Destination choices are refreshed for the current pickup. |
+| Confirm the request | The latest selections are re-resolved and repriced before repository creation. |
+| Confirm a valid request | Repository create is called once and success is shown only after an ID is returned. |
+| Repository save fails | A safe failure message is shown; no success response is sent. |
+| Reuse a stale confirmation callback | It is rejected and does not create a duplicate request. |
+| Review persistence limitations | Documentation identifies the in-memory repository as temporary and non-durable. |
+
+The current priced destination set is derived from DeliveryService outcomes rather than a second hardcoded location catalogue. The test suite must exercise the existing exact Chapel-to-hall prices and the four category-based hall-to-hall prices through the service layer.
