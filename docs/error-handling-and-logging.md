@@ -41,7 +41,7 @@ Users should receive a clear, friendly message that tells them what happened and
 
 | Situation | Telegram response |
 |---|---|
-| Invalid or incomplete input | "That location isn't on the list. Please choose one of the available locations." |
+| Invalid or incomplete input | "That location isn't on the list. Please choose one of the available locations." |\n| Pickup and drop-off are the same location | "Pickup and drop-off locations must be different. Please choose another drop-off location." |
 | Other pickup selected | "This pickup location requires a separate arrangement. Please contact the Arke Express owner directly via Telegram DM. Your delivery request cannot continue here." |
 | No approved price is configured | "We can't calculate the delivery fee for that route right now. Please try another route or contact support." |
 | Unexpected application error | "Sorry, something went wrong while processing your request. Please try again shortly." |
