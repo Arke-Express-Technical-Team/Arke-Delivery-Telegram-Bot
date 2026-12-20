@@ -129,7 +129,7 @@ async def test_pickup_selection_shows_only_priced_dropoff_destinations(
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_dropoff)
     callback.message.answer.assert_awaited_once()
     assert callback.message.answer.await_args.args[0] == (
-        f"{DROPOFF_PROMPT}\\n\\nPickup location: Chapel"
+        f"{DROPOFF_PROMPT}\n\nPickup location: Chapel"
     )
 
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
@@ -321,7 +321,7 @@ async def test_changing_dropoff_rebuilds_priced_options_for_current_pickup(
     state.update_data.assert_awaited_once_with(dropoff_id=None)
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_dropoff)
     assert callback.message.answer.await_args.args[0] == (
-        f"{DROPOFF_PROMPT}\\n\\nPickup location: Chapel"
+        f"{DROPOFF_PROMPT}\n\nPickup location: Chapel"
     )
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
     assert sum(len(row) for row in keyboard.inline_keyboard) == 10
