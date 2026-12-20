@@ -23,6 +23,7 @@ from bot.messages import (
     INVALID_LOCATION_MESSAGE,
     NO_PRICED_DROPOFFS_MESSAGE,
     OTHER_PICKUP_MESSAGE,
+    SAME_LOCATION_MESSAGE,
     SAVE_SUCCESS_MESSAGE,
     STALE_SELECTION_MESSAGE,
 )
@@ -253,6 +254,39 @@ async def test_changing_dropoff_rebuilds_priced_options_for_current_pickup(
     assert sum(len(row) for row in keyboard.inline_keyboard) == 10
 
 
+
+@pytest.mark.asyncio
+async def test_hall_pickup_does_not_offer_itself_as_dropoff(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    pickup = await location_provider.get_location("deborah")
+    assert pickup is not None
+
+    dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
+
+    assert len(dropoffs) == 9
+    assert "deborah" not in {location.id for location in dropoffs}
+
+
+@pytest.mark.asyncio
+async def test_same_location_dropoff_is_rejected(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("dropoff:deborah")
+    state = make_state(
+        DeliveryRequestStates.awaiting_dropoff.state,
+        {"pickup_id": "deborah"},
+    )
+
+    await select_dropoff_handler(callback, state, location_provider, delivery_service)
+
+    callback.answer.assert_awaited_once_with(SAME_LOCATION_MESSAGE, show_alert=True)
+    callback.message.answer.assert_not_awaited()
+    state.update_data.assert_not_awaited()
+
+
 @pytest.mark.asyncio
 async def test_confirmed_price_table_and_hall_category_mapping(
     location_provider: LocationService,
@@ -324,6 +358,32 @@ async def test_confirmation_saves_only_after_explicit_confirmation(
     callback.message.answer.assert_awaited_once_with(
         SAVE_SUCCESS_MESSAGE.format(request_id="request-123")
     )
+    state.clear.assert_awaited_once()
+
+
+
+@pytest.mark.asyncio
+async def test_confirmation_rejects_same_location_without_saving(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("delivery:confirm")
+    state = make_state(
+        DeliveryRequestStates.awaiting_confirmation.state,
+        {"pickup_id": "deborah", "dropoff_id": "deborah"},
+    )
+    repository = SimpleNamespace(create=AsyncMock(return_value="should-not-save"))
+
+    await confirm_delivery_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+        repository,
+    )
+
+    callback.message.answer.assert_awaited_once_with(SAME_LOCATION_MESSAGE)
+    repository.create.assert_not_awaited()
     state.clear.assert_awaited_once()
 
 
