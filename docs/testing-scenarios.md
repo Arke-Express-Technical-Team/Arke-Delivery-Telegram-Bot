@@ -6,10 +6,10 @@ This document records the expected behavior for the implemented services and Tel
 
 | Scenario | Expected outcome |
 |---|---|
-| Request all approved locations | Exactly 15 records are currently returned. Cafe 1 and Cafe 2 is one combined record; Cafe 1 and Cafe 2 are separate approved pickup locations. |
+| Request all approved locations | Exactly 15 records are returned, including separate Cafe 1 and Cafe 2 records. |
 | Inspect female halls | Deborah, Lydia, Dorcas, and Mary are returned, each classified as FEMALE_HALL. |
 | Inspect male halls | Joshua, John, Peter, Daniel, Paul, and Joseph are returned, each classified as MALE_HALL. |
-| Inspect other locations | Chapel, Cafe 1 and Cafe 2, CMSS, and Other are returned, each classified as OTHER. |
+| Inspect other locations | Chapel, Cafe 1, Cafe 2, CMSS, and Other are returned, each classified as OTHER. |
 | Retrieve a known location ID | The matching Location record is returned. |
 | Retrieve an unknown location ID | None is returned by LocationService. |
 | Check a known location ID | True is returned. |
