@@ -15,13 +15,13 @@ Generate and commit uv.lock after dependency resolution so the team and CI use t
 
 ## Approved pickup locations
 
-The central catalogue in src/data/locations/approved_pickup_locations.py currently returns 14 records:
+The central catalogue in src/data/locations/approved_pickup_locations.py currently returns 15 records:
 
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
-- Other options: Chapel, Cafe 1 and 2 (one combined record), CMSS, Other.
+- Other options: Chapel, Cafe 1 and Cafe 2 (separate records), CMSS, Other.
 
-Each hall carries a category in the shared Location model. LocationService provides the full list, each category list, category lookup, and existence checks. Update the central catalogue rather than duplicating locations in handlers or other modules. Earlier project documentation refers to 15 options, but the current file represents Cafe 1 and 2 as one combined record. Confirm whether they should be separate before changing the catalogue.
+Each hall carries a category in the shared Location model. LocationService provides the full list, each category list, category lookup, and existence checks. Update the central catalogue rather than duplicating locations in handlers or other modules. Earlier project documentation refers to 15 options, but the current file represents Cafe 1 and Cafe 2 as one combined record. Confirm whether they should be separate before changing the catalogue.
 
 Other is marked as requiring manual arrangement. It must stop the normal delivery flow and direct the customer to contact the owner through Telegram DM.
 
@@ -29,7 +29,7 @@ Other is marked as requiring manual arrangement. It must stop the normal deliver
 
 Confirmed delivery fees are maintained separately in src/data/pricing/delivery_prices.py. Chapel-to-hall prices remain associated with the named destination IDs. Hall-to-hall prices use the confirmed female-hall/male-hall category combinations, so any individual halls in the same categories resolve against those existing group prices. No new price amounts are introduced.
 
-A route without a confirmed price remains unpriced, and pickup and drop-off must be different locations. The Telegram flow derives destination choices from DeliveryService outcomes: Chapel pickup and individual hall pickups expose the ten individual halls. Cafe 1 and 2, CMSS, and Other are not priced drop-off choices. Do not assign an estimated or default amount.
+A route without a confirmed price remains unpriced, and pickup and drop-off must be different locations. The Telegram flow derives destination choices from DeliveryService outcomes: Chapel pickup and individual hall pickups expose the ten individual halls. Cafe 1 and Cafe 2, CMSS, and Other are not priced drop-off choices. Do not assign an estimated or default amount.
 
 ## Testing
 
