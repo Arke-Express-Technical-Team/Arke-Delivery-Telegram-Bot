@@ -1,0 +1,23 @@
+{
+  "welcome_message": "Welcome to Arke Express! We help you arrange deliveries between approved campus locations. Tap the button below to get started.",
+  "start_delivery_button_label": "Start a delivery",
+  "pickup_prompt": "Where should we pick up your item? Choose one of the available locations below.",
+  "dropoff_prompt": "Where should we deliver your item? Choose a destination below. The delivery fee is shown beside each available location.",
+  "selected_pickup_line": "Pickup location: {pickup_name}",
+  "dropoff_button_label": "{location_name} — {currency} {amount:,.2f}",
+  "review_prompt": "Please check your delivery details before submitting:",
+  "review_summary": "{review_prompt}\nPickup: {pickup_name}\nDrop-off: {dropoff_name}\nDelivery fee: {currency} {amount:,.2f}",
+  "confirm_request_button_label": "Confirm delivery",
+  "change_pickup_button_label": "Change pickup",
+  "change_dropoff_button_label": "Change drop-off",
+  "pickup_locations_unavailable_message": "Pickup locations are temporarily unavailable. Please try again shortly.",
+  "other_pickup_message": "This pickup location needs a separate arrangement. Please contact the Arke Express owner on Telegram to arrange it. You cannot continue this request through the bot.",
+  "invalid_location_message": "That location is not available. Please choose one of the locations shown by the bot.",
+  "unexpected_error_message": "Sorry, we could not complete that action. Please try again shortly.",
+  "no_priced_dropoffs_message": "We do not have delivery prices for this pickup location yet. Please choose another pickup location or contact the Arke Express owner for assistance.",
+  "unpriced_route_message": "A delivery fee is not available for that route. Please choose one of the destinations shown.",
+  "same_location_message": "Your pickup and drop-off locations must be different. Please choose another destination.",
+  "stale_selection_message": "This selection is no longer active. Please start a new delivery request.",
+  "delivery_request_save_failure_message": "We could not submit your delivery request just now. Your request has not been saved. Please try again shortly.",
+  "save_success_message": "Your delivery request has been submitted successfully.\nReference: {request_id}"
+}

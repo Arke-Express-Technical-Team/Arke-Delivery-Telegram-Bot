@@ -1,52 +1,63 @@
-"""Reusable user-facing Telegram messages."""
+"""Load and expose editable user-facing Telegram message copy."""
 
-OTHER_PICKUP_MESSAGE = (
-    "This pickup location requires a separate arrangement. "
-    "Please contact the Arke Express owner directly via Telegram DM "
-    "to arrange it. Your delivery request cannot continue here."
-)
+import json
+from pathlib import Path
+from typing import Any
 
-INVALID_LOCATION_MESSAGE = (
-    "That location isn't on the list. Please choose one of the available locations."
-)
+_MESSAGES_PATH = Path(__file__).with_name("messages.json")
 
-UNEXPECTED_ERROR_MESSAGE = (
-    "Sorry, something went wrong while processing your request. "
-    "Please try again shortly."
-)
 
-PICKUP_PROMPT = "Select your pickup location."
+def _load_messages() -> dict[str, str]:
+    """Load message templates from the adjacent JSON configuration file."""
+    try:
+        raw_messages: Any = json.loads(_MESSAGES_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(
+            f"Could not load Telegram message configuration: {_MESSAGES_PATH}"
+        ) from error
 
-DROPOFF_PROMPT = (
-    "Select your drop-off location. Only destinations with an approved delivery price are shown."
-)
+    if not isinstance(raw_messages, dict) or not all(
+        isinstance(key, str) and isinstance(value, str)
+        for key, value in raw_messages.items()
+    ):
+        raise RuntimeError(
+            "Telegram message configuration must be a JSON object "
+            "containing only string keys and string values."
+        )
 
-NO_PRICED_DROPOFFS_MESSAGE = (
-    "We can't calculate a delivery fee for this pickup location right now. "
-    "Please choose another pickup location or contact support."
-)
+    return raw_messages
 
-UNPRICED_ROUTE_MESSAGE = (
-    "We can't calculate the delivery fee for that route right now. "
-    "Please choose another available drop-off location."
-)
 
-REVIEW_PROMPT = "Please review your delivery request:"
+_MESSAGES = _load_messages()
 
-SAME_LOCATION_MESSAGE = (
-    "Pickup and drop-off locations must be different. Please choose another drop-off location."
-)
 
-STALE_SELECTION_MESSAGE = (
-    "This selection has expired. Please start a new delivery request."
-)
+def format_message(template: str, **values: object) -> str:
+    """Render a configured message template with its dynamic values."""
+    return template.format(**values)
 
-DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE = (
-    "We couldn't save your delivery request, so it has not been submitted. "
-    "Please try again shortly."
-)
 
-SAVE_SUCCESS_MESSAGE = (
-    "Your delivery request has been recorded.\n"
-    "Reference: {request_id}"
-)
+WELCOME_MESSAGE = _MESSAGES["welcome_message"]
+START_DELIVERY_BUTTON_LABEL = _MESSAGES["start_delivery_button_label"]
+PICKUP_PROMPT = _MESSAGES["pickup_prompt"]
+DROPOFF_PROMPT = _MESSAGES["dropoff_prompt"]
+SELECTED_PICKUP_LINE_TEMPLATE = _MESSAGES["selected_pickup_line"]
+DROPOFF_BUTTON_LABEL_TEMPLATE = _MESSAGES["dropoff_button_label"]
+REVIEW_PROMPT = _MESSAGES["review_prompt"]
+REVIEW_SUMMARY_TEMPLATE = _MESSAGES["review_summary"]
+CONFIRM_REQUEST_BUTTON_LABEL = _MESSAGES["confirm_request_button_label"]
+CHANGE_PICKUP_BUTTON_LABEL = _MESSAGES["change_pickup_button_label"]
+CHANGE_DROPOFF_BUTTON_LABEL = _MESSAGES["change_dropoff_button_label"]
+PICKUP_LOCATIONS_UNAVAILABLE_MESSAGE = _MESSAGES[
+    "pickup_locations_unavailable_message"
+]
+OTHER_PICKUP_MESSAGE = _MESSAGES["other_pickup_message"]
+INVALID_LOCATION_MESSAGE = _MESSAGES["invalid_location_message"]
+UNEXPECTED_ERROR_MESSAGE = _MESSAGES["unexpected_error_message"]
+NO_PRICED_DROPOFFS_MESSAGE = _MESSAGES["no_priced_dropoffs_message"]
+UNPRICED_ROUTE_MESSAGE = _MESSAGES["unpriced_route_message"]
+SAME_LOCATION_MESSAGE = _MESSAGES["same_location_message"]
+STALE_SELECTION_MESSAGE = _MESSAGES["stale_selection_message"]
+DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE = _MESSAGES[
+    "delivery_request_save_failure_message"
+]
+SAVE_SUCCESS_MESSAGE = _MESSAGES["save_success_message"]

@@ -128,14 +128,26 @@ async def test_pickup_selection_shows_only_priced_dropoff_destinations(
     state.update_data.assert_awaited_once_with(pickup_id="chapel", dropoff_id=None)
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_dropoff)
     callback.message.answer.assert_awaited_once()
-    assert callback.message.answer.await_args.args[0] == DROPOFF_PROMPT
+    assert callback.message.answer.await_args.args[0] == (
+        f"{DROPOFF_PROMPT}\n\nPickup location: Chapel"
+    )
 
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
     buttons = [button for row in keyboard.inline_keyboard for button in row]
     assert len(buttons) == 10
-    assert {button.text for button in buttons} == {
-        "Deborah", "Lydia", "Dorcas", "Mary",
-        "Joshua", "John", "Peter", "Daniel", "Paul", "Joseph",
+    assert {
+        button.callback_data: button.text for button in buttons
+    } == {
+        "dropoff:deborah": "Deborah — NGN 800.00",
+        "dropoff:lydia": "Lydia — NGN 800.00",
+        "dropoff:dorcas": "Dorcas — NGN 850.00",
+        "dropoff:mary": "Mary — NGN 800.00",
+        "dropoff:joshua": "Joshua — NGN 900.00",
+        "dropoff:john": "John — NGN 900.00",
+        "dropoff:peter": "Peter — NGN 900.00",
+        "dropoff:daniel": "Daniel — NGN 950.00",
+        "dropoff:paul": "Paul — NGN 900.00",
+        "dropoff:joseph": "Joseph — NGN 900.00",
     }
 
 
@@ -218,12 +230,56 @@ async def test_priced_dropoffs_are_derived_from_delivery_service(
 
     dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
 
-    assert {location.id for location in dropoffs} == {
+    assert {request.dropoff.id for request in dropoffs} == {
         "deborah", "lydia", "dorcas", "mary",
         "joshua", "john", "peter", "daniel", "paul", "joseph",
     }
-    assert all(not location.requires_manual_arrangement for location in dropoffs)
+    assert {
+        request.dropoff.id: str(request.price.amount) for request in dropoffs
+    } == {
+        "deborah": "800",
+        "lydia": "800",
+        "dorcas": "850",
+        "mary": "800",
+        "joshua": "900",
+        "john": "900",
+        "peter": "900",
+        "daniel": "950",
+        "paul": "900",
+        "joseph": "900",
+    }
+    assert all(
+        not request.dropoff.requires_manual_arrangement for request in dropoffs
+    )
 
+
+
+@pytest.mark.asyncio
+async def test_hall_pickup_displays_existing_category_prices(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("pickup:deborah")
+    state = make_state(DeliveryRequestStates.awaiting_pickup.state)
+
+    await select_pickup_handler(callback, state, location_provider, delivery_service)
+
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+    assert len(buttons) == 9
+    assert {
+        button.callback_data: button.text for button in buttons
+    } == {
+        "dropoff:lydia": "Lydia — NGN 700.00",
+        "dropoff:dorcas": "Dorcas — NGN 700.00",
+        "dropoff:mary": "Mary — NGN 700.00",
+        "dropoff:joshua": "Joshua — NGN 850.00",
+        "dropoff:john": "John — NGN 850.00",
+        "dropoff:peter": "Peter — NGN 850.00",
+        "dropoff:daniel": "Daniel — NGN 850.00",
+        "dropoff:paul": "Paul — NGN 850.00",
+        "dropoff:joseph": "Joseph — NGN 850.00",
+    }
 
 
 @pytest.mark.asyncio
@@ -264,6 +320,9 @@ async def test_changing_dropoff_rebuilds_priced_options_for_current_pickup(
 
     state.update_data.assert_awaited_once_with(dropoff_id=None)
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_dropoff)
+    assert callback.message.answer.await_args.args[0] == (
+        f"{DROPOFF_PROMPT}\n\nPickup location: Chapel"
+    )
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
     assert sum(len(row) for row in keyboard.inline_keyboard) == 10
 
@@ -280,7 +339,7 @@ async def test_hall_pickup_does_not_offer_itself_as_dropoff(
     dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
 
     assert len(dropoffs) == 9
-    assert "deborah" not in {location.id for location in dropoffs}
+    assert "deborah" not in {request.dropoff.id for request in dropoffs}
 
 
 @pytest.mark.asyncio

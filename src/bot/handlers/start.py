@@ -4,6 +4,8 @@ from aiogram import Router
 from aiogram.filters import CommandStart
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
+from bot.messages import START_DELIVERY_BUTTON_LABEL, WELCOME_MESSAGE
+
 router = Router(name="start")
 
 
@@ -13,13 +15,13 @@ async def start_handler(message: Message) -> None:
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="Start delivery request",
+                    text=START_DELIVERY_BUTTON_LABEL,
                     callback_data="delivery:start",
                 )
             ]
         ]
     )
     await message.answer(
-        "Welcome to Arke Express. You can start a delivery request below.",
+        WELCOME_MESSAGE,
         reply_markup=keyboard,
     )
