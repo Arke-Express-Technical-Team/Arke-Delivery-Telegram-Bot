@@ -52,9 +52,21 @@ def build_pickup_keyboard(locations: list[Location]) -> InlineKeyboardMarkup:
     return _build_location_keyboard(locations, callback_prefix="pickup")
 
 
-def build_dropoff_keyboard(locations: list[Location]) -> InlineKeyboardMarkup:
-    """Build selectable drop-off buttons from currently priced destinations."""
-    return _build_location_keyboard(locations, callback_prefix="dropoff")
+def build_dropoff_keyboard(requests: list[DeliveryRequest]) -> InlineKeyboardMarkup:
+    """Build drop-off buttons showing each destination's prepared delivery price."""
+    rows = [
+        [
+            InlineKeyboardButton(
+                text=(
+                    f"{request.dropoff.name} — "
+                    f"{request.price.currency} {request.price.amount:,.2f}"
+                ),
+                callback_data=f"dropoff:{request.dropoff.id}",
+            )
+        ]
+        for request in requests
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def _build_location_keyboard(
@@ -96,9 +108,9 @@ async def get_priced_dropoffs(
     pickup: Location,
     location_provider: LocationProvider,
     delivery_service: DeliveryService,
-) -> list[Location]:
-    """Return provider locations for which the delivery service has a configured price."""
-    available: list[Location] = []
+) -> list[DeliveryRequest]:
+    """Return prepared, priced requests for every eligible provider drop-off."""
+    available: list[DeliveryRequest] = []
     for location in await location_provider.list_locations():
         if location.id == pickup.id or location.requires_manual_arrangement:
             continue
@@ -107,7 +119,7 @@ async def get_priced_dropoffs(
         except ManualArrangementRequiredError:
             continue
         if prepared is not None:
-            available.append(location)
+            available.append(prepared)
     return available
 
 
