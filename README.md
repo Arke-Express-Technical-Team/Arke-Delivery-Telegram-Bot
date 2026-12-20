@@ -29,11 +29,11 @@ Other is marked as requiring manual arrangement. It must stop the normal deliver
 
 Confirmed delivery fees are maintained separately in src/data/pricing/delivery_prices.py. Chapel-to-hall prices remain associated with the named destination IDs. Hall-to-hall prices use the confirmed female-hall/male-hall category combinations, so any individual halls in the same categories resolve against those existing group prices. No new price amounts are introduced.
 
-A route without a confirmed price remains unpriced. Do not assign an estimated or default amount. The destination names in the price data do not define the complete drop-off selection catalogue.
+A route without a confirmed price remains unpriced. The Telegram flow derives destination choices from DeliveryService outcomes: Chapel pickup and individual hall pickups expose the ten individual halls. Cafe 1 and 2, CMSS, and Other are not priced drop-off choices. Do not assign an estimated or default amount.
 
-## Scaffold testing policy
+## Testing
 
-This branch is a project scaffold. It contains no executable test files and no pytest CI step. The expected test cases and outcomes are documented in [Testing Scenarios](docs/testing-scenarios.md). Do not add test implementation at this stage.
+Run `uv run ruff check .`, `uv run python -m compileall -q src tests`, and `PYTHONPATH=src uv run pytest -v`. GitHub Actions runs these checks for pull requests targeting `main`.
 
 ## Documentation
 
