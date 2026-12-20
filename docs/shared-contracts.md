@@ -50,6 +50,12 @@ In services/contracts.py:
 - PricingProvider.calculate(pickup, dropoff) -> PricingResult | None
 - DeliveryRequestRepository.create(request) -> str
 
+In services/validation.py:
+
+- `resolve_location(location_provider, location_id) -> Location` resolves a customer-supplied ID through the existing LocationProvider.
+- `InvalidLocationError` is raised for non-string, empty, whitespace-only, or unknown location IDs.
+- Provider/infrastructure exceptions are not converted into validation errors and must reach the appropriate error boundary.
+
 PricingProvider.calculate accepts the selected pickup and drop-off Location values. It returns None when the route is not configured or either location requires manual arrangement. DeliveryService.prepare_request raises ManualArrangementRequiredError before calling the pricing provider when either location is marked for manual arrangement.
 
 ## Module expectations
@@ -58,6 +64,7 @@ PricingProvider.calculate accepts the selected pickup and drop-off Location valu
 - **Pricing**: accepts two Location values and returns PricingResult or None. Resolves exact pairs or the confirmed hall-category pair. No Telegram handlers, keyboards, FSM, or message objects.
 - **Delivery request**: coordinates preparation/creation through contracts; does not implement pricing rules.
 - **Telegram conversation**: owns prompts, buttons, and state; calls services and renders results. It must check the manual-arrangement flag and show the owner-contact instruction rather than proceeding to drop-off/pricing.
+- **Validation/error handling**: reusable application validation stays independent of aiogram; the Telegram boundary translates expected validation outcomes and delegates unexpected failures to the centralized error router.
 
 ## Contract-change procedure
 
