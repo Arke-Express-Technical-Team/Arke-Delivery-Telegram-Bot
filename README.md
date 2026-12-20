@@ -33,7 +33,7 @@ A route without a confirmed price remains unpriced. The Telegram flow derives de
 
 ## Testing
 
-Run `uv run ruff check .`, `uv run python -m compileall -q src tests`, and `PYTHONPATH=src uv run pytest -v`. GitHub Actions runs these checks for pull requests targeting `main`.
+Run `uv run ruff check .`, `uv run python -m compileall -q src tests`, `MYPYPATH=src uvx --from mypy==1.18.2 mypy --ignore-missing-imports --follow-imports=silent src`, and `PYTHONPATH=src uv run pytest -v`. GitHub Actions runs these checks for pull requests targeting `main`.
 
 ## Documentation
 
