@@ -80,7 +80,7 @@ The `DeliveryRequestRepository` protocol defines the contract for persisting del
 
 The conversation uses the existing LocationProvider, DeliveryService, and DeliveryRequestRepository through dependency injection. It does not maintain location or price data.
 
-1. The customer selects a pickup from all 14 currently modeled provider records. Cafe 1 and 2 remains one combined option pending owner clarification. Individual halls are shown by name; hall categories remain internal.
+1. The customer selects a pickup from all 14 currently modeled provider records. Cafe 1 and 2 is one combined option pending owner clarification. Individual halls are shown by name; hall categories remain internal.
 2. Selecting Other displays the existing owner-contact instruction and ends the normal flow.
 3. For a normal pickup, the handler asks DeliveryService to prepare a request for each provider location and displays only destinations with a configured price. This uses the existing pricing service and does not create a second drop-off catalogue.
 4. The customer selects a different drop-off location. The handler rejects pickup-equals-drop-off selections, prepares the selected route through DeliveryService, and displays the exact amount and currency in a review summary.
