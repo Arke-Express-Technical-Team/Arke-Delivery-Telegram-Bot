@@ -64,7 +64,8 @@ The hall-to-hall amounts apply by hall category, regardless of which individual 
 
 **Acceptance criteria**
 
-- Pickup and drop-off must be different locations; the same location cannot be selected for both.\n- The lookup uses the selected pickup and drop-off locations.
+- Pickup and drop-off must be different locations; the same location cannot be selected for both.
+- The lookup uses the selected pickup and drop-off locations.
 - For hall-to-hall routes, the service resolves the selected halls to their categories and uses the matching confirmed category-pair price.
 - The returned price matches the configured amount.
 - A missing or unsupported combination returns no price.
