@@ -36,6 +36,8 @@ uv.lock is generated from pyproject.toml and pins the resolved dependency graph.
 3. Run uv sync.
 4. Copy .env.example to .env and set BOT_TOKEN. Never commit/share it.
 5. Run lint: uv run ruff check .
-6. Start: uv run python src/main.py from the repository root.
+6. Compile application and test modules: uv run python -m compileall -q src tests
+7. Run tests: PYTHONPATH=src uv run pytest -v
+8. Start: uv run python src/main.py from the repository root.
 
-The scaffold includes documented behavior scenarios but intentionally has no executable tests or pytest setup. See docs/testing-scenarios.md.
+GitHub Actions runs linting, compilation, and pytest on pull requests targeting main. A live Telegram smoke test requires a valid development BOT_TOKEN.
