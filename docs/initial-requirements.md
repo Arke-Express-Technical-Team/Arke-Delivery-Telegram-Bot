@@ -64,7 +64,7 @@ The hall-to-hall amounts apply by hall category, regardless of which individual 
 
 **Acceptance criteria**
 
-- The lookup uses the selected pickup and drop-off locations.
+- Pickup and drop-off must be different locations; the same location cannot be selected for both.\n- The lookup uses the selected pickup and drop-off locations.
 - For hall-to-hall routes, the service resolves the selected halls to their categories and uses the matching confirmed category-pair price.
 - The returned price matches the configured amount.
 - A missing or unsupported combination returns no price.
@@ -89,7 +89,7 @@ The bot must provide useful feedback when a user enters invalid information or a
 
 ## 4. Business rules still requiring confirmation
 
-Do not invent additional pickup records (including splitting Cafe 1 and 2 without confirmation), additional routes or pricing exceptions, same-location behavior where no fee is configured, required customer details, owner Telegram username/link, request recipient and handoff, cancellation/editing rules, or request-status responsibilities.
+Do not invent additional pickup records (including splitting Cafe 1 and 2 without confirmation), additional routes or pricing exceptions, required customer details, owner Telegram username/link, request recipient and handoff, cancellation/editing rules, or request-status responsibilities.
 
 ## 5. Test scenarios
 
