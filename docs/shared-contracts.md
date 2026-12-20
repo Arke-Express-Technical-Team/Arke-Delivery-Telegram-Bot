@@ -17,10 +17,10 @@ In models/delivery.py:
 
 In data/locations/approved_pickup_locations.py:
 
-- APPROVED_PICKUP_LOCATIONS is the single source of truth for the pickup options currently represented in code (14 records). Earlier documentation says 15 because Cafe 1 and 2 may have been counted separately; the central file currently models them as one combined record. Confirm before splitting that record.
+- APPROVED_PICKUP_LOCATIONS is the single source of truth for all 15 approved pickup options. Cafe 1 and Cafe 2 are separate Location records with distinct IDs (`cafe_1` and `cafe_2`).
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
-- Other locations: Chapel, Cafe 1 and 2, CMSS, and Other.
+- Other locations: Chapel, Cafe 1, Cafe 2, CMSS, and Other.
 - Every hall is an individual Location record with the corresponding LocationCategory. The non-hall locations use OTHER.
 - Other has requires_manual_arrangement=True. It is a conversation handoff, not a location to price or submit.
 - LocationService() loads the central catalogue by default. It exposes list_locations(), get_location(), list_female_halls(), list_male_halls(), list_other_locations(), classify_location(), and location_exists().
