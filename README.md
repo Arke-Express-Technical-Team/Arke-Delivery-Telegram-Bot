@@ -21,7 +21,7 @@ The central catalogue in src/data/locations/approved_pickup_locations.py current
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
 - Other options: Chapel, Cafe 1 and Cafe 2 (separate records), CMSS, Other.
 
-Each hall carries a category in the shared Location model. LocationService provides the full list, each category list, category lookup, and existence checks. Update the central catalogue rather than duplicating locations in handlers or other modules. Earlier project documentation refers to 15 options, but the current file represents Cafe 1 and Cafe 2 as one combined record. Confirm whether they should be separate before changing the catalogue.
+Each hall carries a category in the shared Location model. Cafe 1 and Cafe 2 are separate records with distinct IDs. LocationService provides the full list, each category list, category lookup, and existence checks. Update the central catalogue rather than duplicating locations in handlers or other modules.
 
 Other is marked as requiring manual arrangement. It must stop the normal delivery flow and direct the customer to contact the owner through Telegram DM.
 
