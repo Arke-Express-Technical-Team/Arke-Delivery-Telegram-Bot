@@ -13,9 +13,9 @@ from bot.handlers.delivery import (
     change_pickup_handler,
     confirm_delivery_handler,
     get_priced_dropoffs,
-    start_delivery_handler,
     select_dropoff_handler,
     select_pickup_handler,
+    start_delivery_handler,
 )
 from bot.messages import (
     DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE,
