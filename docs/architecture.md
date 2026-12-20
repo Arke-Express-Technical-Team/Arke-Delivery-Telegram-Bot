@@ -47,7 +47,7 @@ Chapel-to-hall fees remain keyed by their individual destination IDs. The four c
 
 PricingService first checks an exact location-ID pair, then checks the confirmed category pair when both selected locations are halls. It does not calculate distances, infer reverse routes, or apply fallback prices. An unconfigured pair returns None. A location requiring manual arrangement is not eligible for pricing, even if a matching entry is supplied.
 
-No fee is configured for Cafe 1 and 2 or CMSS routes, or for any other unlisted pair. The Telegram conversation derives available drop-off choices by asking DeliveryService to prepare each provider location for the selected pickup and displaying only locations with a configured price. With the current confirmed data, this exposes the ten individual halls for a Chapel pickup and the ten individual halls for a hall pickup. Cafe 1 and 2, CMSS, and Other are not offered as drop-off choices because no eligible price is configured.
+No fee is configured for Cafe 1 and 2 or CMSS routes, or for any other unlisted pair. The Telegram conversation derives available drop-off choices by asking DeliveryService to prepare each provider location for the selected pickup and displaying only locations with a configured price. With the current confirmed data, this exposes the ten individual halls for a Chapel pickup and the nine other individual halls for a hall pickup. The selected pickup itself is never offered as its own drop-off. Cafe 1 and 2, CMSS, and Other are not offered as drop-off choices because no eligible price is configured.
 
 When the owner changes a fee, update the central pricing data and the documented scenarios. Keep prices out of service logic, handlers, and keyboards.
 
@@ -81,7 +81,7 @@ The conversation uses the existing LocationProvider, DeliveryService, and Delive
 1. The customer selects a pickup from all 15 provider locations. Individual halls are shown by name; hall categories remain internal.
 2. Selecting Other displays the existing owner-contact instruction and ends the normal flow.
 3. For a normal pickup, the handler asks DeliveryService to prepare a request for each provider location and displays only destinations with a configured price. This uses the existing pricing service and does not create a second drop-off catalogue.
-4. The customer selects a drop-off. The handler prepares the selected route through DeliveryService and displays the exact amount and currency in a review summary.
+4. The customer selects a different drop-off location. The handler rejects pickup-equals-drop-off selections, prepares the selected route through DeliveryService, and displays the exact amount and currency in a review summary.
 5. The customer can change pickup or drop-off before confirmation. The summary and price are recalculated from the latest selections.
 6. Only the explicit confirmation callback invokes DeliveryRequestRepository.create. A success response is sent only after a request ID is returned. DeliveryRequestSaveError produces a safe failure response and is logged.
 
