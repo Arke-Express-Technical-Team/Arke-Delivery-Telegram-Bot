@@ -22,7 +22,8 @@ MALE_HALLS: tuple[Location, ...] = (
 )
 
 CHAPEL = Location(id="chapel", name="Chapel")
-CAFE_1_AND_2 = Location(id="cafe_1_and_2", name="Cafe 1 and 2")
+CAFE_1 = Location(id="cafe_1", name="Cafe 1")
+CAFE_2 = Location(id="cafe_2", name="Cafe 2")
 CMSS = Location(id="cmss", name="CMSS")
 OTHER = Location(
     id="other",
@@ -32,7 +33,8 @@ OTHER = Location(
 
 OTHER_LOCATIONS: tuple[Location, ...] = (
     CHAPEL,
-    CAFE_1_AND_2,
+    CAFE_1,
+    CAFE_2,
     CMSS,
     OTHER,
 )
