@@ -4,15 +4,27 @@
 
 - **Expected business outcome**: a valid operation has no configured result, such as a missing price. Return the documented result (currently None) and let the caller show a clear, safe response. Do not log normal user mistakes as ERROR.
 - **Manual arrangement required**: a selected option is valid to display but cannot continue through the normal delivery flow. Other requires the customer to contact the owner directly via Telegram DM. Treat this as a handled business outcome, not an unexpected system error.
-- **Validation error**: reject invalid user input at the Telegram/application boundary and explain what can be corrected.
+- **Validation error**: reject invalid user input at the Telegram/application boundary and explain what can be corrected. Reuse `services.validation.resolve_location` for location-ID resolution instead of maintaining another location catalogue or lookup implementation.
 - **Application/domain exception**: raise a named exception when an operation cannot proceed. Keep exception messages suitable for internal handling; avoid including credentials or unnecessary personal data.
-- **Infrastructure failure**: database, network, or Telegram API failures should be logged with exception context and handled at the boundary where retry/fallback is meaningful. Do not silently replace failures with fake successful values.
+- **Infrastructure failure**: database, network, and Telegram API failures should be logged with exception context and handled at the boundary where retry/fallback is meaningful. Do not silently replace failures with fake successful values.
 
 ## Pricing outcomes
 
 PricingService checks an exact location-ID pair first. For hall-to-hall selections, it then maps the selected hall categories to the existing owner-confirmed hall-group pricing keys. It returns None when neither lookup finds a configured pair. None is an expected business outcome, not a system failure. The caller must not substitute a default, estimated, reverse-direction, or previously cached fee.
 
 Locations marked requires_manual_arrangement are not eligible for normal pricing. DeliveryService raises ManualArrangementRequiredError before invoking the pricing provider; PricingService also returns None if called directly with such a location. This second check protects the pricing boundary from accidental direct use.
+
+## Validation
+
+`services.validation.resolve_location(location_provider, location_id)` is the reusable application-boundary helper for resolving a selected location:
+
+- It rejects non-string, empty, and whitespace-only IDs with `InvalidLocationError`.
+- It resolves the ID through the existing `LocationProvider.get_location` method.
+- It raises `InvalidLocationError` when the provider returns no approved location.
+- It does not catch provider/infrastructure failures; those must reach the appropriate application error boundary.
+- It does not maintain a second location list or duplicate location classification.
+
+Telegram handlers should use this helper when resolving customer-supplied location IDs. Conversation state and callback navigation remain the responsibility of Issue #8.
 
 ## Logging
 
@@ -44,10 +56,15 @@ Keep messages specific enough to be useful, but do not include the underlying ex
 1. Handle expected validation and domain outcomes where the application can give a meaningful, corrective response.
 2. Catch ManualArrangementRequiredError and display the owner-contact instruction; do not treat it as an unexpected error or continue to pricing.
 3. Catch other exceptions only when the current layer can recover, retry, roll back, or return an appropriate result. Do not catch an exception just to suppress it.
-4. For unexpected failures, allow the exception to reach the centralized framework/application error handler.
-5. The centralized handler should log the technical exception and relevant safe context for developers, then attempt to send a generic user-friendly message to the affected chat when a reply is possible.
-6. If sending the error message also fails (for example, Telegram is unavailable), log that failure as well. Avoid repeatedly raising or logging the same exception at multiple layers.
+4. For unexpected Telegram update failures, allow the exception to reach the centralized aiogram error router in `src/bot/handlers/errors.py`.
+5. The centralized handler logs the technical exception and Telegram update ID, then attempts to send the generic user-friendly message when the update contains a reply-capable message.
+6. If sending the error message also fails, log that failure as well. The handler must not recursively invoke itself or hide the original update failure.
+7. Avoid duplicate logging at multiple layers. Catch exceptions only where the layer can meaningfully translate, recover, or safely report the failure.
 
-## Validation scenarios
+## Configuration validation
 
-The scaffold contains documentation of expected scenarios only. See docs/testing-scenarios.md for the cases covering invalid locations, hall classification, manual-arrangement handling, pricing outcomes, logging, and user-facing error messages. No executable test code or pytest CI step is included at this stage.
+Settings validate that BOT_TOKEN is not empty and LOG_LEVEL is a recognized Python logging level. Configuration validation failures are reported without printing Pydantic's raw validation details, because those details may include supplied configuration values. BOT_TOKEN is stored as SecretStr and must never be logged or included in user-facing messages.
+
+## Implemented test coverage
+
+Executable tests cover location-ID validation, unknown locations, provider failures, required configuration values, log-level validation, safe unexpected-error responses, and failure to send an error response. See `tests/unit/` and `docs/testing-scenarios.md`.

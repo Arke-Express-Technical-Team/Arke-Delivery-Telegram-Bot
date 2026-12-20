@@ -4,18 +4,26 @@ Read this before implementing an assigned feature. The design separates Telegram
 
 ## Layer responsibilities
 
-- **bot/**: Telegram handlers, keyboards, FSM states, middleware, filters, and user-facing messages. Keep business rules out of handlers.
-- **services/**: Location, pricing, and delivery operations. Services must not import aiogram.
+- **bot/**: Telegram handlers, keyboards, FSM states, middleware, filters, and user-facing messages. Keep business rules out of handlers. The centralized error router translates unexpected update failures into safe user responses.
+- **services/**: Location, pricing, delivery operations, and reusable application-boundary validation. Services must not import aiogram.
 - **models/**: Framework-independent shared domain data.
 - **repositories/**: Persistence adapters. Services depend on interfaces, not database details.
-- **core/**: Configuration and logging.
+- **core/**: Configuration validation and logging.
 - **data/**: Central local business data and configuration. Approved pickup options are maintained in src/data/locations/approved_pickup_locations.py; confirmed delivery fees are maintained in src/data/pricing/delivery_prices.py.
 - **utils/**: Small generic helpers, not business logic.
-- **main.py**: Composition root; loads settings, configures logging, registers routers, and starts polling.
+- **main.py**: Composition root; loads validated settings, configures logging, registers routers, and starts polling.
 
 ## Request flow
 
-Telegram update -> handler -> application service -> domain contract/repository -> result -> handler response. Handlers are adapters, not the source of location or pricing rules.
+Telegram update -> handler -> application service/validation helper -> domain contract/repository -> result -> handler response. Handlers are adapters, not the source of location or pricing rules.
+
+## Application validation and error handling
+
+`services.validation.resolve_location` validates a supplied location ID and resolves it through the existing `LocationProvider`. It raises `InvalidLocationError` for malformed or unknown IDs and deliberately allows provider/infrastructure exceptions to propagate.
+
+Unexpected Telegram update failures are handled by `bot.handlers.errors`. The handler logs the exception and update ID, sends a generic safe response when a reply-capable message exists, and logs a secondary failure if Telegram cannot send that response. Expected business outcomes such as an unconfigured price or manual arrangement must be handled specifically and must not be treated as unexpected exceptions.
+
+Settings validate a non-empty bot token and a recognized log level. Configuration validation errors are not printed because raw validation output may contain supplied secret values.
 
 ## Approved pickup locations and hall classification
 
@@ -45,11 +53,11 @@ When the owner changes a fee, update the central pricing data and the documented
 
 ## Scaffold status
 
-Settings, logging, bot startup, router registration, minimal /start handler, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, and documentation are provided. The full conversation, persistence, and production request workflow are not implemented. Unit tests for the delivery request repository are now included; expected test cases are documented in docs/testing-scenarios.md.
+Settings, logging, bot startup, router registration, minimal /start handler, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, reusable location-ID validation, and the centralized Telegram error router are provided. The full conversation and production request workflow are not implemented. Unit tests cover the repository, validation, configuration, and centralized error-handling behavior.
 
 ## Integration rule
 
-Implement public contracts in shared-contracts.md. Do not import another feature's private implementation. Discuss contract changes in the issue/PR, update the contract and documentation, and notify dependent developers.
+Implement public contracts in shared-contracts.md. Do not import another feature's private implementation. Discuss contract changes in the issue/PR, update the contract and documentation, and notify dependent developers before merge.
 
 ## Decisions still pending stakeholder confirmation
 
