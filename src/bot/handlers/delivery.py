@@ -21,6 +21,7 @@ from bot.messages import (
     PICKUP_PROMPT,
     REVIEW_PROMPT,
     SAVE_SUCCESS_MESSAGE,
+    SAME_LOCATION_MESSAGE,
     STALE_SELECTION_MESSAGE,
     UNPRICED_ROUTE_MESSAGE,
 )
@@ -99,7 +100,7 @@ async def get_priced_dropoffs(
     """Return provider locations for which the delivery service has a configured price."""
     available: list[Location] = []
     for location in await location_provider.list_locations():
-        if location.requires_manual_arrangement:
+        if location.id == pickup.id or location.requires_manual_arrangement:
             continue
         try:
             prepared = await delivery_service.prepare_request(pickup, location)
@@ -215,6 +216,9 @@ async def select_dropoff_handler(
     try:
         pickup = await resolve_location(location_provider, pickup_id)
         dropoff = await resolve_location(location_provider, dropoff_id)
+        if pickup.id == dropoff.id:
+            await callback.answer(SAME_LOCATION_MESSAGE, show_alert=True)
+            return
         request = await delivery_service.prepare_request(pickup, dropoff)
     except InvalidLocationError:
         await callback.answer(INVALID_LOCATION_MESSAGE, show_alert=True)
@@ -320,6 +324,19 @@ async def confirm_delivery_handler(
     """Revalidate the latest selections and save only after explicit confirmation."""
     if await state.get_state() != DeliveryRequestStates.awaiting_confirmation.state:
         await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+        return
+
+    data = await state.get_data()
+    pickup_id = data.get("pickup_id")
+    dropoff_id = data.get("dropoff_id")
+    if not pickup_id or not dropoff_id:
+        await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+        return
+    if pickup_id == dropoff_id:
+        await state.clear()
+        if isinstance(callback.message, Message):
+            await callback.message.answer(SAME_LOCATION_MESSAGE)
+        await callback.answer()
         return
 
     try:
