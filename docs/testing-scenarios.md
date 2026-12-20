@@ -6,7 +6,7 @@ This document records the expected behavior for the implemented services and Tel
 
 | Scenario | Expected outcome |
 |---|---|
-| Request all approved locations | Exactly 15 records are returned. |
+| Request all approved locations | Exactly 14 records are currently returned. Cafe 1 and 2 is one combined record; confirm with the owner before splitting it. |
 | Inspect female halls | Deborah, Lydia, Dorcas, and Mary are returned, each classified as FEMALE_HALL. |
 | Inspect male halls | Joshua, John, Peter, Daniel, Paul, and Joseph are returned, each classified as MALE_HALL. |
 | Inspect other locations | Chapel, Cafe 1 and 2, CMSS, and Other are returned, each classified as OTHER. |
@@ -122,7 +122,7 @@ Retrieval scenarios are excluded pending explicit approval.
 
 | Scenario | Expected outcome |
 |---|---|
-| Start a delivery request | The bot displays all 15 provider-backed pickup choices. |
+| Start a delivery request | The bot displays every provider-backed pickup choice (currently 14 records). |
 | Render pickup choices | Individual halls appear by name; Female hall and Male hall are not shown as locations. |
 | Select Other | The existing owner-contact message is shown and FSM state is cleared. |
 | Select Chapel as pickup | Ten individual hall destinations are offered; each uses its exact configured price. |
