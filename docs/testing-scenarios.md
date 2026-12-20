@@ -128,11 +128,11 @@ Retrieval scenarios are excluded pending explicit approval.
 | Render pickup choices | Individual halls appear by name; Female hall and Male hall are not shown as locations. |
 | Select Other | The existing owner-contact message is shown and FSM state is cleared. |
 | Select Chapel as pickup | Ten individual hall destinations are offered; each uses its exact configured price. |
-| Select a hall as pickup | Ten individual hall destinations are offered using the configured category mapping. |
+| Select a hall as pickup | The nine other individual hall destinations are offered using the configured category mapping. |
 | Select Cafe 1 and 2 or CMSS as pickup | The bot reports that no configured priced route is available; no price is invented. |
 | Select an unknown or stale callback | The callback is rejected safely and no request is saved. |
-| Select an unpriced route | The bot shows the no-price response and does not proceed to confirmation. |
-| Select a valid drop-off | DeliveryService prepares the request and the exact amount/currency appears in the summary. |
+| Select an unpriced route | The bot shows the no-price response and does not proceed to confirmation. |\n| Select the same pickup as drop-off | The bot rejects the combination before request preparation or persistence. |
+| Select the same location as pickup and drop-off | The selection is rejected and the user is asked to choose a different drop-off. |\n| Select a valid different drop-off | DeliveryService prepares the request and the exact amount/currency appears in the summary. |
 | Change pickup before confirmation | The pickup and destination options are refreshed; the old drop-off is discarded. |
 | Change drop-off before confirmation | Destination choices are refreshed for the current pickup. |
 | Confirm the request | The latest selections are re-resolved and repriced before repository creation. |
