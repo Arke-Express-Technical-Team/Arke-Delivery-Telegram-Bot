@@ -33,6 +33,10 @@ UNPRICED_ROUTE_MESSAGE = (
 
 REVIEW_PROMPT = "Please review your delivery request:"
 
+SAME_LOCATION_MESSAGE = (
+    "Pickup and drop-off locations must be different. Please choose another drop-off location."
+)
+
 STALE_SELECTION_MESSAGE = (
     "This selection has expired. Please start a new delivery request."
 )
