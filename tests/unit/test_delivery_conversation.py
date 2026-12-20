@@ -8,7 +8,6 @@ from aiogram.types import Message
 
 from bot.handlers.delivery import (
     DeliveryRequestStates,
-    build_dropoff_keyboard,
     build_pickup_keyboard,
     change_dropoff_handler,
     change_pickup_handler,
