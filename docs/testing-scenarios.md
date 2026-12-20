@@ -114,6 +114,8 @@ Retrieval scenarios are excluded pending explicit approval.
 
 - Run `uv run pytest -v` for unit and integration tests.
 - Run `uv run ruff check .` for linting.
+- Run `MYPYPATH=src uvx --from mypy==1.18.2 mypy --ignore-missing-imports --follow-imports=silent src` for static type checking.
+- Run `uv run python -m compileall -q src tests` for application/test compilation.
 - Run the checks configured in GitHub Actions on each feature PR.
 - Use controlled Telegram smoke testing only when valid development configuration is available. Do not expose BOT_TOKEN in logs or test output.
 
