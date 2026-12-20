@@ -6,10 +6,10 @@ This document records the expected behavior for the implemented services and Tel
 
 | Scenario | Expected outcome |
 |---|---|
-| Request all approved locations | Exactly 14 records are currently returned. Cafe 1 and 2 is one combined record; confirm with the owner before splitting it. |
+| Request all approved locations | Exactly 15 records are currently returned. Cafe 1 and Cafe 2 is one combined record; Cafe 1 and Cafe 2 are separate approved pickup locations. |
 | Inspect female halls | Deborah, Lydia, Dorcas, and Mary are returned, each classified as FEMALE_HALL. |
 | Inspect male halls | Joshua, John, Peter, Daniel, Paul, and Joseph are returned, each classified as MALE_HALL. |
-| Inspect other locations | Chapel, Cafe 1 and 2, CMSS, and Other are returned, each classified as OTHER. |
+| Inspect other locations | Chapel, Cafe 1 and Cafe 2, CMSS, and Other are returned, each classified as OTHER. |
 | Retrieve a known location ID | The matching Location record is returned. |
 | Retrieve an unknown location ID | None is returned by LocationService. |
 | Check a known location ID | True is returned. |
@@ -50,7 +50,7 @@ This document records the expected behavior for the implemented services and Tel
 | Any female hall to any male hall | Uses the confirmed female-to-male category fee of ₦850. |
 | Any male hall to any female hall | Uses the confirmed male-to-female category fee of ₦850. |
 | A non-hall pair without an exact configured price | Returns None. |
-| Cafe 1 and 2 or CMSS used in an unconfigured route | Returns None; no amount is estimated. |
+| Cafe 1 and Cafe 2 or CMSS used in an unconfigured route | Returns None; no amount is estimated. |
 | A route has no exact or confirmed category price | Returns None. |
 | A manual-arrangement location is part of a route | No price is returned. |
 | A price is configured for an exact pair | Exact pair takes precedence over category fallback. |
@@ -70,7 +70,7 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Select a pickup with configured prices | The bot displays only provider locations for which DeliveryService prepares a priced request. |
 | Select Chapel as pickup | The ten individual halls are offered as priced drop-off choices. |
 | Select an individual hall as pickup | The nine other individual halls are offered using the confirmed hall-category pricing fallback. |
-| Select Cafe 1 and 2 or CMSS as pickup | No drop-off choices are offered because no configured route price exists. |
+| Select Cafe 1 and Cafe 2 or CMSS as pickup | No drop-off choices are offered because no configured route price exists. |
 | Select Other as pickup | The owner-contact message is displayed and the normal flow ends. |
 | Select a drop-off with no configured price | The route is rejected without inventing or substituting a fee. |
 | Select a hall-to-hall route | The exact individual hall identities are preserved and the category price is returned by PricingService. |
@@ -136,12 +136,12 @@ Retrieval scenarios are excluded pending explicit approval.
 
 | Scenario | Expected outcome |
 |---|---|
-| Start a delivery request | The bot displays every provider-backed pickup choice (currently 14 records). |
+| Start a delivery request | The bot displays every provider-backed pickup choice (currently 15 records). |
 | Render pickup choices | Individual halls appear by name; Female hall and Male hall are not shown as locations. |
 | Select Other | The existing owner-contact message is shown and FSM state is cleared. |
 | Select Chapel as pickup | Ten individual hall destinations are offered; each uses its exact configured price. |
 | Select a hall as pickup | The nine other individual hall destinations are offered using the configured category mapping. |
-| Select Cafe 1 and 2 or CMSS as pickup | The bot reports that no configured priced route is available; no price is invented. |
+| Select Cafe 1 and Cafe 2 or CMSS as pickup | The bot reports that no configured priced route is available; no price is invented. |
 | Select an unknown or stale callback | The callback is rejected safely and no request is saved. |
 | Select an unpriced route | The bot shows the no-price response and does not proceed to confirmation. |
 | Select the same pickup as drop-off | The bot rejects the combination before request preparation or persistence and asks the customer to choose a different destination. |
