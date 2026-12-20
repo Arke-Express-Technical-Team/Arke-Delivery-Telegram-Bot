@@ -10,8 +10,8 @@ from bot.handlers.delivery import (
     DeliveryRequestStates,
     build_pickup_keyboard,
     confirm_delivery_handler,
-    start_delivery_handler,
     get_priced_dropoffs,
+    start_delivery_handler,
     select_dropoff_handler,
     select_pickup_handler,
 )
