@@ -37,7 +37,7 @@ def make_callback(data: str) -> SimpleNamespace:
 
 
 def make_state(
-    current_state: str,
+    current_state: str | None,
     data: dict[str, str] | None = None,
 ) -> SimpleNamespace:
     return SimpleNamespace(
