@@ -33,7 +33,9 @@ src/data/locations/approved_pickup_locations.py is the single source of truth fo
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
 - Other locations: Chapel, Cafe 1 and 2, CMSS, Other.
 
-**Catalogue count clarification:** Earlier documentation and Issue #8 refer to 15 pickup locations. The current central data file models `Cafe 1 and 2` as one combined `Location` (`cafe_1_and_2`), so LocationService currently returns 14 records. Do not split this into separate Cafe 1 and Cafe 2 records until the owner confirms whether they should be separate customer choices. The Telegram keyboard must continue to mirror LocationProvider exactly.\n\nEach Location has a LocationCategory: FEMALE_HALL, MALE_HALL, or OTHER. The category is part of the shared domain model, not a second list maintained by the service. LocationService reads the central catalogue and exposes methods to list all locations, list each category, retrieve a location, classify a location ID, and check whether an ID exists.
+**Catalogue count clarification:** Earlier documentation and Issue #8 refer to 15 pickup locations. The current central data file models `Cafe 1 and 2` as one combined `Location` (`cafe_1_and_2`), so LocationService currently returns 14 records. Do not split this into separate Cafe 1 and Cafe 2 records until the owner confirms whether they should be separate customer choices. The Telegram keyboard must continue to mirror LocationProvider exactly.
+
+Each Location has a LocationCategory: FEMALE_HALL, MALE_HALL, or OTHER. The category is part of the shared domain model, not a second list maintained by the service. LocationService reads the central catalogue and exposes methods to list all locations, list each category, retrieve a location, classify a location ID, and check whether an ID exists.
 
 Other is a special option with requires_manual_arrangement=True. It is not a normal service location. The Telegram conversation must show the owner-contact instruction and stop the normal delivery flow when it is selected. DeliveryService rejects manual-arrangement locations before calling the pricing provider.
 
@@ -78,7 +80,7 @@ The `DeliveryRequestRepository` protocol defines the contract for persisting del
 
 The conversation uses the existing LocationProvider, DeliveryService, and DeliveryRequestRepository through dependency injection. It does not maintain location or price data.
 
-1. The customer selects a pickup from all 15 provider locations. Individual halls are shown by name; hall categories remain internal.
+1. The customer selects a pickup from all 14 currently modeled provider records. Cafe 1 and 2 remains one combined option pending owner clarification. Individual halls are shown by name; hall categories remain internal.
 2. Selecting Other displays the existing owner-contact instruction and ends the normal flow.
 3. For a normal pickup, the handler asks DeliveryService to prepare a request for each provider location and displays only destinations with a configured price. This uses the existing pricing service and does not create a second drop-off catalogue.
 4. The customer selects a different drop-off location. The handler rejects pickup-equals-drop-off selections, prepares the selected route through DeliveryService, and displays the exact amount and currency in a review summary.
