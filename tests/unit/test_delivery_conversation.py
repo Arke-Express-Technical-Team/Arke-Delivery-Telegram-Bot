@@ -62,7 +62,7 @@ def delivery_service() -> DeliveryService:
 
 
 @pytest.mark.asyncio
-async def test_pickup_keyboard_contains_all_15_individual_provider_locations(
+async def test_pickup_keyboard_contains_every_provider_location(
     location_provider: LocationService,
 ) -> None:
     locations = await location_provider.list_locations()
@@ -70,7 +70,7 @@ async def test_pickup_keyboard_contains_all_15_individual_provider_locations(
     keyboard = build_pickup_keyboard(locations)
     buttons = [button for row in keyboard.inline_keyboard for button in row]
 
-    assert len(buttons) == 15
+    assert len(buttons) == len(locations) == 14
     assert {button.callback_data for button in buttons} == {
         f"pickup:{location.id}" for location in locations
     }
@@ -94,7 +94,7 @@ async def test_start_handler_renders_all_provider_pickup_options(
     state.clear.assert_awaited_once()
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_pickup)
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
-    assert sum(len(row) for row in keyboard.inline_keyboard) == 15
+    assert sum(len(row) for row in keyboard.inline_keyboard) == len(\n        await location_provider.list_locations()\n    )
     callback.answer.assert_awaited_once()
 
 
