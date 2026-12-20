@@ -67,7 +67,7 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Select a hall | The individual hall identity is retained; its category is available to dependent services. |
 | Change a selected location before confirmation | The request summary and price reflect the latest valid selections. |
 | Select Other | Owner-contact instruction is displayed and normal request flow stops. |
-| Drop-off catalogue has not been approved | Drop-off selection remains unavailable; pickup or pricing data is not assumed to be an approved destination catalogue. |
+| Select a pickup with configured prices | The bot displays only provider locations for which DeliveryService prepares a priced request. |\n| Select Chapel as pickup | The ten individual halls are offered as priced drop-off choices. |\n| Select an individual hall as pickup | The ten individual halls are offered using the confirmed hall-category pricing fallback. |\n| Select Cafe 1 and 2 or CMSS as pickup | No drop-off choices are offered because no configured route price exists. |\n| Select Other as pickup | The owner-contact message is displayed and the normal flow ends. |\n| Select a drop-off with no configured price | The route is rejected without inventing or substituting a fee. |\n| Select a hall-to-hall route | The exact individual hall identities are preserved and the category price is returned by PricingService. |\n| Review a prepared request | The summary shows the selected pickup, drop-off, and exact PricingResult amount/currency. |\n| Change pickup or drop-off before confirmation | The available destinations, prepared request, and displayed price are recalculated. |\n| Confirm a reviewed request | Repository create is called exactly after explicit confirmation. |\n| Repository create returns an ID | The bot displays success and the returned reference. |\n| Repository create raises DeliveryRequestSaveError | The bot displays a safe failure response and does not claim success. |
 
 ## 6. Error handling and user communication
 
@@ -118,17 +118,25 @@ Retrieval scenarios are excluded pending explicit approval.
 - Use controlled Telegram smoke testing only when valid development configuration is available. Do not expose BOT_TOKEN in logs or test output.
 
 
-## 11. Telegram pickup conversation
+## 11. Telegram delivery conversation
 
 | Scenario | Expected outcome |
 |---|---|
-| Start a delivery request | The bot sets the pickup-selection state and displays options from LocationProvider. |
-| Render pickup options | All 14 provider locations are shown; no second hardcoded catalogue is maintained. |
-| Select a hall | The individual hall is retained as the selected pickup; its category remains internal. |
-| Select Other | The existing owner-contact message is shown and the conversation state is cleared. |
-| Select an unknown or stale callback | The bot rejects it with a safe corrective message and does not treat it as a valid pickup. |
-| Select a normal pickup while drop-off approval is pending | The bot confirms the pickup selection but does not continue to pricing or persistence. |
+| Start a delivery request | The bot displays all 15 provider-backed pickup choices. |
+| Render pickup choices | Individual halls appear by name; Female hall and Male hall are not shown as locations. |
+| Select Other | The existing owner-contact message is shown and FSM state is cleared. |
+| Select Chapel as pickup | Ten individual hall destinations are offered; each uses its exact configured price. |
+| Select a hall as pickup | Ten individual hall destinations are offered using the configured category mapping. |
+| Select Cafe 1 and 2 or CMSS as pickup | The bot reports that no configured priced route is available; no price is invented. |
+| Select an unknown or stale callback | The callback is rejected safely and no request is saved. |
+| Select an unpriced route | The bot shows the no-price response and does not proceed to confirmation. |
+| Select a valid drop-off | DeliveryService prepares the request and the exact amount/currency appears in the summary. |
+| Change pickup before confirmation | The pickup and destination options are refreshed; the old drop-off is discarded. |
+| Change drop-off before confirmation | Destination choices are refreshed for the current pickup. |
+| Confirm the request | The latest selections are re-resolved and repriced before repository creation. |
+| Confirm a valid request | Repository create is called once and success is shown only after an ID is returned. |
+| Repository save fails | A safe failure message is shown; no success response is sent. |
+| Reuse a stale confirmation callback | It is rejected and does not create a duplicate request. |
+| Review persistence limitations | Documentation identifies the in-memory repository as temporary and non-durable. |
 
-## 12. Drop-off approval gate
-
-The complete drop-off catalogue and selection rules have not yet been approved by the owner. Until that decision is recorded, the bot must not show a drop-off keyboard, accept a drop-off callback, calculate a route price, or save a delivery request. The normal delivery-request flow remains incomplete until approval is available and the approved source is integrated.
+The current priced destination set is derived from DeliveryService outcomes rather than a second hardcoded location catalogue. The test suite must exercise the existing exact Chapel-to-hall prices and the four category-based hall-to-hall prices through the service layer.
