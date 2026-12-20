@@ -93,7 +93,7 @@ Specific individual assignments will be tracked through GitHub Issues.
 The following must be confirmed by the business representative before the related implementation is finalized:
 
 - Any additional delivery routes, fees, or pricing exceptions beyond the combinations in the current price list.
-- Any same-location route without a configured price remains unavailable. The existing hall-category pricing behavior is reused without adding a separate same-location rule.
+- Pickup and drop-off must be different locations. The selected pickup is excluded from destination choices even when the pricing service would otherwise return a hall-category fee.
 - Required customer and delivery details.
 - Owner Telegram username/link if the bot should provide a clickable DM button.
 - What happens after a normal request is confirmed (for example, who receives it and how it is processed).
