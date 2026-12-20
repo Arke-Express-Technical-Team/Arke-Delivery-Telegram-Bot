@@ -200,7 +200,7 @@ async def select_pickup_handler(
     await state.set_state(DeliveryRequestStates.awaiting_dropoff)
     if isinstance(callback.message, Message):
         await callback.message.answer(
-            f"${DROPOFF_PROMPT}\\n\\nPickup location: {pickup.name}",
+            f"{DROPOFF_PROMPT}\\n\\nPickup location: {pickup.name}",
             reply_markup=build_dropoff_keyboard(dropoffs),
         )
     await callback.answer()
@@ -319,7 +319,7 @@ async def change_dropoff_handler(
     await state.set_state(DeliveryRequestStates.awaiting_dropoff)
     if isinstance(callback.message, Message):
         await callback.message.answer(
-            f"${DROPOFF_PROMPT}\\n\\nPickup location: {pickup.name}",
+            f"{DROPOFF_PROMPT}\\n\\nPickup location: {pickup.name}",
             reply_markup=build_dropoff_keyboard(dropoffs),
         )
     await callback.answer()
