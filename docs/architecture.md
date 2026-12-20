@@ -72,3 +72,14 @@ The `DeliveryRequestRepository` protocol defines the contract for persisting del
 **Pending decision:** The database technology (PostgreSQL, SQLite, etc.) has not been approved. A persistent implementation must be built only after stakeholder approval.
 
 **Error handling:** Repository implementations raise `DeliveryRequestSaveError` on failure. The application layer catches this to provide safe user feedback without exposing technical details.
+
+
+## Telegram pickup conversation implementation
+
+The Telegram entry point starts a provider-backed pickup selection. The pickup keyboard is generated from LocationProvider and displays the 15 currently approved pickup locations as individual choices. Hall categories are not exposed as customer-facing choices.
+
+Selecting Other displays OTHER_PICKUP_MESSAGE and ends the normal flow. Selecting another approved pickup currently stops after acknowledging the pickup because the owner has not yet approved the complete drop-off catalogue and its selection rules.
+
+**The normal delivery request flow is therefore not complete.** Until drop-off approval is documented, the bot must not offer drop-off selection, calculate a route price, or save a request. Do not infer the drop-off catalogue from pickup locations or pricing entries.
+
+The application composition root supplies LocationService to Telegram handlers through aiogram dispatcher workflow data. Handlers depend on the LocationProvider protocol, not the concrete service implementation.
