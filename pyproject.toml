@@ -28,6 +28,9 @@ packages = [
     "src/utils",
 ]
 
+[tool.hatch.build.targets.wheel.force-include]
+"src/bot/messages.json" = "bot/messages.json"
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
