@@ -67,7 +67,18 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Select a hall | The individual hall identity is retained; its category is available to dependent services. |
 | Change a selected location before confirmation | The request summary and price reflect the latest valid selections. |
 | Select Other | Owner-contact instruction is displayed and normal request flow stops. |
-| Select a pickup with configured prices | The bot displays only provider locations for which DeliveryService prepares a priced request. |\n| Select Chapel as pickup | The ten individual halls are offered as priced drop-off choices. |\n| Select an individual hall as pickup | The ten individual halls are offered using the confirmed hall-category pricing fallback. |\n| Select Cafe 1 and 2 or CMSS as pickup | No drop-off choices are offered because no configured route price exists. |\n| Select Other as pickup | The owner-contact message is displayed and the normal flow ends. |\n| Select a drop-off with no configured price | The route is rejected without inventing or substituting a fee. |\n| Select a hall-to-hall route | The exact individual hall identities are preserved and the category price is returned by PricingService. |\n| Review a prepared request | The summary shows the selected pickup, drop-off, and exact PricingResult amount/currency. |\n| Change pickup or drop-off before confirmation | The available destinations, prepared request, and displayed price are recalculated. |\n| Confirm a reviewed request | Repository create is called exactly after explicit confirmation. |\n| Repository create returns an ID | The bot displays success and the returned reference. |\n| Repository create raises DeliveryRequestSaveError | The bot displays a safe failure response and does not claim success. |
+| Select a pickup with configured prices | The bot displays only provider locations for which DeliveryService prepares a priced request. |
+| Select Chapel as pickup | The ten individual halls are offered as priced drop-off choices. |
+| Select an individual hall as pickup | The nine other individual halls are offered using the confirmed hall-category pricing fallback. |
+| Select Cafe 1 and 2 or CMSS as pickup | No drop-off choices are offered because no configured route price exists. |
+| Select Other as pickup | The owner-contact message is displayed and the normal flow ends. |
+| Select a drop-off with no configured price | The route is rejected without inventing or substituting a fee. |
+| Select a hall-to-hall route | The exact individual hall identities are preserved and the category price is returned by PricingService. |
+| Review a prepared request | The summary shows the selected pickup, drop-off, and exact PricingResult amount/currency. |
+| Change pickup or drop-off before confirmation | The available destinations, prepared request, and displayed price are recalculated. |
+| Confirm a reviewed request | Repository create is called exactly after explicit confirmation. |
+| Repository create returns an ID | The bot displays success and the returned reference. |
+| Repository create raises DeliveryRequestSaveError | The bot displays a safe failure response and does not claim success. |
 
 ## 6. Error handling and user communication
 
@@ -131,8 +142,10 @@ Retrieval scenarios are excluded pending explicit approval.
 | Select a hall as pickup | The nine other individual hall destinations are offered using the configured category mapping. |
 | Select Cafe 1 and 2 or CMSS as pickup | The bot reports that no configured priced route is available; no price is invented. |
 | Select an unknown or stale callback | The callback is rejected safely and no request is saved. |
-| Select an unpriced route | The bot shows the no-price response and does not proceed to confirmation. |\n| Select the same pickup as drop-off | The bot rejects the combination before request preparation or persistence. |
-| Select the same location as pickup and drop-off | The selection is rejected and the user is asked to choose a different drop-off. |\n| Select a valid different drop-off | DeliveryService prepares the request and the exact amount/currency appears in the summary. |
+| Select an unpriced route | The bot shows the no-price response and does not proceed to confirmation. |
+| Select the same pickup as drop-off | The bot rejects the combination before request preparation or persistence. |
+| Select the same location as pickup and drop-off | The selection is rejected and the user is asked to choose a different drop-off. |
+| Select a valid different drop-off | DeliveryService prepares the request and the exact amount/currency appears in the summary. |
 | Change pickup before confirmation | The pickup and destination options are refreshed; the old drop-off is discarded. |
 | Change drop-off before confirmation | Destination choices are refreshed for the current pickup. |
 | Confirm the request | The latest selections are re-resolved and repriced before repository creation. |
