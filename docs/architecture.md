@@ -27,13 +27,13 @@ Settings validate a non-empty bot token and a recognized log level. Configuratio
 
 ## Approved pickup locations and hall classification
 
-src/data/locations/approved_pickup_locations.py is the single source of truth for the pickup options currently represented in code. It currently defines 14 records:
+src/data/locations/approved_pickup_locations.py is the single source of truth for the pickup options currently represented in code. It currently defines 15 records:
 
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
-- Other locations: Chapel, Cafe 1 and 2, CMSS, Other.
+- Other locations: Chapel, Cafe 1 and Cafe 2, CMSS, Other.
 
-**Catalogue count clarification:** Earlier documentation and Issue #8 refer to 15 pickup locations. The current central data file models `Cafe 1 and 2` as one combined `Location` (`cafe_1_and_2`), so LocationService currently returns 14 records. Do not split this into separate Cafe 1 and Cafe 2 records until the owner confirms whether they should be separate customer choices. The Telegram keyboard must continue to mirror LocationProvider exactly.
+**Catalogue count clarification:** Earlier documentation and Issue #8 refer to 15 pickup locations. The current central data file models `Cafe 1 and Cafe 2` as one combined `Location` (`cafe_1_and_2`), so LocationService currently returns 15 records. Do not split this into separate Cafe 1 and Cafe 2 records until the owner confirms whether they should be separate customer choices. The Telegram keyboard must continue to mirror LocationProvider exactly.
 
 Each Location has a LocationCategory: FEMALE_HALL, MALE_HALL, or OTHER. The category is part of the shared domain model, not a second list maintained by the service. LocationService reads the central catalogue and exposes methods to list all locations, list each category, retrieve a location, classify a location ID, and check whether an ID exists.
 
@@ -49,7 +49,7 @@ Chapel-to-hall fees remain keyed by their individual destination IDs. The four c
 
 PricingService first checks an exact location-ID pair, then checks the confirmed category pair when both selected locations are halls. It does not calculate distances, infer reverse routes, or apply fallback prices. An unconfigured pair returns None. A location requiring manual arrangement is not eligible for pricing, even if a matching entry is supplied.
 
-No fee is configured for Cafe 1 and 2 or CMSS routes, or for any other unlisted pair. The Telegram conversation derives available drop-off choices by asking DeliveryService to prepare each provider location for the selected pickup and displaying only locations with a configured price. With the current confirmed data, this exposes the ten individual halls for a Chapel pickup and the nine other individual halls for a hall pickup. The selected pickup itself is never offered as its own drop-off. Cafe 1 and 2, CMSS, and Other are not offered as drop-off choices because no eligible price is configured.
+No fee is configured for Cafe 1 and Cafe 2 or CMSS routes, or for any other unlisted pair. The Telegram conversation derives available drop-off choices by asking DeliveryService to prepare each provider location for the selected pickup and displaying only locations with a configured price. With the current confirmed data, this exposes the ten individual halls for a Chapel pickup and the nine other individual halls for a hall pickup. The selected pickup itself is never offered as its own drop-off. Cafe 1 and Cafe 2, CMSS, and Other are not offered as drop-off choices because no eligible price is configured.
 
 When the owner changes a fee, update the central pricing data and the documented scenarios. Keep prices out of service logic, handlers, and keyboards.
 
@@ -80,13 +80,13 @@ The `DeliveryRequestRepository` protocol defines the contract for persisting del
 
 The conversation uses the existing LocationProvider, DeliveryService, and DeliveryRequestRepository through dependency injection. It does not maintain location or price data.
 
-1. The customer selects a pickup from all 14 currently modeled provider records. Cafe 1 and 2 is one combined option pending owner clarification. Individual halls are shown by name; hall categories remain internal.
+1. The customer selects a pickup from all 14 currently modeled provider records. Cafe 1 and Cafe 2 is one combined option pending owner clarification. Individual halls are shown by name; hall categories remain internal.
 2. Selecting Other displays the existing owner-contact instruction and ends the normal flow.
 3. For a normal pickup, the handler asks DeliveryService to prepare a request for each provider location and displays only destinations with a configured price. This uses the existing pricing service and does not create a second drop-off catalogue.
 4. The customer selects a different drop-off location. The handler rejects pickup-equals-drop-off selections, prepares the selected route through DeliveryService, and displays the exact amount and currency in a review summary.
 5. The customer can change pickup or drop-off before confirmation. The summary and price are recalculated from the latest selections.
 6. Only the explicit confirmation callback invokes DeliveryRequestRepository.create. A success response is sent only after a request ID is returned. DeliveryRequestSaveError produces a safe failure response and is logged.
 
-The currently configured prices expose Chapel-to-individual-hall routes and hall-to-hall routes using the four confirmed hall-category prices. Cafe 1 and 2 and CMSS remain valid pickup choices but have no configured routes in the current price table. They therefore cannot proceed to a priced drop-off selection until a fee is approved.
+The currently configured prices expose Chapel-to-individual-hall routes and hall-to-hall routes using the four confirmed hall-category prices. Cafe 1 and Cafe 2 and CMSS remain valid pickup choices but have no configured routes in the current price table. They therefore cannot proceed to a priced drop-off selection until a fee is approved.
 
 The repository injected by the composition root is InMemoryDeliveryRequestRepository. It is temporary and non-durable: records are lost when the process restarts. This flow does not claim durable storage or automatically notify the owner.
