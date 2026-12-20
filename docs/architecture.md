@@ -27,13 +27,13 @@ Settings validate a non-empty bot token and a recognized log level. Configuratio
 
 ## Approved pickup locations and hall classification
 
-src/data/locations/approved_pickup_locations.py is the single source of truth for all approved pickup options. It defines 15 individual records:
+src/data/locations/approved_pickup_locations.py is the single source of truth for the pickup options currently represented in code. It currently defines 14 records:
 
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
 - Other locations: Chapel, Cafe 1 and 2, CMSS, Other.
 
-Each Location has a LocationCategory: FEMALE_HALL, MALE_HALL, or OTHER. The category is part of the shared domain model, not a second list maintained by the service. LocationService reads the central catalogue and exposes methods to list all locations, list each category, retrieve a location, classify a location ID, and check whether an ID exists.
+**Catalogue count clarification:** Earlier documentation and Issue #8 refer to 15 pickup locations. The current central data file models `Cafe 1 and 2` as one combined `Location` (`cafe_1_and_2`), so LocationService currently returns 14 records. Do not split this into separate Cafe 1 and Cafe 2 records until the owner confirms whether they should be separate customer choices. The Telegram keyboard must continue to mirror LocationProvider exactly.\n\nEach Location has a LocationCategory: FEMALE_HALL, MALE_HALL, or OTHER. The category is part of the shared domain model, not a second list maintained by the service. LocationService reads the central catalogue and exposes methods to list all locations, list each category, retrieve a location, classify a location ID, and check whether an ID exists.
 
 Other is a special option with requires_manual_arrangement=True. It is not a normal service location. The Telegram conversation must show the owner-contact instruction and stop the normal delivery flow when it is selected. DeliveryService rejects manual-arrangement locations before calling the pricing provider.
 
