@@ -123,7 +123,7 @@ Retrieval scenarios are excluded pending explicit approval.
 | Scenario | Expected outcome |
 |---|---|
 | Start a delivery request | The bot sets the pickup-selection state and displays options from LocationProvider. |
-| Render pickup options | All 15 provider locations are shown; no second hardcoded catalogue is maintained. |
+| Render pickup options | All 14 provider locations are shown; no second hardcoded catalogue is maintained. |
 | Select a hall | The individual hall is retained as the selected pickup; its category remains internal. |
 | Select Other | The existing owner-contact message is shown and the conversation state is cleared. |
 | Select an unknown or stale callback | The bot rejects it with a safe corrective message and does not treat it as a valid pickup. |
