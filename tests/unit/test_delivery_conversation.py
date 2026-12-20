@@ -29,7 +29,7 @@ async def test_pickup_keyboard_contains_all_provider_locations() -> None:
     keyboard = build_pickup_keyboard(locations)
     buttons = [button for row in keyboard.inline_keyboard for button in row]
 
-    assert len(buttons) == 15
+    assert len(buttons) == len(locations) == 14
     assert {button.callback_data for button in buttons} == {
         f"pickup:{location.id}" for location in locations
     }
@@ -41,26 +41,27 @@ async def test_pickup_keyboard_contains_all_provider_locations() -> None:
 @pytest.mark.asyncio
 async def test_start_handler_sets_pickup_state_and_renders_provider_locations() -> None:
     provider = LocationService()
-    callback = SimpleNamespace(
-        message=MagicMock(spec=Message),
-        answer=AsyncMock(),
-    )
+    message = MagicMock(spec=Message)
+    message.answer = AsyncMock()
+    callback = SimpleNamespace(message=message, answer=AsyncMock())
     state = SimpleNamespace(set_state=AsyncMock())
 
     await start_delivery_handler(callback, state, provider)
 
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_pickup)
-    callback.message.answer.assert_awaited_once()
-    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
-    assert sum(len(row) for row in keyboard.inline_keyboard) == 15
+    message.answer.assert_awaited_once()
+    keyboard = message.answer.await_args.kwargs["reply_markup"]
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 14
     callback.answer.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_selecting_other_shows_handoff_and_clears_state() -> None:
+    message = MagicMock(spec=Message)
+    message.answer = AsyncMock()
     callback = SimpleNamespace(
         data="pickup:other",
-        message=MagicMock(spec=Message),
+        message=message,
         answer=AsyncMock(),
     )
     state = SimpleNamespace(
@@ -70,16 +71,18 @@ async def test_selecting_other_shows_handoff_and_clears_state() -> None:
 
     await select_pickup_handler(callback, state, LocationService())
 
-    callback.message.answer.assert_awaited_once_with(OTHER_PICKUP_MESSAGE)
+    message.answer.assert_awaited_once_with(OTHER_PICKUP_MESSAGE)
     state.clear.assert_awaited_once()
     callback.answer.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_normal_pickup_stops_because_dropoff_catalogue_is_pending() -> None:
+    message = MagicMock(spec=Message)
+    message.answer = AsyncMock()
     callback = SimpleNamespace(
         data="pickup:chapel",
-        message=MagicMock(spec=Message),
+        message=message,
         answer=AsyncMock(),
     )
     state = SimpleNamespace(
@@ -89,7 +92,7 @@ async def test_normal_pickup_stops_because_dropoff_catalogue_is_pending() -> Non
 
     await select_pickup_handler(callback, state, LocationService())
 
-    response = callback.message.answer.await_args.args[0]
+    response = message.answer.await_args.args[0]
     assert "Pickup selected: Chapel." in response
     assert DROPOFF_SELECTION_PENDING_MESSAGE in response
     state.clear.assert_awaited_once()
