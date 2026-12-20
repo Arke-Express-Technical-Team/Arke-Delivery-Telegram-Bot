@@ -24,13 +24,13 @@ The bot must provide a clear way for a user to begin a delivery request.
 
 ### FR-02: Select pickup location
 
-The bot must present the approved pickup options from the central location data source.
+The bot must present every pickup option returned by the central location data source. The source currently returns 14 records because Cafe 1 and 2 is represented as one combined option; confirm whether the cafes should be separate choices before changing the catalogue.
 
-**Confirmed pickup options (15 individual locations)**
+**Pickup options currently represented in the central catalogue (14 records)**
 
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
-- Other: Chapel, Cafe 1 and 2, CMSS, Other.
+- Other: Chapel, Cafe 1 and 2 (currently one combined record), CMSS, Other.
 
 **Acceptance criteria**
 
@@ -89,7 +89,7 @@ The bot must provide useful feedback when a user enters invalid information or a
 
 ## 4. Business rules still requiring confirmation
 
-Do not invent additional routes or pricing exceptions, same-location behavior where no fee is configured, required customer details, owner Telegram username/link, request recipient and handoff, cancellation/editing rules, or request-status responsibilities.
+Do not invent additional pickup records (including splitting Cafe 1 and 2 without confirmation), additional routes or pricing exceptions, same-location behavior where no fee is configured, required customer details, owner Telegram username/link, request recipient and handoff, cancellation/editing rules, or request-status responsibilities.
 
 ## 5. Test scenarios
 
