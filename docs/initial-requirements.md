@@ -24,13 +24,13 @@ The bot must provide a clear way for a user to begin a delivery request.
 
 ### FR-02: Select pickup location
 
-The bot must present every pickup option returned by the central location data source. The source currently returns 14 records because Cafe 1 and 2 is represented as one combined option; confirm whether the cafes should be separate choices before changing the catalogue.
+The bot must present every pickup option returned by the central location data source. The source currently returns 15 records because Cafe 1 and Cafe 2 is represented as one combined option; Cafe 1 and Cafe 2 are separate approved pickup locations and must remain separate selectable choices.
 
-**Pickup options currently represented in the central catalogue (14 records)**
+**Pickup options currently represented in the central catalogue (15 records)**
 
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
-- Other: Chapel, Cafe 1 and 2 (currently one combined record), CMSS, Other.
+- Other: Chapel, Cafe 1 and Cafe 2 (separate selectable locations), CMSS, Other.
 
 **Acceptance criteria**
 
@@ -45,7 +45,7 @@ The bot must present every pickup option returned by the central location data s
 
 The bot must allow the user to select or enter a valid drop-off location according to the confirmed drop-off requirements.
 
-Drop-off options are derived from the configured route prices through the existing DeliveryService. With the current approved data, Chapel pickup exposes the ten individual halls; an individual hall pickup exposes the ten individual halls through the confirmed hall-category mapping. Cafe 1 and 2, CMSS, and Other are not offered as normal drop-off choices because no eligible route price is configured. Do not add destinations, reverse routes, or fees that are absent from the central pricing data.
+Drop-off options are derived from the configured route prices through the existing DeliveryService. With the current approved data, Chapel pickup exposes the ten individual halls; an individual hall pickup exposes the ten individual halls through the confirmed hall-category mapping. Cafe 1 and Cafe 2, CMSS, and Other are not offered as normal drop-off choices because no eligible route price is configured. Do not add destinations, reverse routes, or fees that are absent from the central pricing data.
 
 ### FR-04: Retrieve delivery cost
 
@@ -90,7 +90,7 @@ The bot must provide useful feedback when a user enters invalid information or a
 
 ## 4. Business rules still requiring confirmation
 
-Do not invent additional pickup records (including splitting Cafe 1 and 2 without confirmation), additional routes or pricing exceptions, required customer details, owner Telegram username/link, request recipient and handoff, cancellation/editing rules, or request-status responsibilities.
+Do not invent additional pickup records (including splitting Cafe 1 and Cafe 2 without confirmation), additional routes or pricing exceptions, required customer details, owner Telegram username/link, request recipient and handoff, cancellation/editing rules, or request-status responsibilities.
 
 ## 5. Test scenarios
 
