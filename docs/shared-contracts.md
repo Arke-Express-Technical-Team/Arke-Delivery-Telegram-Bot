@@ -17,7 +17,7 @@ In models/delivery.py:
 
 In data/locations/approved_pickup_locations.py:
 
-- APPROVED_PICKUP_LOCATIONS is the single source of truth for all 15 approved pickup options.
+- APPROVED_PICKUP_LOCATIONS is the single source of truth for the pickup options currently represented in code (14 records). Earlier documentation says 15 because Cafe 1 and 2 may have been counted separately; the central file currently models them as one combined record. Confirm before splitting that record.
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
 - Other locations: Chapel, Cafe 1 and 2, CMSS, and Other.
