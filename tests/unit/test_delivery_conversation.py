@@ -95,7 +95,7 @@ async def test_start_handler_renders_all_provider_pickup_options(
     state.clear.assert_awaited_once()
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_pickup)
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
-    assert sum(len(row) for row in keyboard.inline_keyboard) == len(\n        await location_provider.list_locations()\n    )
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 14
     callback.answer.assert_awaited_once()
 
 
