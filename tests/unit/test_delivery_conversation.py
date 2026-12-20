@@ -71,7 +71,7 @@ async def test_pickup_keyboard_contains_every_provider_location(
     keyboard = build_pickup_keyboard(locations)
     buttons = [button for row in keyboard.inline_keyboard for button in row]
 
-    assert len(buttons) == len(locations) == 14
+    assert len(buttons) == len(locations) == 15
     assert {button.callback_data for button in buttons} == {
         f"pickup:{location.id}" for location in locations
     }
@@ -80,7 +80,7 @@ async def test_pickup_keyboard_contains_every_provider_location(
     }
     assert "Female hall" not in {button.text for button in buttons}
     assert "Male hall" not in {button.text for button in buttons}
-    assert "Cafe 1 and 2" in {button.text for button in buttons}
+    assert {"Cafe 1", "Cafe 2"} <= {button.text for button in buttons}
 
 
 
@@ -96,7 +96,7 @@ async def test_start_handler_renders_all_provider_pickup_options(
     state.clear.assert_awaited_once()
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_pickup)
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
-    assert sum(len(row) for row in keyboard.inline_keyboard) == 14
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 15
     callback.answer.assert_awaited_once()
 
 
@@ -144,7 +144,21 @@ async def test_unpriced_pickup_has_no_dropoff_options(
     location_provider: LocationService,
     delivery_service: DeliveryService,
 ) -> None:
-    callback = make_callback("pickup:cafe_1_and_2")
+    callback = make_callback("pickup:cafe_1")
+    state = make_state(DeliveryRequestStates.awaiting_pickup.state)
+
+    await select_pickup_handler(callback, state, location_provider, delivery_service)
+
+    callback.message.answer.assert_awaited_once_with(NO_PRICED_DROPOFFS_MESSAGE)
+    state.clear.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_cafe_2_is_a_separate_unpriced_pickup_location(
+    location_provider: LocationService,
+    delivery_service: DeliveryService,
+) -> None:
+    callback = make_callback("pickup:cafe_2")
     state = make_state(DeliveryRequestStates.awaiting_pickup.state)
 
     await select_pickup_handler(callback, state, location_provider, delivery_service)
@@ -227,7 +241,7 @@ async def test_changing_pickup_returns_to_pickup_selection_and_clears_destinatio
     state.update_data.assert_awaited_once_with(pickup_id=None, dropoff_id=None)
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_pickup)
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
-    assert sum(len(row) for row in keyboard.inline_keyboard) == 14
+    assert sum(len(row) for row in keyboard.inline_keyboard) == 15
 
 
 @pytest.mark.asyncio
