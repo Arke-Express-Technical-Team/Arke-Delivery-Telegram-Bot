@@ -15,7 +15,7 @@
 4. Copy the local API URL and `service_role` key printed by `supabase status` into the local `.env` as `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 5. Set `BOT_TOKEN` and `OWNER_TELEGRAM_USERNAME`, then run `uv sync` and `uv run python src/main.py`.
 
-The checked-in `.env.example` contains placeholders only. The local API, database, shadow database, and Studio ports are set to 55431, 55432, 55430, and 55433 to avoid common local port conflicts. Do not commit a populated `.env`.
+The checked-in `.env.example` contains placeholders only. The local API, database, shadow database, and Studio ports are set to 65431, 65432, 65430, and 65433 to avoid common local port conflicts. Do not commit a populated `.env`.
 
 ## Production
 
