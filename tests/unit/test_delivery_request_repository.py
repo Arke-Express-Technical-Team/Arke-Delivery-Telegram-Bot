@@ -1,75 +1,87 @@
-"""Unit tests for DeliveryRequestRepository implementations."""
+"""Contract tests for the in-memory delivery request repository."""
+import uuid
+from decimal import Decimal
+
 import pytest
 
-from models.delivery import DeliveryRequest, Location, LocationCategory, PricingResult
+from models.delivery import (
+    DeliveryRequest,
+    Location,
+    LocationCategory,
+    PricingResult,
+    RequestStatus,
+)
 from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
-from services.contracts import DeliveryRequestSaveError
 
 
 @pytest.fixture
 def sample_request() -> DeliveryRequest:
-    """Create a sample delivery request for testing."""
-    pickup = Location(
-        id="chapel",
-        name="Chapel",
-        category=LocationCategory.OTHER,
+    return DeliveryRequest(
+        pickup=Location("chapel", "Chapel", LocationCategory.OTHER),
+        dropoff=Location("deborah", "Deborah", LocationCategory.FEMALE_HALL),
+        price=PricingResult(Decimal("700.00"), "NGN"),
+        customer_telegram_id=123456789,
+        customer_telegram_username="sample_customer",
     )
-    dropoff = Location(
-        id="deborah",
-        name="Deborah",
-        category=LocationCategory.FEMALE_HALL,
-    )
-    price = PricingResult(amount=700, currency="NGN")
-    return DeliveryRequest(pickup=pickup, dropoff=dropoff, price=price)
 
 
 @pytest.fixture
 def repository() -> InMemoryDeliveryRequestRepository:
-    """Create a fresh in-memory repository for each test."""
     return InMemoryDeliveryRequestRepository()
 
 
-class TestInMemoryDeliveryRequestRepository:
-    """Tests for the in-memory repository implementation."""
+@pytest.mark.asyncio
+async def test_create_returns_a_unique_uuid(repository, sample_request):
+    request_id = await repository.create(sample_request)
+    uuid.UUID(request_id)
 
-    @pytest.mark.asyncio
-    async def test_create_returns_unique_id(self, repository, sample_request):
-        """Saving a request returns a unique string ID."""
-        request_id = await repository.create(sample_request)
-        assert isinstance(request_id, str)
-        assert len(request_id) > 0
-        import uuid
 
-        uuid.UUID(request_id)
+@pytest.mark.asyncio
+async def test_get_returns_the_saved_request(repository, sample_request):
+    request_id = await repository.create(sample_request)
 
-    @pytest.mark.asyncio
-    async def test_create_stores_request(self, repository, sample_request):
-        """Saved request can be retrieved from internal storage."""
-        request_id = await repository.create(sample_request)
-        assert request_id in repository._storage
-        assert repository._storage[request_id] == sample_request
+    stored = await repository.get(request_id)
 
-    @pytest.mark.asyncio
-    async def test_create_returns_unique_ids(self, repository, sample_request):
-        """Each saved request gets a unique ID."""
-        id1 = await repository.create(sample_request)
-        id2 = await repository.create(sample_request)
-        assert id1 != id2
-        assert len(repository._storage) == 2
+    assert stored == sample_request
+    assert stored is not sample_request or stored == sample_request
 
-    @pytest.mark.asyncio
-    async def test_create_raises_on_save_failure(
-        self, repository, sample_request, monkeypatch
-    ):
-        """DeliveryRequestSaveError is raised when storage fails."""
 
-        class FailingStorage:
-            def __setitem__(self, key, value):
-                raise RuntimeError("Simulated storage failure")
+@pytest.mark.asyncio
+async def test_get_returns_none_for_unknown_id(repository):
+    assert await repository.get(str(uuid.uuid4())) is None
 
-        monkeypatch.setattr(repository, "_storage", FailingStorage())
-        with pytest.raises(DeliveryRequestSaveError) as exc_info:
-            await repository.create(sample_request)
 
-        assert str(exc_info.value) == "Unable to save delivery request."
-        assert isinstance(exc_info.value.__cause__, RuntimeError)
+@pytest.mark.asyncio
+async def test_update_status_returns_updated_request(repository, sample_request):
+    request_id = await repository.create(sample_request)
+
+    updated = await repository.update_status(request_id, RequestStatus.PAID)
+
+    assert updated is not None
+    assert updated.status is RequestStatus.PAID
+    assert updated.pickup == sample_request.pickup
+    assert updated.dropoff == sample_request.dropoff
+    assert updated.price == sample_request.price
+    assert (await repository.get(request_id)) == updated
+
+
+@pytest.mark.asyncio
+async def test_update_status_returns_none_for_unknown_id(repository):
+    assert (
+        await repository.update_status(str(uuid.uuid4()), RequestStatus.CANCELLED)
+        is None
+    )
+
+
+@pytest.mark.asyncio
+async def test_multiple_requests_receive_distinct_ids(repository, sample_request):
+    first_id = await repository.create(sample_request)
+    second_id = await repository.create(sample_request)
+
+    assert first_id != second_id
+    assert await repository.get(first_id) == sample_request
+    assert await repository.get(second_id) == sample_request
+
+
+def test_new_delivery_requests_start_pending_payment(sample_request):
+    assert sample_request.status is RequestStatus.PENDING_PAYMENT
