@@ -123,7 +123,7 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Save fails due to storage error | DeliveryRequestSaveError is raised; original exception is chained as `__cause__`. |
 | Failed save is never reported as success | The repository does not return an ID when persistence fails. |
 
-Retrieval scenarios are excluded pending explicit approval. The production bot composition root now uses the Supabase-backed implementation; the in-memory implementation remains for unit tests.
+The production bot composition root uses the Supabase-backed implementation. The in-memory implementation remains only for unit tests and implements the same create/get/update_status contract.
 
 ## 10. Automated test execution
 
@@ -187,3 +187,15 @@ The current priced destination set is derived from DeliveryService outcomes rath
 | Run the database CI workflow | Local Supabase migrations apply and pgTAP schema/security tests pass; no hosted project is linked or modified. |
 
 The Python repository tests mock the Supabase REST response. The Supabase CI workflow starts an isolated local stack, applies the checked-in migrations, and runs pgTAP assertions. It does not require production credentials.
+
+
+## 13. Request lifecycle
+
+| Scenario | Expected outcome |
+|---|---|
+| Construct a new DeliveryRequest | Its initial status is PENDING_PAYMENT. |
+| Inspect RequestStatus | It defines PENDING_PAYMENT, PAID, ACCEPTED, IN_PROGRESS, COMPLETED, and CANCELLED. |
+| Persist a request | The database status constraint accepts only the same six lifecycle values. |
+| Mark a request paid | Delivery request status becomes PAID; payment outcome is tracked separately. |
+| Mark a request accepted/in progress/completed/cancelled | The selected RequestStatus is persisted and returned by the repository. |
+| Retrieve a persisted request | Pickup and drop-off category values are reconstructed as LocationCategory enum values. |
