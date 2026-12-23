@@ -7,16 +7,15 @@ import pytest
 from aiogram.types import Message
 
 from bot.handlers.delivery import (
-    DeliveryRequestStates,
-    build_pickup_keyboard,
     change_dropoff_handler,
     change_pickup_handler,
     confirm_delivery_handler,
-    get_priced_dropoffs,
     select_dropoff_handler,
     select_pickup_handler,
     start_delivery_handler,
 )
+from bot.keyboards.delivery import build_pickup_keyboard
+from bot.states.delivery import DeliveryRequestStates
 from bot.messages import (
     DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE,
     DROPOFF_PROMPT,
@@ -27,7 +26,7 @@ from bot.messages import (
     SAVE_SUCCESS_MESSAGE,
     STALE_SELECTION_MESSAGE,
 )
-from repositories.delivery_request_repository import DeliveryRequestSaveError
+from services.contracts import DeliveryRequestSaveError
 from services.delivery_service import DeliveryService
 from services.location_service import LocationService
 from services.pricing_service import PricingService
@@ -228,7 +227,7 @@ async def test_priced_dropoffs_are_derived_from_delivery_service(
     pickup = await location_provider.get_location("chapel")
     assert pickup is not None
 
-    dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
+    dropoffs = await delivery_service.get_priced_dropoffs(pickup, await location_provider.list_locations())
 
     assert {request.dropoff.id for request in dropoffs} == {
         "deborah", "lydia", "dorcas", "mary",
@@ -336,7 +335,7 @@ async def test_hall_pickup_does_not_offer_itself_as_dropoff(
     pickup = await location_provider.get_location("deborah")
     assert pickup is not None
 
-    dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
+    dropoffs = await delivery_service.get_priced_dropoffs(pickup, await location_provider.list_locations())
 
     assert len(dropoffs) == 9
     assert "deborah" not in {request.dropoff.id for request in dropoffs}

@@ -2,10 +2,8 @@
 import pytest
 
 from models.delivery import DeliveryRequest, Location, LocationCategory, PricingResult
-from repositories.delivery_request_repository import (
-    DeliveryRequestSaveError,
-    InMemoryDeliveryRequestRepository,
-)
+from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
+from services.contracts import DeliveryRequestSaveError
 
 
 @pytest.fixture

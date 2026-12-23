@@ -4,21 +4,15 @@ import logging
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import (
-    CallbackQuery,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    Message,
-)
+from aiogram.types import CallbackQuery, Message
 
+from bot.keyboards.delivery import (
+    build_dropoff_keyboard,
+    build_pickup_keyboard,
+    build_review_keyboard,
+)
 from bot.messages import (
-    CHANGE_DROPOFF_BUTTON_LABEL,
-    CHANGE_PICKUP_BUTTON_LABEL,
-    CONFIRM_REQUEST_BUTTON_LABEL,
     DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE,
-    DROPOFF_BUTTON_LABEL_TEMPLATE,
-    DROPOFF_PROMPT,
     INVALID_LOCATION_MESSAGE,
     NO_PRICED_DROPOFFS_MESSAGE,
     OTHER_PICKUP_MESSAGE,
@@ -28,114 +22,23 @@ from bot.messages import (
     REVIEW_SUMMARY_TEMPLATE,
     SAME_LOCATION_MESSAGE,
     SAVE_SUCCESS_MESSAGE,
-    SELECTED_PICKUP_LINE_TEMPLATE,
     STALE_SELECTION_MESSAGE,
     UNPRICED_ROUTE_MESSAGE,
+    format_dropoff_prompt,
     format_message,
 )
-from models.delivery import (
-    DeliveryRequest,
-    Location,
-    ManualArrangementRequiredError,
+from bot.states.delivery import DeliveryRequestStates
+from models.delivery import DeliveryRequest, ManualArrangementRequiredError
+from services.contracts import (
+    DeliveryRequestRepository,
+    DeliveryRequestSaveError,
+    LocationProvider,
 )
-from repositories.delivery_request_repository import DeliveryRequestSaveError
-from services.contracts import DeliveryRequestRepository, LocationProvider
 from services.delivery_service import DeliveryService
 from services.validation import InvalidLocationError, resolve_location
 
 logger = logging.getLogger(__name__)
 router = Router(name="delivery")
-
-
-class DeliveryRequestStates(StatesGroup):
-    """Conversation states for a customer delivery request."""
-
-    awaiting_pickup = State()
-    awaiting_dropoff = State()
-    awaiting_confirmation = State()
-
-
-def build_pickup_keyboard(locations: list[Location]) -> InlineKeyboardMarkup:
-    """Build selectable pickup buttons from the provider's current catalogue."""
-    return _build_location_keyboard(locations, callback_prefix="pickup")
-
-
-def build_dropoff_keyboard(requests: list[DeliveryRequest]) -> InlineKeyboardMarkup:
-    """Build drop-off buttons showing each destination's prepared delivery price."""
-    rows = [
-        [
-            InlineKeyboardButton(
-                text=format_message(
-                    DROPOFF_BUTTON_LABEL_TEMPLATE,
-                    location_name=request.dropoff.name,
-                    currency=request.price.currency,
-                    amount=request.price.amount,
-                ),
-                callback_data=f"dropoff:{request.dropoff.id}",
-            )
-        ]
-        for request in requests
-    ]
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def _build_location_keyboard(
-    locations: list[Location],
-    callback_prefix: str,
-) -> InlineKeyboardMarkup:
-    rows = [
-        [
-            InlineKeyboardButton(
-                text=location.name,
-                callback_data=f"{callback_prefix}:{location.id}",
-            )
-        ]
-        for location in locations
-    ]
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def build_review_keyboard() -> InlineKeyboardMarkup:
-    """Build confirmation and navigation controls for the request summary."""
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text=CONFIRM_REQUEST_BUTTON_LABEL,
-                    callback_data="delivery:confirm",
-                )
-            ],
-            [
-                InlineKeyboardButton(
-                    text=CHANGE_PICKUP_BUTTON_LABEL,
-                    callback_data="delivery:change_pickup",
-                ),
-                InlineKeyboardButton(
-                    text=CHANGE_DROPOFF_BUTTON_LABEL,
-                    callback_data="delivery:change_dropoff",
-                ),
-            ],
-        ]
-    )
-
-
-async def get_priced_dropoffs(
-    pickup: Location,
-    location_provider: LocationProvider,
-    delivery_service: DeliveryService,
-) -> list[DeliveryRequest]:
-    """Return prepared, priced requests for every eligible provider drop-off."""
-    available: list[DeliveryRequest] = []
-    for location in await location_provider.list_locations():
-        if location.id == pickup.id or location.requires_manual_arrangement:
-            continue
-        try:
-            prepared = await delivery_service.prepare_request(pickup, location)
-        except ManualArrangementRequiredError:
-            continue
-        if prepared is not None:
-            available.append(prepared)
-    return available
 
 
 async def _resolve_request(
@@ -203,7 +106,7 @@ async def select_pickup_handler(
         await callback.answer()
         return
 
-    dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
+    dropoffs = await delivery_service.get_priced_dropoffs(pickup, await location_provider.list_locations())
     if not dropoffs:
         await state.clear()
         if isinstance(callback.message, Message):
@@ -215,10 +118,7 @@ async def select_pickup_handler(
     await state.set_state(DeliveryRequestStates.awaiting_dropoff)
     if isinstance(callback.message, Message):
         await callback.message.answer(
-            (
-                f"{DROPOFF_PROMPT}\n\n"
-                f"{format_message(SELECTED_PICKUP_LINE_TEMPLATE, pickup_name=pickup.name)}"
-            ),
+            format_dropoff_prompt(pickup.name),
             reply_markup=build_dropoff_keyboard(dropoffs),
         )
     await callback.answer()
@@ -258,7 +158,7 @@ async def select_dropoff_handler(
         return
 
     if request is None:
-        dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
+        dropoffs = await delivery_service.get_priced_dropoffs(pickup, await location_provider.list_locations())
         if isinstance(callback.message, Message):
             await callback.message.answer(
                 UNPRICED_ROUTE_MESSAGE,
@@ -327,7 +227,7 @@ async def change_dropoff_handler(
         await callback.answer(INVALID_LOCATION_MESSAGE, show_alert=True)
         return
 
-    dropoffs = await get_priced_dropoffs(pickup, location_provider, delivery_service)
+    dropoffs = await delivery_service.get_priced_dropoffs(pickup, await location_provider.list_locations())
     if not dropoffs:
         await state.clear()
         if isinstance(callback.message, Message):
@@ -339,10 +239,7 @@ async def change_dropoff_handler(
     await state.set_state(DeliveryRequestStates.awaiting_dropoff)
     if isinstance(callback.message, Message):
         await callback.message.answer(
-            (
-                f"{DROPOFF_PROMPT}\n\n"
-                f"{format_message(SELECTED_PICKUP_LINE_TEMPLATE, pickup_name=pickup.name)}"
-            ),
+            format_dropoff_prompt(pickup.name),
             reply_markup=build_dropoff_keyboard(dropoffs),
         )
     await callback.answer()
