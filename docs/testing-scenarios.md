@@ -33,7 +33,8 @@ This document records the expected behavior for the implemented services and Tel
 | Scenario | Expected outcome |
 |---|---|
 | Retrieve Other | The location has requires_manual_arrangement=True. |
-| Select Other in the delivery flow | The owner-contact instruction is shown and the normal flow stops. |
+| Select Other in the delivery flow | The owner-contact instruction and a contact button are shown; the normal flow stops. |
+| Select the owner-contact button | Telegram opens the configured owner chat with a prefilled message identifying the Arke Express bot and the Other pickup choice. The user must review and send it. |
 | Prepare a request with Other as pickup | ManualArrangementRequiredError is raised before pricing is called. |
 | Prepare a request with Other as drop-off | ManualArrangementRequiredError is raised before pricing is called. |
 | Call PricingService directly with Other | None is returned, even if a matching price mapping is present. |
@@ -66,7 +67,7 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Supply an unknown pickup or drop-off ID at the application boundary | Input is rejected with a clear corrective response. |
 | Select a hall | The individual hall identity is retained; its category is available to dependent services. |
 | Change a selected location before confirmation | The request summary and price reflect the latest valid selections. |
-| Select Other | Owner-contact instruction is displayed and normal request flow stops. |
+| Select Other | Owner-contact instruction and a button to message the configured owner are displayed; normal request flow stops. |
 | Select a pickup with configured prices | The bot displays only provider locations for which DeliveryService prepares a priced request. |
 | Select Chapel as pickup | The ten individual halls are offered as priced drop-off choices. |
 | Select an individual hall as pickup | The nine other individual halls are offered using the confirmed hall-category pricing fallback. |
@@ -101,6 +102,8 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | BOT_TOKEN is missing or empty | Settings validation fails without printing the supplied configuration value. |
 | LOG_LEVEL is a recognized level | The value is normalized to uppercase. |
 | LOG_LEVEL is unknown | Settings validation fails with a safe startup message. |
+| OWNER_TELEGRAM_USERNAME is valid | The configured public username is normalized without `@` and used for the owner-contact link. |
+| OWNER_TELEGRAM_USERNAME is invalid | Settings validation fails with a safe startup message. |
 | Configuration validation fails at startup | The application exits without starting polling or exposing Pydantic input details. |
 
 ## 8. Maintenance checks when the catalogue changes
@@ -138,7 +141,7 @@ Retrieval scenarios are excluded pending explicit approval.
 |---|---|
 | Start a delivery request | The bot displays every provider-backed pickup choice (currently 15 records). |
 | Render pickup choices | Individual halls appear by name; Female hall and Male hall are not shown as locations. |
-| Select Other | The existing owner-contact message is shown and FSM state is cleared. |
+| Select Other | The owner-contact explanation and a Telegram link button with a prefilled draft are shown; FSM state is cleared. The draft is not sent automatically. |
 | Select Chapel as pickup | Ten individual hall destinations are offered; each uses its exact configured price. |
 | Select a hall as pickup | The nine other individual hall destinations are offered using the configured category mapping. |
 | Select Cafe 1 and Cafe 2 or CMSS as pickup | The bot reports that no configured priced route is available; no price is invented. |

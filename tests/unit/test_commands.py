@@ -63,7 +63,11 @@ async def test_main_registers_commands_before_polling_and_closes_session(
     monkeypatch.setattr(
         application,
         "get_settings",
-        lambda: SimpleNamespace(bot_token=SecretStr("test-token"), log_level="INFO"),
+        lambda: SimpleNamespace(
+            bot_token=SecretStr("test-token"),
+            log_level="INFO",
+            owner_telegram_username="tr_ea_su_re",
+        ),
     )
     monkeypatch.setattr(application, "configure_logging", MagicMock())
     monkeypatch.setattr(application, "Bot", lambda token: bot)
@@ -74,4 +78,7 @@ async def test_main_registers_commands_before_polling_and_closes_session(
 
     assert events == ["register_commands", "start_polling"]
     dispatcher.start_polling.assert_awaited_once()
+    assert dispatcher.start_polling.await_args.kwargs["owner_telegram_username"] == (
+        "tr_ea_su_re"
+    )
     close_session.assert_awaited_once()

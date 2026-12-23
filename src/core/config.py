@@ -1,5 +1,6 @@
 """Typed settings from environment variables and local .env."""
 import logging
+import re
 
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -8,6 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     bot_token: SecretStr
     log_level: str = "INFO"
+    owner_telegram_username: str = "tr_ea_su_re"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -26,6 +28,16 @@ class Settings(BaseSettings):
         if not isinstance(level, int):
             raise ValueError("LOG_LEVEL must be a valid Python logging level.")
         return normalized
+
+    @field_validator("owner_telegram_username")
+    @classmethod
+    def validate_owner_telegram_username(cls, value: str) -> str:
+        username = value.strip().removeprefix("@")
+        if not re.fullmatch(r"[A-Za-z0-9_]+", username):
+            raise ValueError(
+                "OWNER_TELEGRAM_USERNAME must contain only letters, numbers, and underscores."
+            )
+        return username
 
 
 def get_settings() -> Settings:

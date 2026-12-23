@@ -1,12 +1,16 @@
 """Reusable Telegram keyboards for starting and managing delivery requests."""
 
+from urllib.parse import urlencode
+
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from bot.messages import (
     CHANGE_DROPOFF_BUTTON_LABEL,
     CHANGE_PICKUP_BUTTON_LABEL,
     CONFIRM_REQUEST_BUTTON_LABEL,
+    CONTACT_OWNER_BUTTON_LABEL_TEMPLATE,
     DROPOFF_BUTTON_LABEL_TEMPLATE,
+    OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
     START_DELIVERY_BUTTON_LABEL,
     format_message,
 )
@@ -30,6 +34,27 @@ def build_start_keyboard() -> InlineKeyboardMarkup:
 def build_pickup_keyboard(locations: list[Location]) -> InlineKeyboardMarkup:
     """Build selectable pickup buttons from the provider's current catalogue."""
     return _build_location_keyboard(locations, callback_prefix="pickup")
+
+
+def build_other_pickup_keyboard(owner_telegram_username: str) -> InlineKeyboardMarkup:
+    """Build a link to the owner with a prefilled manual-arrangement message."""
+    username = owner_telegram_username.removeprefix("@")
+    contact_url = (
+        f"https://t.me/{username}?"
+        f"{urlencode({'text': OTHER_PICKUP_CONTACT_DRAFT_MESSAGE})}"
+    )
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=CONTACT_OWNER_BUTTON_LABEL_TEMPLATE.format(
+                        owner_telegram_username=username
+                    ),
+                    url=contact_url,
+                )
+            ]
+        ]
+    )
 
 
 def build_dropoff_keyboard(requests: list[DeliveryRequest]) -> InlineKeyboardMarkup:

@@ -19,3 +19,27 @@ def test_settings_reject_empty_bot_token() -> None:
 def test_settings_reject_unknown_log_level() -> None:
     with pytest.raises(ValidationError):
         Settings(bot_token=SecretStr("test-token"), log_level="VERBOSE")
+
+
+def test_settings_use_the_configured_owner_telegram_username_by_default() -> None:
+    settings = Settings(bot_token=SecretStr("test-token"))
+
+    assert settings.owner_telegram_username == "tr_ea_su_re"
+
+
+def test_settings_normalize_owner_telegram_username() -> None:
+    settings = Settings(
+        bot_token=SecretStr("test-token"),
+        owner_telegram_username="@tr_ea_su_re",
+    )
+
+    assert settings.owner_telegram_username == "tr_ea_su_re"
+
+
+@pytest.mark.parametrize("username", ["", "owner name", "owner-name", "owner.name"])
+def test_settings_reject_invalid_owner_telegram_username(username: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            bot_token=SecretStr("test-token"),
+            owner_telegram_username=username,
+        )

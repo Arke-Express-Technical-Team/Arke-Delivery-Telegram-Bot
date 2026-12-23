@@ -50,7 +50,9 @@ CHANGE_DROPOFF_BUTTON_LABEL = _MESSAGES["change_dropoff_button_label"]
 PICKUP_LOCATIONS_UNAVAILABLE_MESSAGE = _MESSAGES[
     "pickup_locations_unavailable_message"
 ]
-OTHER_PICKUP_MESSAGE = _MESSAGES["other_pickup_message"]
+OTHER_PICKUP_MESSAGE_TEMPLATE = _MESSAGES["other_pickup_message"]
+CONTACT_OWNER_BUTTON_LABEL_TEMPLATE = _MESSAGES["contact_owner_button_label"]
+OTHER_PICKUP_CONTACT_DRAFT_MESSAGE = _MESSAGES["other_pickup_contact_draft_message"]
 INVALID_LOCATION_MESSAGE = _MESSAGES["invalid_location_message"]
 UNEXPECTED_ERROR_MESSAGE = _MESSAGES["unexpected_error_message"]
 NO_PRICED_DROPOFFS_MESSAGE = _MESSAGES["no_priced_dropoffs_message"]
