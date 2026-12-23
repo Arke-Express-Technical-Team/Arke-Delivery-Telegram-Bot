@@ -16,6 +16,7 @@ If you are new to the project, read the documents in this order:
 6. [Shared Contracts](shared-contracts.md) — Review the domain models and service interfaces that feature developers must use when integrating their work.
 7. [Testing Scenarios](testing-scenarios.md) — Review the expected behavior and edge cases to validate during implementation.
 8. [Stack and Tooling](stack-and-tooling.md) — Learn the tools used by the project and how to install, lint, and run the bot.
+9. [Supabase Persistence](supabase-persistence.md) — Set up the local Supabase stack and understand the durable delivery/payment schema.
 
 ## Document directory
 
@@ -30,7 +31,7 @@ If you are new to the project, read the documents in this order:
 | [Testing Scenarios](testing-scenarios.md) | Documented cases, expected outcomes, and edge cases for location, pricing, delivery, and validation behavior. | When implementing or reviewing behavior that needs validation. |
 | [Stack and Tooling](stack-and-tooling.md) | Python, aiogram, uv, pyproject.toml, dependency management, linting, and local setup. | When setting up your environment or choosing how to run project commands. |
 | [Implementation Plan](implementation-plan.md) | Project phases, confirmed pickup/pricing data, remaining decisions, and task dependencies. | To understand implementation sequence and identify blockers or dependencies. |
-| [Error Handling and Logging](error-handling-and-logging.md) | Error categories, missing-price behavior, logging levels, privacy rules, handler boundaries, and error scenarios. | When handling invalid input, missing data, or database/API failures. |
+| [Error Handling and Logging](error-handling-and-logging.md) | Error categories, missing-price behavior, logging levels, privacy rules, handler boundaries, and error scenarios. | When handling invalid input, missing data, or database/API failures. |\n| [Supabase Persistence](supabase-persistence.md) | Local CLI setup, server-side credentials, delivery/payment tables, and migration scope. | When setting up local persistence or changing the database schema. |
 
 ## Reading by task
 
@@ -60,7 +61,7 @@ Use [Testing Scenarios](testing-scenarios.md) as the expected-behavior checklist
 
 ### When setting up or running the project
 
-Follow [Stack and Tooling](stack-and-tooling.md). The root README contains the quick-start commands.
+Follow [Stack and Tooling](stack-and-tooling.md). Follow [Supabase Persistence](supabase-persistence.md) for local database startup and credentials. The root README contains the quick-start commands.
 
 ## Important project rule
 
