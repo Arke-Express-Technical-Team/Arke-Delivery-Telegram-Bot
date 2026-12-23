@@ -8,8 +8,12 @@ create table if not exists public.delivery_requests (
     customer_telegram_username text,
     pickup_location_id text not null,
     pickup_location_name text not null,
+    pickup_location_category text not null
+        check (pickup_location_category in ('female_hall', 'male_hall', 'other')),
     dropoff_location_id text not null,
     dropoff_location_name text not null,
+    dropoff_location_category text not null
+        check (dropoff_location_category in ('female_hall', 'male_hall', 'other')),
     amount numeric(12, 2) not null check (amount > 0),
     currency text not null default 'NGN' check (currency = 'NGN'),
     status text not null default 'pending_payment'
