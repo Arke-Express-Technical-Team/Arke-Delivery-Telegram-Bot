@@ -21,3 +21,21 @@ class DeliveryService:
         if price is None:
             return None
         return DeliveryRequest(pickup=pickup, dropoff=dropoff, price=price)
+
+    async def get_priced_dropoffs(
+        self,
+        pickup: Location,
+        locations: list[Location],
+    ) -> list[DeliveryRequest]:
+        """Return eligible destinations with configured prices for this pickup."""
+        available: list[DeliveryRequest] = []
+        for location in locations:
+            if location.id == pickup.id or location.requires_manual_arrangement:
+                continue
+            try:
+                prepared = await self.prepare_request(pickup, location)
+            except ManualArrangementRequiredError:
+                continue
+            if prepared is not None:
+                available.append(prepared)
+        return available

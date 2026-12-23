@@ -9,6 +9,10 @@ from models.delivery import (
 )
 
 
+class DeliveryRequestSaveError(Exception):
+    """Raised when a delivery request cannot be persisted."""
+
+
 class LocationProvider(Protocol):
     async def list_locations(self) -> list[Location]: ...
     async def get_location(self, location_id: str) -> Location | None: ...

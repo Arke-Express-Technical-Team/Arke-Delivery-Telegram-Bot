@@ -10,19 +10,7 @@ database implementation once the storage technology is approved.
 import uuid
 
 from models.delivery import DeliveryRequest
-from services.contracts import DeliveryRequestRepository
-
-
-class DeliveryRequestSaveError(Exception):
-    """Raised when a delivery request fails to save.
-
-    This exception should be raised by repository implementations when
-    persistence fails for any reason (connection error, constraint violation,
-    etc.). The application layer can catch this and handle it appropriately
-    without knowing database-specific details.
-    """
-
-    pass
+from services.contracts import DeliveryRequestRepository, DeliveryRequestSaveError
 
 
 class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):

@@ -155,3 +155,13 @@ Retrieval scenarios are excluded pending explicit approval.
 | Review persistence limitations | Documentation identifies the in-memory repository as temporary and non-durable. |
 
 The current priced destination set is derived from DeliveryService outcomes rather than a second hardcoded location catalogue. The test suite must exercise the existing exact Chapel-to-hall prices and the four category-based hall-to-hall prices through the service layer.
+
+
+## 12. Telegram command menu
+
+| Scenario | Expected outcome |
+|---|---|
+| Inspect the command registry | Only implemented slash commands are listed, with a non-empty description. |
+| Register commands during startup | The bot publishes the centralized command definitions through Telegram's command API before polling begins. |
+| Invoke /start | The start handler responds with the welcome message and the Start a delivery button. |
+| Select Start a delivery | The existing delivery:start callback begins the unchanged delivery conversation. |

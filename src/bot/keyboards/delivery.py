@@ -1,0 +1,92 @@
+"""Reusable Telegram keyboards for starting and managing delivery requests."""
+
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+from bot.messages import (
+    CHANGE_DROPOFF_BUTTON_LABEL,
+    CHANGE_PICKUP_BUTTON_LABEL,
+    CONFIRM_REQUEST_BUTTON_LABEL,
+    DROPOFF_BUTTON_LABEL_TEMPLATE,
+    START_DELIVERY_BUTTON_LABEL,
+    format_message,
+)
+from models.delivery import DeliveryRequest, Location
+
+
+def build_start_keyboard() -> InlineKeyboardMarkup:
+    """Build the entry-point keyboard for starting a delivery request."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=START_DELIVERY_BUTTON_LABEL,
+                    callback_data="delivery:start",
+                )
+            ]
+        ]
+    )
+
+
+def build_pickup_keyboard(locations: list[Location]) -> InlineKeyboardMarkup:
+    """Build selectable pickup buttons from the provider's current catalogue."""
+    return _build_location_keyboard(locations, callback_prefix="pickup")
+
+
+def build_dropoff_keyboard(requests: list[DeliveryRequest]) -> InlineKeyboardMarkup:
+    """Build drop-off buttons showing each destination's prepared delivery price."""
+    rows = [
+        [
+            InlineKeyboardButton(
+                text=format_message(
+                    DROPOFF_BUTTON_LABEL_TEMPLATE,
+                    location_name=request.dropoff.name,
+                    currency=request.price.currency,
+                    amount=request.price.amount,
+                ),
+                callback_data=f"dropoff:{request.dropoff.id}",
+            )
+        ]
+        for request in requests
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _build_location_keyboard(
+    locations: list[Location],
+    callback_prefix: str,
+) -> InlineKeyboardMarkup:
+    """Build a one-button-per-row keyboard for location selections."""
+    rows = [
+        [
+            InlineKeyboardButton(
+                text=location.name,
+                callback_data=f"{callback_prefix}:{location.id}",
+            )
+        ]
+        for location in locations
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def build_review_keyboard() -> InlineKeyboardMarkup:
+    """Build confirmation and navigation controls for the request summary."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=CONFIRM_REQUEST_BUTTON_LABEL,
+                    callback_data="delivery:confirm",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=CHANGE_PICKUP_BUTTON_LABEL,
+                    callback_data="delivery:change_pickup",
+                ),
+                InlineKeyboardButton(
+                    text=CHANGE_DROPOFF_BUTTON_LABEL,
+                    callback_data="delivery:change_dropoff",
+                ),
+            ],
+        ]
+    )

@@ -45,7 +45,7 @@ The bot must present every pickup option returned by the central location data s
 
 The bot must allow the user to select or enter a valid drop-off location according to the confirmed drop-off requirements.
 
-Drop-off options are derived from the configured route prices through the existing DeliveryService. With the current approved data, Chapel pickup exposes the ten individual halls; an individual hall pickup exposes the ten individual halls through the confirmed hall-category mapping. Cafe 1 and Cafe 2, CMSS, and Other are not offered as normal drop-off choices because no eligible route price is configured. Do not add destinations, reverse routes, or fees that are absent from the central pricing data.
+Drop-off options are derived from the configured route prices through the existing DeliveryService. With the current approved data, Chapel pickup exposes the ten individual halls; an individual hall pickup exposes the nine other individual halls through the confirmed hall-category mapping. Cafe 1 and Cafe 2, CMSS, and Other are not offered as normal drop-off choices because no eligible route price is configured. Do not add destinations, reverse routes, or fees that are absent from the central pricing data.
 
 ### FR-04: Retrieve delivery cost
 

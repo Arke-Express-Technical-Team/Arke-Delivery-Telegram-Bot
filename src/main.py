@@ -7,6 +7,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from pydantic import ValidationError
 
+from bot.commands import register_bot_commands
 from bot.handlers.delivery import router as delivery_router
 from bot.handlers.errors import router as error_router
 from bot.handlers.start import router as start_router
@@ -43,6 +44,7 @@ async def main() -> None:
 
     logger.info("Starting Arke Delivery Telegram Bot")
     try:
+        await register_bot_commands(bot)
         await dispatcher.start_polling(
             bot,
             location_provider=location_provider,
