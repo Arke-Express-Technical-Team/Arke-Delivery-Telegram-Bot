@@ -4,14 +4,14 @@ Read this before implementing an assigned feature. The design separates Telegram
 
 ## Layer responsibilities
 
-- **bot/**: Telegram handlers, keyboards, FSM states, middleware, filters, and user-facing messages. Keep business rules out of handlers. The centralized error router translates unexpected update failures into safe user responses.
+- **bot/**: Telegram handlers, keyboards, FSM states, middleware, filters, command definitions, and user-facing messages. Keep business rules out of handlers. The commands module is the single source of truth for Telegram command names and descriptions; startup registers its command list with Telegram. The centralized error router translates unexpected update failures into safe user responses.
 - **services/**: Location, pricing, delivery operations, and reusable application-boundary validation. Services must not import aiogram.
 - **models/**: Framework-independent shared domain data.
 - **repositories/**: Persistence adapters. Services depend on interfaces, not database details.
 - **core/**: Configuration validation and logging.
 - **data/**: Central local business data and configuration. Approved pickup options are maintained in src/data/locations/approved_pickup_locations.py; confirmed delivery fees are maintained in src/data/pricing/delivery_prices.py.
 - **utils/**: Small generic helpers, not business logic.
-- **main.py**: Composition root; loads validated settings, configures logging, registers routers, and starts polling.
+- **main.py**: Composition root; loads validated settings, configures logging, registers Telegram commands and routers, and starts polling.
 
 ## Request flow
 
