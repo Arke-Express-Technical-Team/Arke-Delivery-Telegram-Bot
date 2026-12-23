@@ -1,8 +1,8 @@
 """In-memory and Supabase-backed delivery request repositories."""
+import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
-import uuid
 from typing import Any
 
 import aiohttp
