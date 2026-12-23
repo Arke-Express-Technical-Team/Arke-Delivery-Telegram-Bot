@@ -6,11 +6,24 @@ from models.delivery import (
     Location,
     LocationCategory,
     PricingResult,
+    RequestStatus,
 )
 
 
-class DeliveryRequestSaveError(Exception):
+class DeliveryRequestRepositoryError(Exception):
+    """Base error for delivery request persistence operations."""
+
+
+class DeliveryRequestSaveError(DeliveryRequestRepositoryError):
     """Raised when a delivery request cannot be persisted."""
+
+
+class DeliveryRequestRetrievalError(DeliveryRequestRepositoryError):
+    """Raised when a delivery request cannot be retrieved."""
+
+
+class DeliveryRequestStatusUpdateError(DeliveryRequestRepositoryError):
+    """Raised when a delivery request status cannot be updated."""
 
 
 class LocationProvider(Protocol):
@@ -32,4 +45,20 @@ class PricingProvider(Protocol):
 
 
 class DeliveryRequestRepository(Protocol):
-    async def create(self, request: DeliveryRequest) -> str: ...
+    """Persistence contract used by the bot and future request-management features."""
+
+    async def create(self, request: DeliveryRequest) -> str:
+        """Persist a confirmed request and return its database identifier."""
+        ...
+
+    async def get(self, request_id: str) -> DeliveryRequest | None:
+        """Return one request by ID, or None when it does not exist."""
+        ...
+
+    async def update_status(
+        self,
+        request_id: str,
+        status: RequestStatus,
+    ) -> DeliveryRequest | None:
+        """Update a request's lifecycle status; return None when no row exists."""
+        ...
