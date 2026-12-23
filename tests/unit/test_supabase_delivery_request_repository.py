@@ -102,7 +102,7 @@ def fake_repository(monkeypatch, session: FakeSession) -> SupabaseDeliveryReques
         lambda **kwargs: session,
     )
     return SupabaseDeliveryRequestRepository(
-        "http://127.0.0.1:55431",
+        "http://127.0.0.1:65431",
         "local-service-role-secret",
     )
 
@@ -120,7 +120,7 @@ async def test_create_posts_customer_location_category_and_decimal_amount(
     assert request_id == response_record()["id"]
     assert session.request_data["method"] == "POST"
     assert session.request_data["url"] == (
-        "http://127.0.0.1:55431/rest/v1/delivery_requests"
+        "http://127.0.0.1:65431/rest/v1/delivery_requests"
     )
     assert session.request_data["json"] == {
         "customer_telegram_id": 123456789,
