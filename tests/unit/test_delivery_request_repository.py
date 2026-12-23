@@ -12,6 +12,7 @@ from models.delivery import (
     RequestStatus,
 )
 from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
+from services.contracts import DeliveryRequestSaveError
 
 
 @pytest.fixture
@@ -95,3 +96,14 @@ def test_request_status_defines_the_complete_delivery_lifecycle():
         "completed",
         "cancelled",
     ]
+
+@pytest.mark.asyncio
+async def test_create_rejects_request_without_telegram_customer_id(repository):
+    request = DeliveryRequest(
+        pickup=Location("chapel", "Chapel", LocationCategory.OTHER),
+        dropoff=Location("deborah", "Deborah", LocationCategory.FEMALE_HALL),
+        price=PricingResult(Decimal("700.00"), "NGN"),
+    )
+
+    with pytest.raises(DeliveryRequestSaveError, match="Telegram customer ID"):
+        await repository.create(request)
