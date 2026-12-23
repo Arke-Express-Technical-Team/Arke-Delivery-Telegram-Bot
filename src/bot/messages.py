@@ -63,7 +63,6 @@ DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE = _MESSAGES[
 SAVE_SUCCESS_MESSAGE = _MESSAGES["save_success_message"]
 
 
-
 def format_dropoff_prompt(pickup_name: str) -> str:
     """Render the drop-off prompt with the pickup selected in this conversation."""
     selected_pickup = format_message(

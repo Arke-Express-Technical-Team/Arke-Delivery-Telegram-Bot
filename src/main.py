@@ -7,9 +7,9 @@ from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from pydantic import ValidationError
 
+from bot.commands import register_bot_commands
 from bot.handlers.delivery import router as delivery_router
 from bot.handlers.errors import router as error_router
-from bot.commands import register_bot_commands
 from bot.handlers.start import router as start_router
 from core.config import get_settings
 from core.logging import configure_logging

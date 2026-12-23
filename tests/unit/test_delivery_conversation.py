@@ -15,7 +15,6 @@ from bot.handlers.delivery import (
     start_delivery_handler,
 )
 from bot.keyboards.delivery import build_pickup_keyboard
-from bot.states.delivery import DeliveryRequestStates
 from bot.messages import (
     DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE,
     DROPOFF_PROMPT,
@@ -26,6 +25,7 @@ from bot.messages import (
     SAVE_SUCCESS_MESSAGE,
     STALE_SELECTION_MESSAGE,
 )
+from bot.states.delivery import DeliveryRequestStates
 from services.contracts import DeliveryRequestSaveError
 from services.delivery_service import DeliveryService
 from services.location_service import LocationService
@@ -227,7 +227,10 @@ async def test_priced_dropoffs_are_derived_from_delivery_service(
     pickup = await location_provider.get_location("chapel")
     assert pickup is not None
 
-    dropoffs = await delivery_service.get_priced_dropoffs(pickup, await location_provider.list_locations())
+    dropoffs = await delivery_service.get_priced_dropoffs(
+        pickup,
+        await location_provider.list_locations(),
+    )
 
     assert {request.dropoff.id for request in dropoffs} == {
         "deborah", "lydia", "dorcas", "mary",
