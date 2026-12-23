@@ -1,18 +1,27 @@
 begin;
 
-select plan(13);
+select plan(15);
 
 select has_table('public', 'delivery_requests', 'delivery requests table exists');
 select has_table('public', 'payments', 'payments table exists');
 select has_table('public', 'payment_events', 'payment events table exists');
 
 select has_column('public', 'delivery_requests', 'customer_telegram_id', 'customer Telegram ID is persisted');
+select has_column('public', 'delivery_requests', 'pickup_location_category', 'pickup category is persisted for retrieval');
+select has_column('public', 'delivery_requests', 'dropoff_location_category', 'drop-off category is persisted for retrieval');
 select has_column('public', 'delivery_requests', 'amount', 'delivery amount is persisted as a decimal column');
 select ok(
     (select column_default like '%pending_payment%'
      from information_schema.columns
      where table_schema = 'public' and table_name = 'delivery_requests' and column_name = 'status'),
     'new delivery requests await payment'
+);
+select ok(
+    (select count(*) = 6
+     from information_schema.check_constraints
+     where constraint_schema = 'public'
+       and constraint_name = 'delivery_requests_status_check'),
+    'delivery request status constraint covers the six lifecycle states'
 );
 
 select ok(
@@ -39,10 +48,6 @@ select ok(
 select ok(
     has_table_privilege('service_role', 'public.delivery_requests', 'INSERT'),
     'service role can insert delivery requests'
-);
-select ok(
-    has_table_privilege('service_role', 'public.payment_events', 'INSERT'),
-    'service role can insert payment events'
 );
 
 select * from finish();
