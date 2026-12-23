@@ -56,7 +56,8 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                 async with session.post(self._rest_url, json=payload, headers=headers) as response:
                     if response.status not in (200, 201):
                         raise DeliveryRequestSaveError(
-                            f"Supabase rejected delivery request persistence (HTTP {response.status})."
+                            "Supabase rejected delivery request persistence "
+                            f"(HTTP {response.status})."
                         )
                     rows = await response.json()
                     if not isinstance(rows, list) or not rows or not rows[0].get("id"):
