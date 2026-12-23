@@ -63,7 +63,7 @@ Implement public contracts in shared-contracts.md. Do not import another feature
 
 ## Decisions still pending stakeholder confirmation
 
-Routes without a configured price remain unavailable, and pickup and drop-off must always be different locations even where the category pricing fallback would otherwise return a fee. Customer-data collection, automatic owner notification or request handoff after a normal request, cancellation, and delivery-status updates remain outside this issue and require separate business approval.
+Routes without a configured price remain unavailable, and pickup and drop-off must always be different locations even where the category pricing fallback would otherwise return a fee. The request lifecycle and repository status-update operation are now defined; the admin workflow, authorization rules, and customer notifications for managing those statuses remain separate work requiring business approval. Automatic owner notification or request handoff after a normal request also remains out of scope.
 
 ## Delivery Request Persistence
 
