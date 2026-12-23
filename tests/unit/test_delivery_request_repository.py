@@ -43,7 +43,6 @@ async def test_get_returns_the_saved_request(repository, sample_request):
     stored = await repository.get(request_id)
 
     assert stored == sample_request
-    assert stored is not sample_request or stored == sample_request
 
 
 @pytest.mark.asyncio
@@ -85,3 +84,14 @@ async def test_multiple_requests_receive_distinct_ids(repository, sample_request
 
 def test_new_delivery_requests_start_pending_payment(sample_request):
     assert sample_request.status is RequestStatus.PENDING_PAYMENT
+
+
+def test_request_status_defines_the_complete_delivery_lifecycle():
+    assert [status.value for status in RequestStatus] == [
+        "pending_payment",
+        "paid",
+        "accepted",
+        "in_progress",
+        "completed",
+        "cancelled",
+    ]
