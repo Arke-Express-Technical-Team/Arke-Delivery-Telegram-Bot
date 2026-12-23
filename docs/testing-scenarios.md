@@ -123,7 +123,7 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Save fails due to storage error | DeliveryRequestSaveError is raised; original exception is chained as `__cause__`. |
 | Failed save is never reported as success | The repository does not return an ID when persistence fails. |
 
-Retrieval scenarios are excluded pending explicit approval.
+Retrieval scenarios are excluded pending explicit approval. The production bot composition root now uses the Supabase-backed implementation; the in-memory implementation remains for unit tests.
 
 ## 10. Automated test execution
 
@@ -168,3 +168,22 @@ The current priced destination set is derived from DeliveryService outcomes rath
 | Register commands during startup | The bot publishes the centralized command definitions through Telegram's command API before polling begins. |
 | Invoke /start | The start handler responds with the welcome message and the Start a delivery button. |
 | Select Start a delivery | The existing delivery:start callback begins the unchanged delivery conversation. |
+
+
+## 12. Supabase persistence
+
+| Scenario | Expected outcome |
+|---|---|
+| Confirm a valid delivery request with Supabase configured | A durable row is inserted and the database-generated UUID is returned. |
+| Persist a request | Telegram user ID, optional username, pickup/drop-off IDs and names, exact decimal amount, and NGN currency are stored. |
+| Supabase returns a non-success HTTP status | DeliveryRequestSaveError is raised; the bot does not report success. |
+| Supabase returns an empty or malformed representation | DeliveryRequestSaveError is raised because no request ID was confirmed. |
+| Supabase is unreachable or times out | DeliveryRequestSaveError is raised and the bot does not report success. |
+| Bot starts without Supabase URL or service-role key | Startup exits safely before polling begins. |
+| A public/anonymous role accesses operational tables | RLS is enabled and the role has no table privileges. |
+| Service-role server accesses operational tables | The backend service role has the required table privileges. |
+| Create a payment record in a future payment feature | It must reference a delivery request and use a unique provider reference. |
+| Process a provider event in a future webhook feature | Duplicate provider event IDs must be rejected by the unique index. |
+| Run the database CI workflow | Local Supabase migrations apply and pgTAP schema/security tests pass; no hosted project is linked or modified. |
+
+The Python repository tests mock the Supabase REST response. The Supabase CI workflow starts an isolated local stack, applies the checked-in migrations, and runs pgTAP assertions. It does not require production credentials.
