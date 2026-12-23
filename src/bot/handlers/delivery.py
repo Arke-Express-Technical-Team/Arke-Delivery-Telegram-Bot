@@ -106,7 +106,10 @@ async def select_pickup_handler(
         await callback.answer()
         return
 
-    dropoffs = await delivery_service.get_priced_dropoffs(pickup, await location_provider.list_locations())
+    dropoffs = await delivery_service.get_priced_dropoffs(
+        pickup,
+        await location_provider.list_locations(),
+    )
     if not dropoffs:
         await state.clear()
         if isinstance(callback.message, Message):
@@ -158,7 +161,10 @@ async def select_dropoff_handler(
         return
 
     if request is None:
-        dropoffs = await delivery_service.get_priced_dropoffs(pickup, await location_provider.list_locations())
+        dropoffs = await delivery_service.get_priced_dropoffs(
+        pickup,
+        await location_provider.list_locations(),
+    )
         if isinstance(callback.message, Message):
             await callback.message.answer(
                 UNPRICED_ROUTE_MESSAGE,
@@ -227,7 +233,10 @@ async def change_dropoff_handler(
         await callback.answer(INVALID_LOCATION_MESSAGE, show_alert=True)
         return
 
-    dropoffs = await delivery_service.get_priced_dropoffs(pickup, await location_provider.list_locations())
+    dropoffs = await delivery_service.get_priced_dropoffs(
+        pickup,
+        await location_provider.list_locations(),
+    )
     if not dropoffs:
         await state.clear()
         if isinstance(callback.message, Message):
