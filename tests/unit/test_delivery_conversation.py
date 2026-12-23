@@ -500,6 +500,9 @@ async def test_confirmation_saves_only_after_explicit_confirmation(
     assert request.pickup.id == "chapel"
     assert request.dropoff.id == "deborah"
     assert str(request.price.amount) == "800"
+    assert request.customer_telegram_id == 123456789
+    assert request.customer_telegram_username == "test_customer"
+    assert request.status.value == "pending_payment"
     callback.message.answer.assert_awaited_once_with(
         SAVE_SUCCESS_MESSAGE.format(request_id="request-123")
     )
