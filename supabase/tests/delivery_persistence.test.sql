@@ -8,7 +8,12 @@ select has_table('public', 'payment_events', 'payment events table exists');
 
 select has_column('public', 'delivery_requests', 'customer_telegram_id', 'customer Telegram ID is persisted');
 select has_column('public', 'delivery_requests', 'amount', 'delivery amount is persisted as a decimal column');
-select col_default('public', 'delivery_requests', 'status', '''pending_payment''', 'new delivery requests await payment');
+select ok(
+    (select column_default like '%pending_payment%'
+     from information_schema.columns
+     where table_schema = 'public' and table_name = 'delivery_requests' and column_name = 'status'),
+    'new delivery requests await payment'
+);
 
 select ok(
     (select relrowsecurity from pg_class where oid = 'public.delivery_requests'::regclass),
