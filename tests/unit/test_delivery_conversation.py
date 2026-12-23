@@ -40,7 +40,12 @@ from services.pricing_service import PricingService
 def make_callback(data: str) -> SimpleNamespace:
     message = MagicMock(spec=Message)
     message.answer = AsyncMock()
-    return SimpleNamespace(data=data, message=message, answer=AsyncMock())
+    return SimpleNamespace(
+        data=data,
+        message=message,
+        answer=AsyncMock(),
+        from_user=SimpleNamespace(id=123456789, username="test_customer"),
+    )
 
 
 def make_state(
