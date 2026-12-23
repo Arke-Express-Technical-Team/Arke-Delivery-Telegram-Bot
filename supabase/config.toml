@@ -2,19 +2,19 @@ project_id = "arke-delivery-telegram-bot"
 
 [api]
 enabled = true
-port = 55431
+port = 65431
 schemas = ["public", "graphql_public"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
 [db]
-port = 55432
-shadow_port = 55430
+port = 65432
+shadow_port = 65430
 major_version = 17
 
 [studio]
 enabled = true
-port = 55433
+port = 65433
 
 [analytics]
 enabled = false
