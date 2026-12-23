@@ -1,6 +1,6 @@
 begin;
 
-select plan(15);
+select plan(17);
 
 select has_table('public', 'delivery_requests', 'delivery requests table exists');
 select has_table('public', 'payments', 'payments table exists');
@@ -53,6 +53,14 @@ select ok(
 select ok(
     has_table_privilege('service_role', 'public.delivery_requests', 'INSERT'),
     'service role can insert delivery requests'
+);
+select ok(
+    has_table_privilege('service_role', 'public.delivery_requests', 'SELECT'),
+    'service role can retrieve delivery requests'
+);
+select ok(
+    has_table_privilege('service_role', 'public.delivery_requests', 'UPDATE'),
+    'service role can update delivery request status'
 );
 
 select * from finish();
