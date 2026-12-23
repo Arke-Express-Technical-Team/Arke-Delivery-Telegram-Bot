@@ -11,7 +11,7 @@
   "change_pickup_button_label": "Change pickup",
   "change_dropoff_button_label": "Change drop-off",
   "pickup_locations_unavailable_message": "Pickup locations are temporarily unavailable. Please try again shortly.",
-  "other_pickup_message": "This pickup location needs a separate arrangement. Please contact the Arke Express owner on Telegram to arrange it. You cannot continue this request through the bot.",
+  "other_pickup_message": "This pickup location needs a separate arrangement, so you cannot continue through the bot. Tap the button below to message @{owner_telegram_username}. Telegram will open a chat with a message already prepared explaining that you came from the Arke Express bot and need to arrange a custom delivery. Review the message and press Send to contact the owner.",
   "invalid_location_message": "That location is not available. Please choose one of the locations shown by the bot.",
   "unexpected_error_message": "Sorry, we could not complete that action. Please try again shortly.",
   "no_priced_dropoffs_message": "We do not have delivery prices for this pickup location yet. Please choose another pickup location or contact the Arke Express owner for assistance.",
@@ -19,5 +19,7 @@
   "same_location_message": "Your pickup and drop-off locations must be different. Please choose another destination.",
   "stale_selection_message": "This selection is no longer active. Please start a new delivery request.",
   "delivery_request_save_failure_message": "We could not submit your delivery request just now. Your request has not been saved. Please try again shortly.",
-  "save_success_message": "Your delivery request has been submitted successfully.\nReference: {request_id}"
+  "save_success_message": "Your delivery request has been submitted successfully.\nReference: {request_id}",
+  "contact_owner_button_label": "Message @{owner_telegram_username}",
+  "other_pickup_contact_draft_message": "Hello Arke Express! I selected “Other” as my pickup location in the Arke Express delivery bot. I’d like to arrange a custom delivery. Please let me know the next steps."
 }

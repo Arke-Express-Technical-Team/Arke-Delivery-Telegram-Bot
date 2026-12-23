@@ -7,7 +7,7 @@ A Telegram-based delivery bot for selecting pickup and drop-off locations, retri
 Requirements: Python 3.12+ and uv.
 
 1. Install dependencies: uv sync
-2. Copy .env.example to .env and set BOT_TOKEN.
+2. Copy .env.example to .env and set BOT_TOKEN. Set OWNER_TELEGRAM_USERNAME to the owner's Telegram username (without `@`) if it differs from the configured default.
 3. Run lint: uv run ruff check .
 4. Start the bot: uv run python src/main.py
 
@@ -31,7 +31,7 @@ The central catalogue in src/data/locations/approved_pickup_locations.py current
 
 Each hall carries a category in the shared Location model. Cafe 1 and Cafe 2 are separate records with distinct IDs. LocationService provides the full list, each category list, category lookup, and existence checks. Update the central catalogue rather than duplicating locations in handlers or other modules.
 
-Other is marked as requiring manual arrangement. It must stop the normal delivery flow and direct the customer to contact the owner through Telegram DM.
+Other is marked as requiring manual arrangement. Selecting it stops the normal delivery flow and displays a button that opens the owner's Telegram chat with a prefilled message identifying the bot and the selected option. The customer reviews and sends the message manually. The owner username is configured with `OWNER_TELEGRAM_USERNAME`.
 
 ## Delivery pricing
 

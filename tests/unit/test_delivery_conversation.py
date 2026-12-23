@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from aiogram.types import Message
@@ -14,13 +15,17 @@ from bot.handlers.delivery import (
     select_pickup_handler,
     start_delivery_handler,
 )
-from bot.keyboards.delivery import build_pickup_keyboard
+from bot.keyboards.delivery import (
+    build_other_pickup_keyboard,
+    build_pickup_keyboard,
+)
 from bot.messages import (
     DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE,
     DROPOFF_PROMPT,
     INVALID_LOCATION_MESSAGE,
     NO_PRICED_DROPOFFS_MESSAGE,
-    OTHER_PICKUP_MESSAGE,
+    OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
+    OTHER_PICKUP_MESSAGE_TEMPLATE,
     SAME_LOCATION_MESSAGE,
     SAVE_SUCCESS_MESSAGE,
     STALE_SELECTION_MESSAGE,
@@ -107,11 +112,44 @@ async def test_selecting_other_shows_handoff_and_clears_state(
     callback = make_callback("pickup:other")
     state = make_state(DeliveryRequestStates.awaiting_pickup.state)
 
-    await select_pickup_handler(callback, state, location_provider, delivery_service)
+    await select_pickup_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+        "tr_ea_su_re",
+    )
 
-    callback.message.answer.assert_awaited_once_with(OTHER_PICKUP_MESSAGE)
+    callback.message.answer.assert_awaited_once()
+    assert callback.message.answer.await_args.args == (
+        OTHER_PICKUP_MESSAGE_TEMPLATE.format(
+            owner_telegram_username="tr_ea_su_re",
+        ),
+    )
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+    assert len(buttons) == 1
+    assert buttons[0].text == "Message @tr_ea_su_re"
+    contact_link = urlsplit(buttons[0].url)
+    assert contact_link.scheme == "https"
+    assert contact_link.netloc == "t.me"
+    assert contact_link.path == "/tr_ea_su_re"
+    assert parse_qs(contact_link.query)["text"] == [
+        OTHER_PICKUP_CONTACT_DRAFT_MESSAGE
+    ]
     state.clear.assert_awaited_once()
     callback.answer.assert_awaited_once()
+
+
+def test_other_pickup_keyboard_targets_owner_with_a_prefilled_message() -> None:
+    keyboard = build_other_pickup_keyboard("tr_ea_su_re")
+
+    button = keyboard.inline_keyboard[0][0]
+    assert button.text == "Message @tr_ea_su_re"
+    assert button.url is not None
+    assert parse_qs(urlsplit(button.url).query)["text"] == [
+        OTHER_PICKUP_CONTACT_DRAFT_MESSAGE
+    ]
 
 
 @pytest.mark.asyncio
@@ -122,7 +160,13 @@ async def test_pickup_selection_shows_only_priced_dropoff_destinations(
     callback = make_callback("pickup:chapel")
     state = make_state(DeliveryRequestStates.awaiting_pickup.state)
 
-    await select_pickup_handler(callback, state, location_provider, delivery_service)
+    await select_pickup_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+        "tr_ea_su_re",
+    )
 
     state.update_data.assert_awaited_once_with(pickup_id="chapel", dropoff_id=None)
     state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_dropoff)
@@ -158,7 +202,13 @@ async def test_unpriced_pickup_has_no_dropoff_options(
     callback = make_callback("pickup:cafe_1")
     state = make_state(DeliveryRequestStates.awaiting_pickup.state)
 
-    await select_pickup_handler(callback, state, location_provider, delivery_service)
+    await select_pickup_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+        "tr_ea_su_re",
+    )
 
     callback.message.answer.assert_awaited_once_with(NO_PRICED_DROPOFFS_MESSAGE)
     state.clear.assert_awaited_once()
@@ -172,7 +222,13 @@ async def test_cafe_2_is_a_separate_unpriced_pickup_location(
     callback = make_callback("pickup:cafe_2")
     state = make_state(DeliveryRequestStates.awaiting_pickup.state)
 
-    await select_pickup_handler(callback, state, location_provider, delivery_service)
+    await select_pickup_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+        "tr_ea_su_re",
+    )
 
     callback.message.answer.assert_awaited_once_with(NO_PRICED_DROPOFFS_MESSAGE)
     state.clear.assert_awaited_once()
@@ -264,7 +320,13 @@ async def test_hall_pickup_displays_existing_category_prices(
     callback = make_callback("pickup:deborah")
     state = make_state(DeliveryRequestStates.awaiting_pickup.state)
 
-    await select_pickup_handler(callback, state, location_provider, delivery_service)
+    await select_pickup_handler(
+        callback,
+        state,
+        location_provider,
+        delivery_service,
+        "tr_ea_su_re",
+    )
 
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
     buttons = [button for row in keyboard.inline_keyboard for button in row]

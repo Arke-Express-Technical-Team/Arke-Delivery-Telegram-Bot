@@ -50,6 +50,7 @@ async def main() -> None:
             location_provider=location_provider,
             delivery_service=delivery_service,
             delivery_request_repository=delivery_request_repository,
+            owner_telegram_username=settings.owner_telegram_username,
         )
     finally:
         await bot.session.close()

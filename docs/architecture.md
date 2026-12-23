@@ -23,7 +23,7 @@ Telegram update -> handler -> application service/validation helper -> domain co
 
 Unexpected Telegram update failures are handled by `bot.handlers.errors`. The handler logs the exception and update ID, sends a generic safe response when a reply-capable message exists, and logs a secondary failure if Telegram cannot send that response. Expected business outcomes such as an unconfigured price or manual arrangement must be handled specifically and must not be treated as unexpected exceptions.
 
-Settings validate a non-empty bot token and a recognized log level. Configuration validation errors are not printed because raw validation output may contain supplied secret values.
+Settings validate a non-empty bot token, a recognized log level, and the owner Telegram username used for manual-arrangement contact links. Configuration validation errors are not printed because raw validation output may contain supplied secret values.
 
 ## Approved pickup locations and hall classification
 
@@ -37,7 +37,7 @@ src/data/locations/approved_pickup_locations.py is the single source of truth fo
 
 Each Location has a LocationCategory: FEMALE_HALL, MALE_HALL, or OTHER. The category is part of the shared domain model, not a second list maintained by the service. LocationService reads the central catalogue and exposes methods to list all locations, list each category, retrieve a location, classify a location ID, and check whether an ID exists.
 
-Other is a special option with requires_manual_arrangement=True. It is not a normal service location. The Telegram conversation must show the owner-contact instruction and stop the normal delivery flow when it is selected. DeliveryService rejects manual-arrangement locations before calling the pricing provider.
+Other is a special option with requires_manual_arrangement=True. It is not a normal service location. When selected, the Telegram conversation shows an owner-contact instruction and a button that opens the configured owner chat with a prefilled message identifying the Arke Express bot and the selected Other option. The customer must review and send the draft; the bot does not send a message automatically. The owner username is configured through OWNER_TELEGRAM_USERNAME (default: tr_ea_su_re). The normal delivery flow stops. DeliveryService rejects manual-arrangement locations before calling the pricing provider.
 
 When an approved pickup location changes, update the central data file and the documented scenarios. Do not duplicate the list in keyboards or handlers.
 
@@ -81,7 +81,7 @@ The `DeliveryRequestRepository` protocol defines the contract for persisting del
 The conversation uses the existing LocationProvider, DeliveryService, and DeliveryRequestRepository through dependency injection. It does not maintain location or price data.
 
 1. The customer selects a pickup from all 15 provider records, including separate Cafe 1 and Cafe 2 options. Individual halls are shown by name; hall categories remain internal.
-2. Selecting Other displays the existing owner-contact instruction and ends the normal flow.
+2. Selecting Other displays the owner-contact instruction and a Telegram button to the configured owner. The link pre-fills a message identifying the bot and the Other pickup choice; the customer reviews and sends the message manually. The normal flow ends.
 3. For a normal pickup, the handler asks DeliveryService to prepare a request for each provider location and displays only destinations with a configured price. This uses the existing pricing service and does not create a second drop-off catalogue.
 4. The customer selects a different drop-off location. The handler rejects pickup-equals-drop-off selections, prepares the selected route through DeliveryService, and displays the exact amount and currency in a review summary.
 5. The customer can change pickup or drop-off before confirmation. The summary and price are recalculated from the latest selections.

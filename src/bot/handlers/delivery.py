@@ -8,6 +8,7 @@ from aiogram.types import CallbackQuery, Message
 
 from bot.keyboards.delivery import (
     build_dropoff_keyboard,
+    build_other_pickup_keyboard,
     build_pickup_keyboard,
     build_review_keyboard,
 )
@@ -15,7 +16,7 @@ from bot.messages import (
     DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE,
     INVALID_LOCATION_MESSAGE,
     NO_PRICED_DROPOFFS_MESSAGE,
-    OTHER_PICKUP_MESSAGE,
+    OTHER_PICKUP_MESSAGE_TEMPLATE,
     PICKUP_LOCATIONS_UNAVAILABLE_MESSAGE,
     PICKUP_PROMPT,
     REVIEW_PROMPT,
@@ -86,6 +87,7 @@ async def select_pickup_handler(
     state: FSMContext,
     location_provider: LocationProvider,
     delivery_service: DeliveryService,
+    owner_telegram_username: str,
 ) -> None:
     """Validate the pickup, then show only drop-off locations with configured prices."""
     if await state.get_state() != DeliveryRequestStates.awaiting_pickup.state:
@@ -102,7 +104,12 @@ async def select_pickup_handler(
     if pickup.requires_manual_arrangement:
         await state.clear()
         if isinstance(callback.message, Message):
-            await callback.message.answer(OTHER_PICKUP_MESSAGE)
+            await callback.message.answer(
+                OTHER_PICKUP_MESSAGE_TEMPLATE.format(
+                    owner_telegram_username=owner_telegram_username,
+                ),
+                reply_markup=build_other_pickup_keyboard(owner_telegram_username),
+            )
         await callback.answer()
         return
 
