@@ -29,6 +29,8 @@ class DeliveryRequest:
     pickup: Location
     dropoff: Location
     price: PricingResult
+    customer_telegram_id: int | None = None
+    customer_telegram_username: str | None = None
 
 
 class ManualArrangementRequiredError(Exception):
