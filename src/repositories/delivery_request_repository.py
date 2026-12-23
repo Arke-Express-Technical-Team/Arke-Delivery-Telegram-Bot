@@ -23,6 +23,13 @@ from services.contracts import (
 )
 
 
+def _validate_customer_identity(request: DeliveryRequest) -> None:
+    if request.customer_telegram_id is None or request.customer_telegram_id <= 0:
+        raise DeliveryRequestSaveError(
+            "A valid Telegram customer ID is required to save a delivery request."
+        )
+
+
 class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
     """In-memory implementation for unit tests; data is not durable."""
 
@@ -30,6 +37,7 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         self._storage: dict[str, DeliveryRequest] = {}
 
     async def create(self, request: DeliveryRequest) -> str:
+        _validate_customer_identity(request)
         request_id = str(uuid.uuid4())
         self._storage[request_id] = request
         return request_id
@@ -108,10 +116,7 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
 
     @staticmethod
     def _to_record(request: DeliveryRequest) -> dict[str, Any]:
-        if request.customer_telegram_id is None or request.customer_telegram_id <= 0:
-            raise DeliveryRequestSaveError(
-                "A valid Telegram customer ID is required to save a delivery request."
-            )
+        _validate_customer_identity(request)
         return {
             "customer_telegram_id": request.customer_telegram_id,
             "customer_telegram_username": request.customer_telegram_username,
