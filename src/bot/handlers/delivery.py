@@ -162,9 +162,9 @@ async def select_dropoff_handler(
 
     if request is None:
         dropoffs = await delivery_service.get_priced_dropoffs(
-        pickup,
-        await location_provider.list_locations(),
-    )
+            pickup,
+            await location_provider.list_locations(),
+        )
         if isinstance(callback.message, Message):
             await callback.message.answer(
                 UNPRICED_ROUTE_MESSAGE,
