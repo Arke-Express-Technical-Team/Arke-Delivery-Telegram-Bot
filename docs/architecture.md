@@ -55,7 +55,7 @@ When the owner changes a fee, update the central pricing data and the documented
 
 ## Scaffold status
 
-Settings, logging, bot startup, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, reusable location-ID validation, and the centralized Telegram error router are implemented. The Telegram conversation coordinates pickup selection, priced drop-off selection, request review, explicit confirmation, and repository creation. The current repository remains an in-memory development implementation and is not durable production storage.
+Settings, logging, bot startup, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, reusable location-ID validation, and the centralized Telegram error router are implemented. The Telegram conversation coordinates pickup selection, priced drop-off selection, request review, explicit confirmation, and repository creation. The production composition root injects `SupabaseDeliveryRequestRepository`; the in-memory implementation remains available for isolated unit tests.
 
 ## Integration rule
 
@@ -69,9 +69,11 @@ Routes without a configured price remain unavailable, and pickup and drop-off mu
 
 The `DeliveryRequestRepository` protocol defines the contract for persisting delivery requests. The application depends only on this interface, not on any specific database technology.
 
-**Current state:** An in-memory implementation (`InMemoryDeliveryRequestRepository`) is provided for development and testing. It stores requests in a local dictionary and generates UUID identifiers.
+**Current state:** `SupabaseDeliveryRequestRepository` writes confirmed requests through the Supabase REST API. The app stores the Telegram customer ID, optional username, pickup/drop-off identities, exact decimal NGN amount, and a database-generated UUID. `InMemoryDeliveryRequestRepository` remains available for unit tests.
 
-**Pending decision:** The database technology (PostgreSQL, SQLite, etc.) has not been approved. A persistent implementation must be built only after stakeholder approval.
+The schema is versioned under `supabase/migrations/`. It includes `delivery_requests`, `payments`, and `payment_events`. Payment and delivery statuses are independent. Payment tables are schema foundations only; Paystack initialization, callbacks, and webhook processing are not implemented in this change.
+
+The bot requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` at startup. The service-role key is server-only. RLS is enabled on all operational tables and access is revoked from `anon` and `authenticated`; the bot server accesses them with the service-role key. Local development uses the Supabase CLI stack. Production migrations are not applied automatically by this repository change.
 
 **Error handling:** Repository implementations raise `DeliveryRequestSaveError` on failure. The application layer catches this to provide safe user feedback without exposing technical details.
 
@@ -89,4 +91,4 @@ The conversation uses the existing LocationProvider, DeliveryService, and Delive
 
 The currently configured prices expose Chapel-to-individual-hall routes and hall-to-hall routes using the four confirmed hall-category prices. Cafe 1 and Cafe 2 and CMSS remain valid pickup choices but have no configured routes in the current price table. They therefore cannot proceed to a priced drop-off selection until a fee is approved.
 
-The repository injected by the composition root is InMemoryDeliveryRequestRepository. It is temporary and non-durable: records are lost when the process restarts. This flow does not claim durable storage or automatically notify the owner.
+The repository injected by the composition root is SupabaseDeliveryRequestRepository. It writes to the configured Supabase project and returns the database-generated request UUID. This flow does not automatically notify the owner.
