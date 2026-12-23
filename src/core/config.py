@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     bot_token: SecretStr
     log_level: str = "INFO"
     owner_telegram_username: str = "tr_ea_su_re"
+    supabase_url: str | None = None
+    supabase_service_role_key: SecretStr | None = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -38,6 +40,16 @@ class Settings(BaseSettings):
                 "OWNER_TELEGRAM_USERNAME must contain only letters, numbers, and underscores."
             )
         return username
+
+    @field_validator("supabase_url")
+    @classmethod
+    def validate_supabase_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip().rstrip("/")
+        if not normalized.startswith(("https://", "http://")):
+            raise ValueError("SUPABASE_URL must be a valid HTTP(S) URL.")
+        return normalized
 
 
 def get_settings() -> Settings:
