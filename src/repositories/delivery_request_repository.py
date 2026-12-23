@@ -66,5 +66,5 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                     return str(rows[0]["id"])
         except DeliveryRequestSaveError:
             raise
-        except (aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+        except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError) as exc:
             raise DeliveryRequestSaveError("Unable to save delivery request.") from exc
