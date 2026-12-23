@@ -13,7 +13,7 @@ from bot.handlers.errors import router as error_router
 from bot.handlers.start import router as start_router
 from core.config import get_settings
 from core.logging import configure_logging
-from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
+from repositories.delivery_request_repository import SupabaseDeliveryRequestRepository
 from services.delivery_service import DeliveryService
 from services.location_service import LocationService
 from services.pricing_service import PricingService
@@ -25,11 +25,16 @@ async def main() -> None:
     try:
         settings = get_settings()
     except ValidationError:
-        # Pydantic validation errors can contain supplied input values. Do not
-        # log or print them because configuration may contain credentials.
         logging.basicConfig(level=logging.ERROR)
         logger.error("Application configuration is invalid; check required settings.")
         raise SystemExit(2) from None
+
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        logger.error(
+            "Supabase configuration is missing; set SUPABASE_URL and "
+            "SUPABASE_SERVICE_ROLE_KEY before starting the bot."
+        )
+        raise SystemExit(2)
 
     configure_logging(settings.log_level)
     bot = Bot(token=settings.bot_token.get_secret_value())
@@ -40,7 +45,10 @@ async def main() -> None:
 
     location_provider = LocationService()
     delivery_service = DeliveryService(PricingService())
-    delivery_request_repository = InMemoryDeliveryRequestRepository()
+    delivery_request_repository = SupabaseDeliveryRequestRepository(
+        settings.supabase_url,
+        settings.supabase_service_role_key.get_secret_value(),
+    )
 
     logger.info("Starting Arke Delivery Telegram Bot")
     try:
