@@ -17,11 +17,16 @@ select ok(
     'new delivery requests await payment'
 );
 select ok(
-    (select count(*) = 6
-     from information_schema.check_constraints
-     where constraint_schema = 'public'
-       and constraint_name = 'delivery_requests_status_check'),
-    'delivery request status constraint covers the six lifecycle states'
+    (select pg_get_constraintdef(oid) like '%pending_payment%'
+       and pg_get_constraintdef(oid) like '%paid%'
+       and pg_get_constraintdef(oid) like '%accepted%'
+       and pg_get_constraintdef(oid) like '%in_progress%'
+       and pg_get_constraintdef(oid) like '%completed%'
+       and pg_get_constraintdef(oid) like '%cancelled%'
+     from pg_constraint
+     where conrelid = 'public.delivery_requests'::regclass
+       and conname = 'delivery_requests_status_check'),
+    'delivery status constraint contains the complete request lifecycle'
 );
 
 select ok(
