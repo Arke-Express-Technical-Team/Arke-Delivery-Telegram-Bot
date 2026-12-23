@@ -44,6 +44,9 @@ jobs:
         run: PYTHONPATH=src uv run pytest -v
 
   supabase-migrations:
+    concurrency:
+      group: supabase-migrations-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
