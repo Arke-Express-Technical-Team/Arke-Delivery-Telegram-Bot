@@ -1,6 +1,6 @@
 """HTTP route tests for health, Telegram updates, and Paystack webhooks."""
 
-import asyncio
+from asyncio import run as run_async
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -78,7 +78,7 @@ def test_health_endpoint_and_verified_payment_notification() -> None:
         assert bot.send_message.await_args.args[0] == 123456789
         assert "delivery-123" in bot.send_message.await_args.args[1]
 
-    asyncio.run(run())
+    run_async(run())
 
 
 def test_paystack_endpoint_rejects_invalid_signature() -> None:
@@ -97,7 +97,7 @@ def test_paystack_endpoint_rejects_invalid_signature() -> None:
         assert response.status == 401
         bot.send_message.assert_not_awaited()
 
-    asyncio.run(run())
+    run_async(run())
 
 
 def test_telegram_webhook_dispatches_valid_updates_with_application_dependencies() -> None:
@@ -124,7 +124,7 @@ def test_telegram_webhook_dispatches_valid_updates_with_application_dependencies
         assert args.args[1].update_id == 42
         assert args.kwargs["location_provider"] == "test-locations"
 
-    asyncio.run(run())
+    run_async(run())
 
 
 def test_telegram_webhook_rejects_missing_or_invalid_secret() -> None:
@@ -149,7 +149,7 @@ def test_telegram_webhook_rejects_missing_or_invalid_secret() -> None:
         assert invalid.status == 401
         dispatcher.feed_update.assert_not_awaited()
 
-    asyncio.run(run())
+    run_async(run())
 
 
 def test_telegram_webhook_rejects_malformed_or_invalid_update_payloads() -> None:
@@ -175,4 +175,4 @@ def test_telegram_webhook_rejects_malformed_or_invalid_update_payloads() -> None
         assert invalid.status == 400
         dispatcher.feed_update.assert_not_awaited()
 
-    asyncio.run(run())
+    run_async(run())
