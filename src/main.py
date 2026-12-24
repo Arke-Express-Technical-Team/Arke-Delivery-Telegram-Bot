@@ -19,9 +19,11 @@ from core.config import get_settings
 from core.logging import configure_logging
 from repositories.delivery_request_repository import SupabaseDeliveryRequestRepository
 from repositories.payment_repository import SupabasePaymentRepository
+from repositories.webhook_repository import SupabaseWebhookRepository
 from services.delivery_service import DeliveryService
 from services.location_service import LocationService
 from services.paystack_service import PaystackGateway, PaystackPaymentService
+from services.paystack_webhook_worker import PaystackWebhookWorker
 from services.pricing_service import PricingService
 
 logger = logging.getLogger(__name__)
@@ -87,6 +89,10 @@ async def main() -> None:
         settings.supabase_url,
         settings.supabase_service_role_key.get_secret_value(),
     )
+    webhook_repository = SupabaseWebhookRepository(
+        settings.supabase_url,
+        settings.supabase_service_role_key.get_secret_value(),
+    )
     paystack_secret_key = (
         settings.paystack_secret_key.get_secret_value()
         if settings.paystack_secret_key is not None
@@ -103,6 +109,7 @@ async def main() -> None:
         delivery_request_repository,
         webhook_secret=paystack_webhook_secret,
         legacy_webhook_secret=paystack_secret_key,
+        webhook_repository=webhook_repository,
     )
     telegram_webhook_secret = settings.telegram_webhook_secret.get_secret_value()
     workflow_data = {
@@ -121,6 +128,13 @@ async def main() -> None:
         workflow_data=workflow_data,
     )
     runner = web.AppRunner(http_app)
+    webhook_worker = PaystackWebhookWorker(
+        payment_service,
+        payment_repository,
+        webhook_repository,
+        bot,
+    )
+    worker_task: asyncio.Task[None] | None = None
     try:
         await runner.setup()
         site = web.TCPSite(runner, host=settings.http_host, port=settings.port)
@@ -138,8 +152,15 @@ async def main() -> None:
 
         logger.info("Arke Express Telegram webhook server is ready")
         logger.info("Paystack webhook endpoint is available at /webhooks/paystack")
+        worker_task = asyncio.create_task(
+            webhook_worker.run_forever(),
+            name="paystack-webhook-outbox-worker",
+        )
         await wait_for_shutdown()
     finally:
+        if worker_task is not None:
+            worker_task.cancel()
+            await asyncio.gather(worker_task, return_exceptions=True)
         await runner.cleanup()
         await bot.session.close()
         logger.info("Bot stopped")
