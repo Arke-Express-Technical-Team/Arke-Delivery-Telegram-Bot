@@ -95,3 +95,29 @@ Repository failures use a shared DeliveryRequestRepositoryError base class with 
 3. Update model/interface definitions and this document.
 4. Update the documented scenarios in docs/testing-scenarios.md.
 5. Notify dependent issue owners before merge.
+
+
+## Payment domain contracts
+
+The payment domain is separate from the delivery lifecycle and is implemented without Telegram handler dependencies.
+
+In models/delivery.py:
+
+- \`DeliveryRequestStatus\` is the canonical delivery lifecycle enum. \`RequestStatus\` remains as a backwards-compatible alias for existing consumers.
+- \`PaymentStatus\` describes one payment attempt: PENDING, SUCCESS, FAILED, ABANDONED, REVERSED, and INITIALIZATION_FAILED.
+- \`PaymentMethod\` describes the supported checkout methods: CARD and BANK_TRANSFER.
+- \`PaymentAttempt\` carries the delivery request ID, unique provider reference, decimal amount/currency, selected method, payment status, optional provider transaction ID, checkout URL, provider metadata, and persisted identifiers/timestamps.
+- \`PaymentEvent\` carries the provider event type, payload, optional provider event ID, and an optional payment reference for association. The repository records it with processing status PROCESSED and a processed timestamp.
+
+In services/contracts.py, \`PaymentRepository\` exposes:
+
+- \`create(attempt) -> str\`: persists an attempt and returns its database ID.
+- \`get_by_reference(provider_reference) -> PaymentAttempt | None\`: returns the matching attempt or None.
+- \`update_status(provider_reference, status, ...)\`: updates only payment state and optional provider transaction/metadata fields; returns the updated attempt or None.
+- \`record_processed_event(event) -> str\`: associates the event with a known payment when possible and stores an auditable processed event. Provider event IDs are unique when supplied, so duplicate processing attempts fail rather than silently creating duplicate records.
+
+The contract is implemented by \`InMemoryPaymentRepository\` for isolated unit tests and \`SupabasePaymentRepository\` for durable server-side persistence. Both adapters share the same method signatures and not-found behavior. The Supabase adapter uses the existing \`payments\` and \`payment_events\` tables created by the persistence foundation; this contract change does not add or apply a production migration.
+
+Payment repository failures use operation-specific exceptions derived from \`PaymentRepositoryError\`: \`PaymentCreationError\`, \`PaymentRetrievalError\`, \`PaymentStatusUpdateError\`, and \`PaymentEventRecordingError\`.
+
+A successful payment attempt does not advance a delivery request to ACCEPTED or COMPLETED. Payment status and delivery status must be updated independently by the application workflow after the relevant business decision.

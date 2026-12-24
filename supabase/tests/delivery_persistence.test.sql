@@ -1,6 +1,6 @@
 begin;
 
-select plan(17);
+select plan(22);
 
 select has_table('public', 'delivery_requests', 'delivery requests table exists');
 select has_table('public', 'payments', 'payments table exists');
@@ -61,6 +61,49 @@ select ok(
 select ok(
     has_table_privilege('service_role', 'public.delivery_requests', 'UPDATE'),
     'service role can update delivery request status'
+);
+
+select ok(
+    (select pg_get_constraintdef(oid) like '%pending%'
+       and pg_get_constraintdef(oid) like '%success%'
+       and pg_get_constraintdef(oid) like '%failed%'
+       and pg_get_constraintdef(oid) like '%abandoned%'
+       and pg_get_constraintdef(oid) like '%reversed%'
+       and pg_get_constraintdef(oid) like '%initialization_failed%'
+     from pg_constraint
+     where conrelid = 'public.payments'::regclass
+       and conname = 'payments_status_check'),
+    'payment status constraint contains all payment outcomes'
+);
+select ok(
+    (select pg_get_constraintdef(oid) like '%card%'
+       and pg_get_constraintdef(oid) like '%bank_transfer%'
+     from pg_constraint
+     where conrelid = 'public.payments'::regclass
+       and conname = 'payments_payment_method_check'),
+    'payment method constraint allows card and bank transfer'
+);
+select ok(
+    exists (
+        select 1 from pg_indexes
+        where schemaname = 'public'
+          and tablename = 'payments'
+          and indexname = 'payments_provider_reference_key'
+    ),
+    'provider reference is unique'
+);
+select ok(
+    exists (
+        select 1 from pg_indexes
+        where schemaname = 'public'
+          and tablename = 'payment_events'
+          and indexname = 'payment_events_provider_event_unique_idx'
+    ),
+    'provider event IDs have a unique index'
+);
+select ok(
+    has_table_privilege('service_role', 'public.payments', 'INSERT'),
+    'service role can insert payment attempts'
 );
 
 select * from finish();

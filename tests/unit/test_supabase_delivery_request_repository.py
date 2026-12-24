@@ -13,13 +13,13 @@ from models.delivery import (
     Location,
     LocationCategory,
     PricingResult,
-    RequestStatus,
+    DeliveryRequestStatus,
 )
 from repositories.delivery_request_repository import SupabaseDeliveryRequestRepository
 from services.contracts import (
     DeliveryRequestRetrievalError,
     DeliveryRequestSaveError,
-    DeliveryRequestStatusUpdateError,
+    DeliveryDeliveryRequestStatusUpdateError,
 )
 
 
@@ -188,7 +188,7 @@ async def test_get_reconstructs_request_and_status_from_supabase(monkeypatch):
     assert request.pickup.category is LocationCategory.OTHER
     assert request.dropoff.category is LocationCategory.FEMALE_HALL
     assert request.price.amount == Decimal("700.00")
-    assert request.status is RequestStatus.PAID
+    assert request.status is DeliveryRequestStatus.PAID
     assert session.request_data["method"] == "GET"
     assert session.request_data["params"] == {
         "id": f"eq.{response_record()['id']}",
@@ -220,11 +220,11 @@ async def test_update_status_patches_and_returns_updated_request(monkeypatch):
 
     updated = await repository.update_status(
         response_record()["id"],
-        RequestStatus.ACCEPTED,
+        DeliveryRequestStatus.ACCEPTED,
     )
 
     assert updated is not None
-    assert updated.status is RequestStatus.ACCEPTED
+    assert updated.status is DeliveryRequestStatus.ACCEPTED
     assert session.request_data["method"] == "PATCH"
     assert session.request_data["params"] == {
         "id": f"eq.{response_record()['id']}",
@@ -240,7 +240,7 @@ async def test_update_status_returns_none_when_request_does_not_exist(monkeypatc
     repository = fake_repository(monkeypatch, session)
 
     assert (
-        await repository.update_status("missing-id", RequestStatus.CANCELLED)
+        await repository.update_status("missing-id", DeliveryRequestStatus.CANCELLED)
         is None
     )
 
@@ -250,8 +250,8 @@ async def test_update_status_wraps_supabase_errors(monkeypatch):
     session = FakeSession(FakeResponse(500, {"message": "database unavailable"}))
     repository = fake_repository(monkeypatch, session)
 
-    with pytest.raises(DeliveryRequestStatusUpdateError, match="HTTP 500"):
+    with pytest.raises(DeliveryDeliveryRequestStatusUpdateError, match="HTTP 500"):
         await repository.update_status(
             response_record()["id"],
-            RequestStatus.CANCELLED,
+            DeliveryRequestStatus.CANCELLED,
         )

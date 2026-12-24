@@ -9,7 +9,7 @@ from models.delivery import (
     Location,
     LocationCategory,
     PricingResult,
-    RequestStatus,
+    DeliveryRequestStatus,
 )
 from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
 from services.contracts import DeliveryRequestSaveError
@@ -55,10 +55,10 @@ async def test_get_returns_none_for_unknown_id(repository):
 async def test_update_status_returns_updated_request(repository, sample_request):
     request_id = await repository.create(sample_request)
 
-    updated = await repository.update_status(request_id, RequestStatus.PAID)
+    updated = await repository.update_status(request_id, DeliveryRequestStatus.PAID)
 
     assert updated is not None
-    assert updated.status is RequestStatus.PAID
+    assert updated.status is DeliveryRequestStatus.PAID
     assert updated.pickup == sample_request.pickup
     assert updated.dropoff == sample_request.dropoff
     assert updated.price == sample_request.price
@@ -68,7 +68,7 @@ async def test_update_status_returns_updated_request(repository, sample_request)
 @pytest.mark.asyncio
 async def test_update_status_returns_none_for_unknown_id(repository):
     assert (
-        await repository.update_status(str(uuid.uuid4()), RequestStatus.CANCELLED)
+        await repository.update_status(str(uuid.uuid4()), DeliveryRequestStatus.CANCELLED)
         is None
     )
 
@@ -84,11 +84,11 @@ async def test_multiple_requests_receive_distinct_ids(repository, sample_request
 
 
 def test_new_delivery_requests_start_pending_payment(sample_request):
-    assert sample_request.status is RequestStatus.PENDING_PAYMENT
+    assert sample_request.status is DeliveryRequestStatus.PENDING_PAYMENT
 
 
 def test_request_status_defines_the_complete_delivery_lifecycle():
-    assert [status.value for status in RequestStatus] == [
+    assert [status.value for status in DeliveryRequestStatus] == [
         "pending_payment",
         "paid",
         "accepted",
