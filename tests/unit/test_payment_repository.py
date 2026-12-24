@@ -86,7 +86,8 @@ async def test_update_status_changes_payment_without_changing_delivery_lifecycle
     assert updated.paid_at is not None
     assert DeliveryRequestStatus.PAID.value == "paid"
     assert PaymentStatus.SUCCESS.value == "success"
-    assert updated.status is not DeliveryRequestStatus.PAID
+    assert isinstance(updated.status, PaymentStatus)
+    assert type(updated.status) is not DeliveryRequestStatus
 
 
 @pytest.mark.asyncio

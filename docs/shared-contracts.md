@@ -10,14 +10,14 @@ In models/delivery.py:
 - Location(id: str, name: str, category: LocationCategory = LocationCategory.OTHER, requires_manual_arrangement: bool = False): stable ID, display name, classification, and manual-arrangement flag.
 - PricingResult(amount: Decimal, currency: str = "NGN"): money uses Decimal, not float.
 - DeliveryRequest(pickup, dropoff, price, customer_telegram_id, customer_telegram_username, status): prepared delivery data. Telegram ID and username are added at confirmation; the username may be absent.
-- RequestStatus: the persisted delivery lifecycle:
+- DeliveryRequestStatus: the persisted delivery lifecycle:
   - PENDING_PAYMENT: request is created and awaits payment.
   - PAID: payment has been confirmed; delivery operations have not yet accepted the request.
   - ACCEPTED: Arke Express has accepted the delivery.
   - IN_PROGRESS: the delivery is being carried out.
   - COMPLETED: delivery work is complete.
   - CANCELLED: the delivery request has been cancelled.
-- Payment outcomes such as failed, abandoned, or reversed belong to the separate payment status, not RequestStatus.
+- Payment outcomes such as failed, abandoned, or reversed belong to the separate payment status, not DeliveryRequestStatus.
 - ManualArrangementRequiredError: raised when a selected location cannot proceed through normal request preparation.
 
 ## Approved pickup data
@@ -76,9 +76,9 @@ The repository contract is implemented by:
 - InMemoryDeliveryRequestRepository: isolated unit tests only; data is lost on process restart.
 - SupabaseDeliveryRequestRepository: production adapter using the server-side Supabase REST API and service-role key.
 
-Supabase stores the Telegram customer ID, optional username, location IDs/names/categories, decimal NGN amount, and RequestStatus. The service-role key must remain a backend secret. RLS is enabled on operational tables and public client roles have no table privileges.
+Supabase stores the Telegram customer ID, optional username, location IDs/names/categories, decimal NGN amount, and DeliveryRequestStatus. The service-role key must remain a backend secret. RLS is enabled on operational tables and public client roles have no table privileges.
 
-Repository failures use a shared DeliveryRequestRepositoryError base class with operation-specific subclasses: DeliveryRequestSaveError, DeliveryRequestRetrievalError, and DeliveryRequestStatusUpdateError. Storage response details and credentials must not be exposed to Telegram users.
+Repository failures use a shared DeliveryRequestRepositoryError base class with operation-specific subclasses: DeliveryRequestSaveError, DeliveryRequestRetrievalError, and DeliveryDeliveryRequestStatusUpdateError. Storage response details and credentials must not be exposed to Telegram users.
 
 ## Module expectations
 
@@ -103,7 +103,7 @@ The payment domain is separate from the delivery lifecycle and is implemented wi
 
 In models/delivery.py:
 
-- \`DeliveryRequestStatus\` is the canonical delivery lifecycle enum. \`RequestStatus\` remains as a backwards-compatible alias for existing consumers.
+- \`DeliveryDeliveryRequestStatus\` is the canonical delivery lifecycle enum. \`DeliveryRequestStatus\` remains as a backwards-compatible alias for existing consumers.
 - \`PaymentStatus\` describes one payment attempt: PENDING, SUCCESS, FAILED, ABANDONED, REVERSED, and INITIALIZATION_FAILED.
 - \`PaymentMethod\` describes the supported checkout methods: CARD and BANK_TRANSFER.
 - \`PaymentAttempt\` carries the delivery request ID, unique provider reference, decimal amount/currency, selected method, payment status, optional provider transaction ID, checkout URL, provider metadata, and persisted identifiers/timestamps.

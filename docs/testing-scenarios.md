@@ -194,10 +194,10 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 | Scenario | Expected outcome |
 |---|---|
 | Construct a new DeliveryRequest | Its initial status is PENDING_PAYMENT. |
-| Inspect RequestStatus | It defines PENDING_PAYMENT, PAID, ACCEPTED, IN_PROGRESS, COMPLETED, and CANCELLED. |
+| Inspect DeliveryRequestStatus | It defines PENDING_PAYMENT, PAID, ACCEPTED, IN_PROGRESS, COMPLETED, and CANCELLED. |
 | Persist a request | The database status constraint accepts only the same six lifecycle values. |
 | Mark a request paid | Delivery request status becomes PAID; payment outcome is tracked separately. |
-| Mark a request accepted/in progress/completed/cancelled | The selected RequestStatus is persisted and returned by the repository. |
+| Mark a request accepted/in progress/completed/cancelled | The selected DeliveryRequestStatus is persisted and returned by the repository. |
 | Retrieve a persisted request | Pickup and drop-off category values are reconstructed as LocationCategory enum values. |
 
 
@@ -205,7 +205,7 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 
 | Scenario | Expected outcome |
 |---|---|
-| Construct a PaymentAttempt | It starts with PaymentStatus.PENDING and does not alter the DeliveryRequestStatus. |
+| Construct a PaymentAttempt | It starts with PaymentStatus.PENDING and does not alter the DeliveryDeliveryRequestStatus. |
 | Inspect PaymentStatus | It defines pending, success, failed, abandoned, reversed, and initialization_failed. |
 | Inspect PaymentMethod | It defines card and bank_transfer. |
 | Create an attempt with a positive NGN amount and unique provider reference | The repository stores it and returns its identifier. |

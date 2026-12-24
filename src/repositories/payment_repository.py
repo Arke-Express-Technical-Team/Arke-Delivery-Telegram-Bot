@@ -17,6 +17,7 @@ from models.delivery import (
 from services.contracts import (
     PaymentCreationError,
     PaymentEventRecordingError,
+    PaymentRepository,
     PaymentRepositoryError,
     PaymentRetrievalError,
     PaymentStatusUpdateError,
@@ -58,7 +59,7 @@ def _validate_attempt(attempt: PaymentAttempt) -> None:
         raise PaymentCreationError("The payment method is not supported.")
 
 
-class InMemoryPaymentRepository:
+class InMemoryPaymentRepository(PaymentRepository):
     """In-memory implementation for isolated tests; data is not durable."""
 
     def __init__(self) -> None:
@@ -135,7 +136,7 @@ class InMemoryPaymentRepository:
         return event_id
 
 
-class SupabasePaymentRepository:
+class SupabasePaymentRepository(PaymentRepository):
     """Persist payment attempts and processed events through Supabase REST.
 
     The service-role credential must remain server-side and must never be exposed
