@@ -30,7 +30,7 @@ This feature branch does not apply migrations to Supabase Cloud. Apply the check
 
 Stores the Telegram customer ID and optional username, pickup/drop-off identities, exact NGN amount, and delivery lifecycle status. New requests start as `pending_payment`. The request status remains separate from the payment-attempt status.
 
-The `confirmation_idempotency_key` column is nullable for backward compatibility with pre-existing requests. New Telegram confirmations set it to a stable key derived from the Telegram customer ID and the review message ID. A unique index ensures that repeated or concurrent confirmation updates for the same review message map to one saved request. Requests created by earlier application versions can retain a null key.
+The `confirmation_idempotency_key` column is nullable for backward compatibility with pre-existing requests. New Telegram confirmations set it to a stable key derived from the Telegram chat ID, customer ID, and review-message ID. A unique index ensures that repeated or concurrent confirmation updates for the same review message map to one saved request. Requests created by earlier application versions can retain a null key.
 
 ### `payments`
 
