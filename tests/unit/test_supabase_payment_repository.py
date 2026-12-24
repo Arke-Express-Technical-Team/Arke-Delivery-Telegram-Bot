@@ -24,7 +24,6 @@ from services.contracts import (
     PaymentStatusUpdateError,
 )
 
-
 PAYMENT_ID = "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1"
 DELIVERY_ID = "e8f9c3f2-4eae-42a7-9d4a-f302118b9ab1"
 PAYMENT_REFERENCE = "arke-paystack-test-123"
