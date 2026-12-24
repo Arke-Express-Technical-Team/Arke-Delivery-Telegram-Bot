@@ -270,3 +270,23 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 | Shut down the process normally | The HTTP runner and bot session are closed; the configured Telegram webhook is not deleted. |
 | Inspect the bot update transport | Dispatcher.start_polling and getUpdates are not used. |
 | Run webhook unit tests | Valid update dispatch, dependency injection, invalid/missing secret, malformed payload, and shared HTTP routes are tested without contacting Telegram. |
+
+
+## 18. Payment recovery and delivery confirmation idempotency
+
+| Scenario | Expected outcome |
+|---|---|
+| A customer starts the bot with an unpaid request | `/start` shows a resume button for the latest pending request belonging to that Telegram user. |
+| A customer resumes a request | The backend verifies the request ID, Telegram customer ID, and pending-payment status before restoring email entry. |
+| A customer tries to resume another user's request | The callback is rejected; no FSM state is restored and no payment attempt is created. |
+| A pending request was created before an application restart | The customer can recover it from Supabase without relying on MemoryStorage. |
+| Paystack checkout initialization fails | The bot displays a Retry payment button linked to the existing delivery request. |
+| Paystack is not configured temporarily | The saved request remains recoverable through the retry button; no new delivery request is created. |
+| The customer retries checkout | A new payment attempt and provider reference are created for the same delivery request. |
+| The same Telegram confirmation callback is delivered repeatedly | The customer/message idempotency key and unique database index return the same delivery request ID. |
+| Two application workers receive the same confirmation | The unique database key allows only one row to be inserted; the other worker reads the existing request ID. |
+| An idempotency key is reused for different confirmation details in the in-memory repository | The repository rejects the mismatch rather than associating another delivery with that key. |
+| Delivery status changes after request creation | Replaying the original confirmation key still resolves to the original request ID. |
+| Delivery persistence fails during confirmation | The handler preserves the confirmation state and does not report success, allowing the same callback to be retried with the same key. |
+| Two webhook workers try to claim the same unexpired event lease | The first worker claims it; the next claim excludes it until the lease expires. |
+| Run database tests | pgTAP verifies the unique confirmation index, duplicate insert behavior, webhook deduplication, and lease exclusion. |
