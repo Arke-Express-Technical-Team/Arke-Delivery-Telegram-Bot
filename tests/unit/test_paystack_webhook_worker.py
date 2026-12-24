@@ -1,0 +1,139 @@
+"""Tests for durable Paystack event processing and notification retries."""
+
+from decimal import Decimal
+from unittest.mock import AsyncMock
+
+import pytest
+
+from models.delivery import PaymentAttempt
+from services.paystack_webhook_worker import PaystackWebhookWorker
+
+
+class FakePayments:
+    async def get_by_reference(self, reference: str):
+        assert reference == "arke-reference"
+        return PaymentAttempt(
+            delivery_request_id="delivery-123",
+            provider_reference=reference,
+            amount=Decimal("700.00"),
+        )
+
+
+class FakeWebhookRepository:
+    def __init__(self) -> None:
+        self.events = [
+            {
+                "id": "event-123",
+                "event_type": "charge.success",
+                "payload": {"event": "charge.success", "data": {"reference": "arke-reference"}},
+            }
+        ]
+        self.notifications = [
+            {
+                "id": "notification-123",
+                "telegram_chat_id": 123456789,
+                "delivery_request_id": "delivery-123",
+            }
+        ]
+        self.completed: list[dict] = []
+        self.retried_events: list[tuple[str, str]] = []
+        self.sent_notifications: list[str] = []
+        self.retried_notifications: list[tuple[str, str]] = []
+
+    async def claim_events(self, limit: int = 10):
+        events, self.events = self.events[:limit], self.events[limit:]
+        return events
+
+    async def complete_event(self, **kwargs):
+        self.completed.append(kwargs)
+        return {"duplicate": False}
+
+    async def retry_event(self, event_id: str, error: str):
+        self.retried_events.append((event_id, error))
+
+    async def claim_notifications(self, limit: int = 20):
+        notifications, self.notifications = (
+            self.notifications[:limit],
+            self.notifications[limit:],
+        )
+        return notifications
+
+    async def mark_notification_sent(self, notification_id: str):
+        self.sent_notifications.append(notification_id)
+
+    async def retry_notification(self, notification_id: str, error: str):
+        self.retried_notifications.append((notification_id, error))
+
+
+@pytest.mark.asyncio
+async def test_worker_verifies_payment_completes_event_and_delivers_outbox():
+    payment_service = type(
+        "FakePaymentService",
+        (),
+        {
+            "_verify_successful_transaction": AsyncMock(
+                return_value={
+                    "id": 987654,
+                    "channel": "bank",
+                    "status": "success",
+                    "reference": "arke-reference",
+                }
+            )
+        },
+    )()
+    repository = FakeWebhookRepository()
+    bot = type("FakeBot", (), {"send_message": AsyncMock()})()
+    worker = PaystackWebhookWorker(
+        payment_service,  # type: ignore[arg-type]
+        FakePayments(),  # type: ignore[arg-type]
+        repository,  # type: ignore[arg-type]
+        bot,  # type: ignore[arg-type]
+    )
+
+    await worker.run_once()
+
+    payment_service._verify_successful_transaction.assert_awaited_once()
+    assert repository.completed == [
+        {
+            "event_id": "event-123",
+            "payment_reference": "arke-reference",
+            "successful": True,
+            "provider_transaction_id": "987654",
+            "payment_method": "bank_transfer",
+            "provider_metadata": {"channel": "bank"},
+        }
+    ]
+    bot.send_message.assert_awaited_once()
+    assert bot.send_message.await_args.args[0] == 123456789
+    assert "delivery-123" in bot.send_message.await_args.args[1]
+    assert repository.sent_notifications == ["notification-123"]
+
+
+@pytest.mark.asyncio
+async def test_worker_persists_retry_for_verification_and_telegram_failures():
+    payment_service = type(
+        "FakePaymentService",
+        (),
+        {"_verify_successful_transaction": AsyncMock(side_effect=RuntimeError("Paystack timeout"))},
+    )()
+    repository = FakeWebhookRepository()
+    bot = type(
+        "FakeBot",
+        (),
+        {"send_message": AsyncMock(side_effect=RuntimeError("Telegram unavailable"))},
+    )()
+    worker = PaystackWebhookWorker(
+        payment_service,  # type: ignore[arg-type]
+        FakePayments(),  # type: ignore[arg-type]
+        repository,  # type: ignore[arg-type]
+        bot,  # type: ignore[arg-type]
+    )
+
+    await worker.run_once()
+
+    assert repository.completed == []
+    assert repository.retried_events
+    assert repository.retried_events[0][0] == "event-123"
+    assert repository.sent_notifications == []
+    assert repository.retried_notifications
+    assert repository.retried_notifications[0][0] == "notification-123"

@@ -45,6 +45,7 @@ class PaymentMethod(StrEnum):
 
 class PaymentEventProcessingStatus(StrEnum):
     RECEIVED = "received"
+    PROCESSING = "processing"
     PROCESSED = "processed"
     FAILED = "failed"
 

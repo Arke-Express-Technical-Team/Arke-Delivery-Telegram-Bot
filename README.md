@@ -15,7 +15,7 @@ Requirements: Python 3.12+ and uv.
 
 Telegram webhooks require a publicly reachable HTTPS address. For local end-to-end testing, expose the local HTTP server through a trusted HTTPS development tunnel and use that public URL in TELEGRAM_WEBHOOK_URL. The application will not fall back to long polling when webhook configuration is missing.
 
-The application runs one aiohttp server for Telegram updates, Paystack events, and health checks. On startup it registers the Telegram webhook using the configured URL and secret token. It preserves pending Telegram updates and does not call getUpdates or start long polling.
+The application runs one aiohttp server for Telegram updates, Paystack events, and health checks. On startup it registers the Telegram webhook using the configured URL and secret token. It preserves pending Telegram updates and does not call getUpdates or start long polling. A background worker processes durable Paystack events and a Telegram notification outbox.
 
 Generate and commit uv.lock after dependency resolution so the team and CI use the same versions. Never commit your real .env, webhook secrets, Paystack keys, or bot token.
 
@@ -63,6 +63,7 @@ Run `uv run ruff check .`, `uv run python -m compileall -q src tests`, `MYPYPATH
 - [Developer onboarding](docs/developer-onboarding.md)
 - [Implementation plan](docs/implementation-plan.md)
 - [Error handling and logging conventions](docs/error-handling-and-logging.md)
+- [Paystack webhook processing and notification delivery](docs/paystack-webhook-processing.md)
 
 
 ## Paystack hosted checkout
@@ -71,7 +72,7 @@ After the customer confirms a priced delivery request, the bot saves it with sta
 
 The approved amount is loaded from the saved delivery request and converted from NGN to kobo only at the Paystack API boundary. Each attempt gets a unique application-generated reference, and the delivery request ID is included in Paystack metadata. The customer's email is saved against the payment attempt.
 
-A signed Paystack webhook is received by the same aiohttp server that receives Telegram updates. For charge.success, the backend verifies the transaction with Paystack and checks the reference, NGN currency, and exact amount before marking the payment successful and the delivery request paid. It does not accept or complete the delivery automatically.
+A signed Paystack webhook is received by the same aiohttp server that receives Telegram updates. The endpoint verifies the signature and durably queues the event before acknowledging it. A background worker verifies charge.success transactions with Paystack and checks the reference, NGN currency, and exact amount. A single PostgreSQL RPC transaction then updates the payment, moves the delivery request to paid, marks the event processed, and inserts a Telegram notification into the durable outbox. Notifications are sent and retried independently. The bot does not accept or complete the delivery automatically.
 
 Configure PAYSTACK_SECRET_KEY and PAYSTACK_WEBHOOK_SECRET as deployment secrets. Set Paystack's webhook URL to https://<your-public-host>/webhooks/paystack. The HTTP server also exposes GET /healthz and listens on PORT (8080 locally). Automated tests use mocked Paystack responses and signed webhook fixtures; a real test-mode checkout and Telegram interaction remain manual checks.
 

@@ -1,0 +1,117 @@
+"""Background processing for durable Paystack events and Telegram notifications."""
+
+import asyncio
+import logging
+from typing import Any
+
+from aiogram import Bot
+
+from bot.messages import PAYMENT_SUCCESS_MESSAGE
+from models.delivery import PaymentMethod
+from repositories.webhook_repository import SupabaseWebhookRepository
+from services.contracts import PaymentRepository
+from services.paystack_service import PaystackPaymentService
+
+logger = logging.getLogger(__name__)
+
+
+class PaystackWebhookWorker:
+    """Processes queued provider events and notification outbox rows independently."""
+
+    def __init__(
+        self,
+        payment_service: PaystackPaymentService,
+        payment_repository: PaymentRepository,
+        webhook_repository: SupabaseWebhookRepository,
+        bot: Bot,
+        *,
+        poll_interval: float = 1.0,
+    ) -> None:
+        self._payment_service = payment_service
+        self._payments = payment_repository
+        self._webhooks = webhook_repository
+        self._bot = bot
+        self._poll_interval = poll_interval
+
+    async def run_once(self) -> None:
+        """Process one bounded batch; database leases allow safe multi-worker operation."""
+        events = await self._webhooks.claim_events()
+        for event in events:
+            await self._process_event(event)
+
+        notifications = await self._webhooks.claim_notifications()
+        for notification in notifications:
+            await self._send_notification(notification)
+
+    async def run_forever(self) -> None:
+        """Poll durable work until the application cancels this task."""
+        while True:
+            try:
+                await self.run_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Paystack webhook/outbox worker iteration failed")
+            await asyncio.sleep(self._poll_interval)
+
+    async def _process_event(self, event: dict[str, Any]) -> None:
+        event_id = str(event["id"])
+        event_type = str(event["event_type"])
+        payload = event.get("payload")
+        data = payload.get("data") if isinstance(payload, dict) else None
+        reference_value = data.get("reference") if isinstance(data, dict) else None
+        reference = reference_value if isinstance(reference_value, str) else None
+
+        try:
+            payment = (
+                await self._payments.get_by_reference(reference)
+                if reference is not None
+                else None
+            )
+            successful = event_type == "charge.success" and payment is not None
+            transaction_id: str | None = None
+            payment_method: str | None = None
+            metadata: dict[str, Any] = {}
+
+            if successful and reference is not None and payment is not None:
+                verified = await self._payment_service._verify_successful_transaction(
+                    reference,
+                    payment,
+                )
+                raw_transaction_id = verified.get("id")
+                if raw_transaction_id is not None:
+                    transaction_id = str(raw_transaction_id)
+                channel = verified.get("channel")
+                if isinstance(channel, str):
+                    metadata = dict(payment.provider_metadata)
+                    metadata["channel"] = channel
+                    if channel == "card":
+                        payment_method = PaymentMethod.CARD.value
+                    elif channel in {"bank", "bank_transfer"}:
+                        payment_method = PaymentMethod.BANK_TRANSFER.value
+
+            await self._webhooks.complete_event(
+                event_id=event_id,
+                payment_reference=reference,
+                successful=successful,
+                provider_transaction_id=transaction_id,
+                payment_method=payment_method,
+                provider_metadata=metadata,
+            )
+        except Exception as exc:
+            logger.exception("Could not process Paystack event %s", event_id)
+            await self._webhooks.retry_event(event_id, str(exc))
+
+    async def _send_notification(self, notification: dict[str, Any]) -> None:
+        notification_id = str(notification["id"])
+        try:
+            chat_id = int(notification["telegram_chat_id"])
+            request_id = str(notification["delivery_request_id"])
+            await self._bot.send_message(
+                chat_id,
+                PAYMENT_SUCCESS_MESSAGE.format(request_id=request_id),
+            )
+            await self._webhooks.mark_notification_sent(notification_id)
+        except Exception as exc:
+            logger.exception("Could not deliver payment notification %s", notification_id)
+            await self._webhooks.retry_notification(notification_id, str(exc))
