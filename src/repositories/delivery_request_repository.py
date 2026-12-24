@@ -60,6 +60,7 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
                 existing_request = replace(
                     self._storage[existing_id],
                     status=request.status,
+                    customer_telegram_username=request.customer_telegram_username,
                 )
                 if existing_request != request:
                     raise DeliveryRequestSaveError(
@@ -262,6 +263,7 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                 stored_payload = replace(
                     stored_request,
                     status=request.status,
+                    customer_telegram_username=request.customer_telegram_username,
                 )
                 if stored_payload != request:
                     raise DeliveryRequestRepositoryError(
