@@ -12,7 +12,11 @@ from models.delivery import (
     PaymentStatus,
 )
 from repositories.payment_repository import InMemoryPaymentRepository
-from services.contracts import PaymentCreationError, PaymentEventRecordingError
+from services.contracts import (
+    PaymentCreationError,
+    PaymentEventRecordingError,
+    PaymentStatusUpdateError,
+)
 
 
 @pytest.fixture
@@ -78,11 +82,13 @@ async def test_update_status_changes_payment_without_changing_delivery_lifecycle
         attempt.provider_reference,
         PaymentStatus.SUCCESS,
         provider_transaction_id="paystack-txn-123",
+        checkout_url="https://checkout.example.test/updated-session",
     )
 
     assert updated is not None
     assert updated.status is PaymentStatus.SUCCESS
     assert updated.provider_transaction_id == "paystack-txn-123"
+    assert updated.checkout_url == "https://checkout.example.test/updated-session"
     assert updated.paid_at is not None
     assert DeliveryRequestStatus.PAID.value == "paid"
     assert PaymentStatus.SUCCESS.value == "success"
@@ -149,3 +155,14 @@ async def test_record_processed_event_can_store_unmatched_provider_event(reposit
     )
 
     assert repository._events[event_id].payment_id is None
+
+
+@pytest.mark.asyncio
+async def test_update_status_rejects_a_delivery_status(repository, attempt):
+    await repository.create(attempt)
+
+    with pytest.raises(PaymentStatusUpdateError, match="valid payment status"):
+        await repository.update_status(
+            attempt.provider_reference,
+            DeliveryRequestStatus.PAID,
+        )

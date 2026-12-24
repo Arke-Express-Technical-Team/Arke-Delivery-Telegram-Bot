@@ -51,6 +51,8 @@ def _validate_attempt(attempt: PaymentAttempt) -> None:
         raise PaymentCreationError("The payment amount must be greater than zero.")
     if attempt.currency != "NGN":
         raise PaymentCreationError("Only NGN payment attempts are supported.")
+    if not isinstance(attempt.status, PaymentStatus):
+        raise PaymentCreationError("The payment status is not supported.")
     if not isinstance(attempt.provider_metadata, dict):
         raise PaymentCreationError("Payment provider metadata must be a JSON object.")
     if attempt.payment_method is not None and not isinstance(
@@ -85,8 +87,11 @@ class InMemoryPaymentRepository(PaymentRepository):
         *,
         provider_transaction_id: str | None = None,
         provider_metadata: dict[str, Any] | None = None,
+        checkout_url: str | None = None,
         paid_at: datetime | None = None,
     ) -> PaymentAttempt | None:
+        if not isinstance(status, PaymentStatus):
+            raise PaymentStatusUpdateError("A valid payment status is required.")
         attempt = await self.get_by_reference(provider_reference)
         if attempt is None:
             return None
@@ -100,6 +105,8 @@ class InMemoryPaymentRepository(PaymentRepository):
             updates["provider_transaction_id"] = provider_transaction_id
         if provider_metadata is not None:
             updates["provider_metadata"] = provider_metadata
+        if checkout_url is not None:
+            updates["checkout_url"] = checkout_url
         if status is PaymentStatus.SUCCESS:
             updates["paid_at"] = paid_at or attempt.paid_at or now
         elif paid_at is not None:
@@ -282,8 +289,11 @@ class SupabasePaymentRepository(PaymentRepository):
         *,
         provider_transaction_id: str | None = None,
         provider_metadata: dict[str, Any] | None = None,
+        checkout_url: str | None = None,
         paid_at: datetime | None = None,
     ) -> PaymentAttempt | None:
+        if not isinstance(status, PaymentStatus):
+            raise PaymentStatusUpdateError("A valid payment status is required.")
         payload: dict[str, Any] = {
             "status": status.value,
             "updated_at": _utc_now().isoformat(),
@@ -292,6 +302,8 @@ class SupabasePaymentRepository(PaymentRepository):
             payload["provider_transaction_id"] = provider_transaction_id
         if provider_metadata is not None:
             payload["provider_metadata"] = provider_metadata
+        if checkout_url is not None:
+            payload["checkout_url"] = checkout_url
         if status is PaymentStatus.SUCCESS:
             payload["paid_at"] = (paid_at or _utc_now()).isoformat()
         elif paid_at is not None:

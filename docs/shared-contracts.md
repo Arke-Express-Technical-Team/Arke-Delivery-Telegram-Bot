@@ -113,7 +113,7 @@ In services/contracts.py, `PaymentRepository` exposes:
 
 - `create(attempt) -> str`: persists an attempt and returns its database ID.
 - `get_by_reference(provider_reference) -> PaymentAttempt | None`: returns the matching attempt or None.
-- `update_status(provider_reference, status, ...)`: updates only payment state and optional provider transaction/metadata fields; returns the updated attempt or None.
+- `update_status(provider_reference, status, ...)`: updates payment state and optional provider transaction, metadata, or checkout fields; returns the updated attempt or None.
 - `record_processed_event(event) -> str`: associates the event with a known payment when possible and stores an auditable processed event. Provider event IDs are unique when supplied, so duplicate processing attempts fail rather than silently creating duplicate records.
 
 The contract is implemented by `InMemoryPaymentRepository` for isolated unit tests and `SupabasePaymentRepository` for durable server-side persistence. Both adapters share the same method signatures and not-found behavior. The Supabase adapter uses the existing `payments` and `payment_events` tables created by the persistence foundation; this contract change does not add or apply a production migration.

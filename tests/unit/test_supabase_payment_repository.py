@@ -212,6 +212,7 @@ async def test_update_status_persists_status_and_transaction_id(monkeypatch):
         PAYMENT_REFERENCE,
         PaymentStatus.SUCCESS,
         provider_transaction_id="paystack-txn-123",
+        checkout_url="https://checkout.example.test/updated-session",
     )
 
     request = session.requests[0]
@@ -225,6 +226,7 @@ async def test_update_status_persists_status_and_transaction_id(monkeypatch):
     }
     assert request["json"]["status"] == "success"
     assert request["json"]["provider_transaction_id"] == "paystack-txn-123"
+    assert request["json"]["checkout_url"] == "https://checkout.example.test/updated-session"
     assert request["json"]["paid_at"]
 
 

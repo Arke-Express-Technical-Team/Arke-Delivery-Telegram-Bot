@@ -106,6 +106,7 @@ class PaymentRepository(Protocol):
         *,
         provider_transaction_id: str | None = None,
         provider_metadata: dict[str, Any] | None = None,
+        checkout_url: str | None = None,
         paid_at: datetime | None = None,
     ) -> PaymentAttempt | None:
         """Update one attempt; return None when its reference does not exist."""
