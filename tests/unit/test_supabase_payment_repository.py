@@ -9,8 +9,10 @@ from typing import Any
 import pytest
 
 from models.delivery import (
+    DeliveryRequestStatus,
     PaymentAttempt,
     PaymentEvent,
+    PaymentEventProcessingStatus,
     PaymentMethod,
     PaymentStatus,
 )
@@ -217,6 +219,7 @@ async def test_update_status_persists_status_and_transaction_id(monkeypatch):
     request = session.requests[0]
     assert updated is not None
     assert updated.status is PaymentStatus.SUCCESS
+    assert type(updated.status) is not DeliveryRequestStatus
     assert updated.provider_transaction_id == "paystack-txn-123"
     assert request["method"] == "PATCH"
     assert request["params"] == {
@@ -281,7 +284,7 @@ async def test_record_processed_event_resolves_payment_and_persists_processed_st
     assert insert["url"] == "http://127.0.0.1:65431/rest/v1/payment_events"
     assert insert["json"]["payment_id"] == PAYMENT_ID
     assert insert["json"]["provider_event_id"] == "evt-123"
-    assert insert["json"]["processing_status"] == "processed"
+    assert insert["json"]["processing_status"] == PaymentEventProcessingStatus.PROCESSED.value
     assert insert["json"]["processed_at"]
 
 
