@@ -1,6 +1,6 @@
 """Telegram message handlers for Paystack hosted checkout."""
 
-from aiogram import F, Router
+from aiogram import Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
@@ -22,7 +22,7 @@ from services.paystack_service import (
 router = Router(name="payment")
 
 
-@router.message(DeliveryRequestStates.awaiting_payment_email, F.text)
+@router.message(DeliveryRequestStates.awaiting_payment_email)
 async def collect_payment_email_handler(
     message: Message,
     state: FSMContext,
