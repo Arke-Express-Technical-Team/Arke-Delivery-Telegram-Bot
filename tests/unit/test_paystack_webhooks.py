@@ -1,4 +1,4 @@
-"""HTTP route tests for health and Paystack webhook delivery."""
+"""HTTP route tests for health, Telegram updates, and Paystack webhooks."""
 
 from collections.abc import Mapping
 from types import SimpleNamespace
@@ -12,6 +12,9 @@ from services.paystack_service import (
     InvalidPaystackWebhookSignature,
     PaystackWebhookResult,
 )
+
+
+TELEGRAM_SECRET = "telegram-test-secret-" + ("x" * 20)
 
 
 class FakePaymentService:
@@ -34,11 +37,27 @@ class FakePaymentService:
         return self.result
 
 
+def make_app(
+    service: FakePaymentService,
+    bot: SimpleNamespace,
+    dispatcher: SimpleNamespace | None = None,
+):
+    if dispatcher is None:
+        dispatcher = SimpleNamespace(feed_update=AsyncMock())
+    return create_http_app(
+        service,  # type: ignore[arg-type]
+        bot,  # type: ignore[arg-type]
+        dispatcher,  # type: ignore[arg-type]
+        telegram_webhook_secret=TELEGRAM_SECRET,
+        workflow_data={"location_provider": "test-locations"},
+    )
+
+
 @pytest.mark.asyncio
 async def test_health_endpoint_and_verified_payment_notification() -> None:
     service = FakePaymentService()
     bot = SimpleNamespace(send_message=AsyncMock())
-    app = create_http_app(service, bot)  # type: ignore[arg-type]
+    app = make_app(service, bot)
 
     async with TestClient(TestServer(app)) as client:
         health = await client.get("/healthz")
@@ -58,10 +77,10 @@ async def test_health_endpoint_and_verified_payment_notification() -> None:
 
 
 @pytest.mark.asyncio
-async def test_webhook_endpoint_rejects_invalid_signature() -> None:
+async def test_paystack_endpoint_rejects_invalid_signature() -> None:
     service = FakePaymentService()
     bot = SimpleNamespace(send_message=AsyncMock())
-    app = create_http_app(service, bot)  # type: ignore[arg-type]
+    app = make_app(service, bot)
 
     async with TestClient(TestServer(app)) as client:
         response = await client.post(
@@ -72,3 +91,72 @@ async def test_webhook_endpoint_rejects_invalid_signature() -> None:
 
     assert response.status == 401
     bot.send_message.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_telegram_webhook_dispatches_valid_updates_with_application_dependencies() -> None:
+    service = FakePaymentService()
+    bot = SimpleNamespace(send_message=AsyncMock())
+    dispatcher = SimpleNamespace(feed_update=AsyncMock())
+    app = make_app(service, bot, dispatcher)
+
+    async with TestClient(TestServer(app)) as client:
+        response = await client.post(
+            "/webhooks/telegram",
+            data=b'{"update_id":42}',
+            headers={
+                "Content-Type": "application/json",
+                "X-Telegram-Bot-Api-Secret-Token": TELEGRAM_SECRET,
+            },
+        )
+
+    assert response.status == 200
+    dispatcher.feed_update.assert_awaited_once()
+    args = dispatcher.feed_update.await_args
+    assert args.args[0] is bot
+    assert args.args[1].update_id == 42
+    assert args.kwargs["location_provider"] == "test-locations"
+
+
+@pytest.mark.asyncio
+async def test_telegram_webhook_rejects_missing_or_invalid_secret() -> None:
+    service = FakePaymentService()
+    bot = SimpleNamespace(send_message=AsyncMock())
+    dispatcher = SimpleNamespace(feed_update=AsyncMock())
+    app = make_app(service, bot, dispatcher)
+
+    async with TestClient(TestServer(app)) as client:
+        missing = await client.post("/webhooks/telegram", data=b'{"update_id":42}')
+        invalid = await client.post(
+            "/webhooks/telegram",
+            data=b'{"update_id":42}',
+            headers={"X-Telegram-Bot-Api-Secret-Token": "wrong"},
+        )
+
+    assert missing.status == 401
+    assert invalid.status == 401
+    dispatcher.feed_update.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_telegram_webhook_rejects_malformed_or_invalid_update_payloads() -> None:
+    service = FakePaymentService()
+    bot = SimpleNamespace(send_message=AsyncMock())
+    dispatcher = SimpleNamespace(feed_update=AsyncMock())
+    app = make_app(service, bot, dispatcher)
+
+    async with TestClient(TestServer(app)) as client:
+        malformed = await client.post(
+            "/webhooks/telegram",
+            data=b'not-json',
+            headers={"X-Telegram-Bot-Api-Secret-Token": TELEGRAM_SECRET},
+        )
+        invalid = await client.post(
+            "/webhooks/telegram",
+            data=b'{"not_update_id":42}',
+            headers={"X-Telegram-Bot-Api-Secret-Token": TELEGRAM_SECRET},
+        )
+
+    assert malformed.status == 400
+    assert invalid.status == 400
+    dispatcher.feed_update.assert_not_awaited()

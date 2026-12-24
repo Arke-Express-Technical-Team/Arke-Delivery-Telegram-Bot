@@ -42,4 +42,11 @@ The migration 20261224143000_add_payment_customer_email.sql adds nullable custom
 
 Set PAYSTACK_SECRET_KEY and PAYSTACK_WEBHOOK_SECRET as server-side deployment secrets. The API secret key is used for transaction initialization and verification. The distinct whsec_ signing secret is used to validate the modern Paystack-Signature webhook. The app retains support for the legacy x-paystack-signature header with the API secret key.
 
-The webhook endpoint is served by the aiohttp process alongside Telegram polling at POST /webhooks/paystack. Configure the public HTTPS URL in Paystack, and set PORT to the hosting platform's assigned port. GET /healthz is available for deployment health checks. No production Supabase migration is applied by this code change; apply the new migration through the separately approved production migration process.
+The shared aiohttp process serves Telegram updates at POST /webhooks/telegram, Paystack events at POST /webhooks/paystack, and GET /healthz. Configure TELEGRAM_WEBHOOK_URL and TELEGRAM_WEBHOOK_SECRET as server-side settings, register the public HTTPS Telegram URL, and set PORT to the hosting platform's assigned port. No production Supabase migration is applied by this code change; apply the new migration through the separately approved production migration process.
+
+
+## Telegram webhook hosting
+
+The application is webhook-only. Its existing aiohttp server receives Telegram updates and Paystack payment events on separate routes. Set TELEGRAM_WEBHOOK_URL to the full public HTTPS address ending in /webhooks/telegram and set TELEGRAM_WEBHOOK_SECRET to a unique random URL-safe secret of at least 32 characters. Configure HTTP_HOST=0.0.0.0 and use the hosting platform PORT.
+
+At startup, the bot registers the Telegram webhook and preserves pending updates. The endpoint validates Telegram's secret-token header and dispatches the update through the existing aiogram dispatcher with the same application dependencies. There is no long-polling fallback.

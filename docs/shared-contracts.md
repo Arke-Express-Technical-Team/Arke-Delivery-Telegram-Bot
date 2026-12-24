@@ -134,3 +134,13 @@ The email is collected after the delivery request has been saved. The bot then d
 The aiohttp HTTP process exposes GET /healthz and POST /webhooks/paystack. Webhook signatures are checked against the raw request body before parsing. The modern Paystack-Signature header uses the PAYSTACK_WEBHOOK_SECRET signing secret and a 300-second timestamp window. The legacy x-paystack-signature header is supported with PAYSTACK_SECRET_KEY during migration.
 
 A charge.success event is checked against the Paystack verify endpoint. The verified reference, currency, status, and amount in kobo must match the saved PaymentAttempt. The payment is then marked SUCCESS; the delivery request transitions from PENDING_PAYMENT to PAID only. It is not automatically accepted or completed. Event IDs are deterministic hashes of the raw payload, and duplicate events do not send a second Telegram confirmation.
+
+
+## Telegram webhook transport
+
+- The same aiohttp application hosts GET /healthz, POST /webhooks/telegram, and POST /webhooks/paystack; it does not create a second server.
+- TELEGRAM_WEBHOOK_URL is the full public HTTPS URL ending in /webhooks/telegram. TELEGRAM_WEBHOOK_SECRET is a 32–256 character URL-safe secret.
+- Startup registers the Telegram webhook with allowed_updates derived from Dispatcher.resolve_used_update_types() and drop_pending_updates=False, preserving queued updates.
+- The Telegram endpoint validates X-Telegram-Bot-Api-Secret-Token with constant-time comparison before parsing the request. It validates the JSON as an aiogram Update, then calls Dispatcher.feed_update with the same location, pricing, repository, payment-service, and owner dependencies previously supplied to the polling dispatcher.
+- The service does not call Dispatcher.start_polling or Telegram getUpdates. A missing webhook URL or secret prevents startup; there is no silent polling fallback.
+- Ordinary application shutdown does not delete the configured Telegram webhook. Telegram can retry updates when the service is temporarily unavailable.

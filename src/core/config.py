@@ -1,6 +1,7 @@
 """Typed settings from environment variables and local .env."""
 import logging
 import re
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +15,8 @@ class Settings(BaseSettings):
     supabase_service_role_key: SecretStr | None = None
     paystack_secret_key: SecretStr | None = None
     paystack_webhook_secret: SecretStr | None = None
+    telegram_webhook_url: str | None = None
+    telegram_webhook_secret: SecretStr | None = None
     http_host: str = "0.0.0.0"
     port: int = 8080
 
@@ -61,6 +64,51 @@ class Settings(BaseSettings):
         if value is not None and not value.get_secret_value().strip():
             raise ValueError("Configured Paystack secrets must not be empty.")
         return value
+
+    @field_validator("telegram_webhook_url")
+    @classmethod
+    def validate_telegram_webhook_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        parsed = urlsplit(normalized)
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path != "/webhooks/telegram"
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError(
+                "TELEGRAM_WEBHOOK_URL must be an HTTPS URL ending in /webhooks/telegram."
+            )
+        try:
+            _ = parsed.port
+        except ValueError as exc:
+            raise ValueError("TELEGRAM_WEBHOOK_URL contains an invalid port.") from exc
+        return normalized.rstrip("/")
+
+    @field_validator("telegram_webhook_secret")
+    @classmethod
+    def validate_telegram_webhook_secret(
+        cls,
+        value: SecretStr | None,
+    ) -> SecretStr | None:
+        if value is None:
+            return None
+        secret = value.get_secret_value().strip()
+        if (
+            len(secret) < 32
+            or len(secret) > 256
+            or not re.fullmatch(r"[A-Za-z0-9_-]+", secret)
+        ):
+            raise ValueError(
+                "TELEGRAM_WEBHOOK_SECRET must contain 32–256 letters, numbers, "
+                "underscores, or hyphens."
+            )
+        return SecretStr(secret)
 
     @field_validator("http_host")
     @classmethod

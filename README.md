@@ -9,10 +9,15 @@ Requirements: Python 3.12+ and uv.
 1. Install dependencies: `uv sync`.
 2. Start the local database with the Supabase CLI: `supabase start`, then apply migrations with `supabase db reset`.
 3. Copy `.env.example` to `.env`; set `BOT_TOKEN`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` using the local values printed by `supabase status`. Set `OWNER_TELEGRAM_USERNAME` if it differs from the configured default.
-4. Run lint: `uv run ruff check .`.
-5. Start the bot: `uv run python src/main.py`.
+4. Set `TELEGRAM_WEBHOOK_URL` to the public HTTPS URL ending in `/webhooks/telegram`, and set `TELEGRAM_WEBHOOK_SECRET` to a unique random value of at least 32 URL-safe characters.
+5. Run lint: `uv run ruff check .`.
+6. Start the bot: `uv run python src/main.py`.
 
-Generate and commit uv.lock after dependency resolution so the team and CI use the same versions. Never commit your real .env or bot token.
+Telegram webhooks require a publicly reachable HTTPS address. For local end-to-end testing, expose the local HTTP server through a trusted HTTPS development tunnel and use that public URL in TELEGRAM_WEBHOOK_URL. The application will not fall back to long polling when webhook configuration is missing.
+
+The application runs one aiohttp server for Telegram updates, Paystack events, and health checks. On startup it registers the Telegram webhook using the configured URL and secret token. It preserves pending Telegram updates and does not call getUpdates or start long polling.
+
+Generate and commit uv.lock after dependency resolution so the team and CI use the same versions. Never commit your real .env, webhook secrets, Paystack keys, or bot token.
 
 ## Telegram commands
 
@@ -66,6 +71,20 @@ After the customer confirms a priced delivery request, the bot saves it with sta
 
 The approved amount is loaded from the saved delivery request and converted from NGN to kobo only at the Paystack API boundary. Each attempt gets a unique application-generated reference, and the delivery request ID is included in Paystack metadata. The customer's email is saved against the payment attempt.
 
-A signed Paystack webhook is received by the aiohttp server running beside Telegram polling. For charge.success, the backend verifies the transaction with Paystack and checks the reference, NGN currency, and exact amount before marking the payment successful and the delivery request paid. It does not accept or complete the delivery automatically.
+A signed Paystack webhook is received by the same aiohttp server that receives Telegram updates. For charge.success, the backend verifies the transaction with Paystack and checks the reference, NGN currency, and exact amount before marking the payment successful and the delivery request paid. It does not accept or complete the delivery automatically.
 
 Configure PAYSTACK_SECRET_KEY and PAYSTACK_WEBHOOK_SECRET as deployment secrets. Set Paystack's webhook URL to https://<your-public-host>/webhooks/paystack. The HTTP server also exposes GET /healthz and listens on PORT (8080 locally). Automated tests use mocked Paystack responses and signed webhook fixtures; a real test-mode checkout and Telegram interaction remain manual checks.
+
+
+## Telegram webhook deployment
+
+Configure these server-side environment variables:
+
+- TELEGRAM_WEBHOOK_URL: the full public HTTPS URL, for example https://your-service.onrender.com/webhooks/telegram.
+- TELEGRAM_WEBHOOK_SECRET: a unique 32–256 character value containing only letters, numbers, underscores, or hyphens.
+- HTTP_HOST: 0.0.0.0.
+- PORT: the port assigned by the hosting platform.
+
+Telegram sends updates to POST /webhooks/telegram. The server checks the X-Telegram-Bot-Api-Secret-Token header before parsing and dispatching an update. The same aiohttp app continues to receive Paystack events at POST /webhooks/paystack and serves GET /healthz.
+
+The bot registers its webhook on startup using the configured secret and the update types used by its routers. It does not delete the webhook during ordinary shutdown, so Telegram can retry queued updates after a temporary deployment restart.
