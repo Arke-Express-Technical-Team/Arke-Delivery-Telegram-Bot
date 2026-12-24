@@ -1,6 +1,5 @@
 """HTTP route tests for health, Telegram updates, and Paystack webhooks."""
 
-from collections.abc import Mapping
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -24,7 +23,7 @@ class FakePaymentService:
     async def handle_webhook(
         self,
         raw_body: bytes,
-        headers: Mapping[str, str],
+        headers: dict[str, str],
     ):
         from services.paystack_service import InvalidPaystackWebhookSignature
 
