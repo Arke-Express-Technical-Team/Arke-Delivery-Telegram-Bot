@@ -32,12 +32,18 @@ async def wait_for_shutdown() -> None:
     loop = asyncio.get_running_loop()
     shutdown_event = asyncio.Event()
     handled_signals = (signal.SIGINT, signal.SIGTERM)
+    registered_signals: list = []
     for shutdown_signal in handled_signals:
-        loop.add_signal_handler(shutdown_signal, shutdown_event.set)
+        try:
+            loop.add_signal_handler(shutdown_signal, shutdown_event.set)
+        except NotImplementedError:
+            continue
+        else:
+            registered_signals.append(shutdown_signal)
     try:
         await shutdown_event.wait()
     finally:
-        for shutdown_signal in handled_signals:
+        for shutdown_signal in registered_signals:
             loop.remove_signal_handler(shutdown_signal)
 
 
