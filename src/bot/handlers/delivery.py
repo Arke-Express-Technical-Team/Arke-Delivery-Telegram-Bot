@@ -270,7 +270,7 @@ async def confirm_delivery_handler(
     delivery_service: DeliveryService,
     delivery_request_repository: DeliveryRequestRepository,
 ) -> None:
-    """Revalidate, save the request, and ask for an email for hosted payment."""
+    """Revalidate and save once per Telegram review message before requesting payment."""
     if await state.get_state() != DeliveryRequestStates.awaiting_confirmation.state:
         await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
         return
@@ -288,6 +288,10 @@ async def confirm_delivery_handler(
         await callback.answer()
         return
 
+    if not isinstance(callback.message, Message):
+        await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+        return
+
     try:
         request = await _resolve_request(state, location_provider, delivery_service)
     except (InvalidLocationError, ManualArrangementRequiredError):
@@ -297,29 +301,35 @@ async def confirm_delivery_handler(
 
     if request is None:
         await state.clear()
-        if isinstance(callback.message, Message):
-            await callback.message.answer(UNPRICED_ROUTE_MESSAGE)
+        await callback.message.answer(UNPRICED_ROUTE_MESSAGE)
         await callback.answer()
         return
 
+    # The review message ID remains stable across repeated Telegram callback updates
+    # and application restarts. The database unique index is the cross-worker guard.
+    idempotency_key = (
+        f"telegram:{callback.message.chat.id}:"
+        f"{callback.from_user.id}:{callback.message.message_id}"
+    )
     try:
         request_with_customer = replace(
             request,
             customer_telegram_id=callback.from_user.id,
             customer_telegram_username=callback.from_user.username,
         )
-        request_id = await delivery_request_repository.create(request_with_customer)
+        request_id = await delivery_request_repository.create(
+            request_with_customer,
+            idempotency_key=idempotency_key,
+        )
     except DeliveryRequestSaveError:
         logger.exception("Failed to save delivery request")
-        await state.clear()
-        if isinstance(callback.message, Message):
-            await callback.message.answer(DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE)
+        # Keep the confirmation state so this same review message can be retried.
+        await callback.message.answer(DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE)
         await callback.answer()
         return
 
     await state.clear()
     await state.update_data(delivery_request_id=request_id)
     await state.set_state(DeliveryRequestStates.awaiting_payment_email)
-    if isinstance(callback.message, Message):
-        await callback.message.answer(SAVE_SUCCESS_MESSAGE.format(request_id=request_id))
+    await callback.message.answer(SAVE_SUCCESS_MESSAGE.format(request_id=request_id))
     await callback.answer()
