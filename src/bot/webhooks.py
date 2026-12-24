@@ -1,10 +1,16 @@
-"""HTTP health and Paystack webhook endpoints served beside Telegram polling."""
+"""HTTP health, Telegram update, and Paystack webhook endpoints."""
 
+import hmac
+import json
 import logging
+from collections.abc import Mapping
+from typing import Any
 
-from aiogram import Bot
+from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramAPIError
+from aiogram.types import Update
 from aiohttp import web
+from pydantic import ValidationError
 
 from bot.messages import PAYMENT_SUCCESS_MESSAGE
 from services.paystack_service import (
@@ -16,6 +22,7 @@ from services.paystack_service import (
 )
 
 logger = logging.getLogger(__name__)
+TELEGRAM_WEBHOOK_PATH = "/webhooks/telegram"
 
 
 async def health_handler(_: web.Request) -> web.Response:
@@ -26,10 +33,46 @@ async def health_handler(_: web.Request) -> web.Response:
 def create_http_app(
     payment_service: PaystackPaymentService,
     bot: Bot,
+    dispatcher: Dispatcher,
+    *,
+    telegram_webhook_secret: str,
+    workflow_data: Mapping[str, Any],
 ) -> web.Application:
-    """Build the aiohttp app without exposing repository credentials to routes."""
+    """Build one HTTP app for both Telegram updates and Paystack events."""
     app = web.Application(client_max_size=1024 * 1024)
     app.router.add_get("/healthz", health_handler)
+
+    async def telegram_webhook_handler(request: web.Request) -> web.Response:
+        supplied_secret = request.headers.get(
+            "X-Telegram-Bot-Api-Secret-Token",
+            "",
+        )
+        if not hmac.compare_digest(supplied_secret, telegram_webhook_secret):
+            return web.Response(status=401, text="Invalid Telegram webhook secret.")
+
+        try:
+            payload = json.loads(await request.read())
+        except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
+            return web.Response(status=400, text="Invalid Telegram update JSON.")
+
+        if not isinstance(payload, dict):
+            return web.Response(status=400, text="Telegram update must be a JSON object.")
+
+        try:
+            update = Update.model_validate(payload, context={"bot": bot})
+        except ValidationError:
+            return web.Response(status=400, text="Invalid Telegram update payload.")
+
+        try:
+            await dispatcher.feed_update(bot, update, **workflow_data)
+        except Exception:
+            logger.exception(
+                "Telegram webhook update processing failed for update_id=%s",
+                update.update_id,
+            )
+            return web.Response(status=500, text="Telegram update processing failed.")
+
+        return web.Response(status=200, text="OK")
 
     async def paystack_webhook_handler(request: web.Request) -> web.Response:
         if not payment_service.webhook_is_configured:
@@ -66,5 +109,6 @@ def create_http_app(
                 )
         return web.Response(status=200, text="OK")
 
+    app.router.add_post(TELEGRAM_WEBHOOK_PATH, telegram_webhook_handler)
     app.router.add_post("/webhooks/paystack", paystack_webhook_handler)
     return app

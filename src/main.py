@@ -27,6 +27,20 @@ from services.pricing_service import PricingService
 logger = logging.getLogger(__name__)
 
 
+async def wait_for_shutdown() -> None:
+    """Keep the HTTP server alive until the host sends SIGINT or SIGTERM."""
+    loop = asyncio.get_running_loop()
+    shutdown_event = asyncio.Event()
+    handled_signals = (signal.SIGINT, signal.SIGTERM)
+    for shutdown_signal in handled_signals:
+        loop.add_signal_handler(shutdown_signal, shutdown_event.set)
+    try:
+        await shutdown_event.wait()
+    finally:
+        for shutdown_signal in handled_signals:
+            loop.remove_signal_handler(shutdown_signal)
+
+
 async def main() -> None:
     try:
         settings = get_settings()
@@ -39,6 +53,13 @@ async def main() -> None:
         logger.error(
             "Supabase configuration is missing; set SUPABASE_URL and "
             "SUPABASE_SERVICE_ROLE_KEY before starting the bot."
+        )
+        raise SystemExit(2)
+
+    if not settings.telegram_webhook_url or not settings.telegram_webhook_secret:
+        logger.error(
+            "Telegram webhook configuration is missing; set TELEGRAM_WEBHOOK_URL "
+            "and TELEGRAM_WEBHOOK_SECRET before starting the bot."
         )
         raise SystemExit(2)
 
@@ -65,7 +86,7 @@ async def main() -> None:
         if settings.paystack_secret_key is not None
         else None
     )
-    webhook_secret = (
+    paystack_webhook_secret = (
         settings.paystack_webhook_secret.get_secret_value()
         if settings.paystack_webhook_secret is not None
         else None
@@ -74,25 +95,44 @@ async def main() -> None:
         PaystackGateway(paystack_secret_key),
         payment_repository,
         delivery_request_repository,
-        webhook_secret=webhook_secret,
+        webhook_secret=paystack_webhook_secret,
         legacy_webhook_secret=paystack_secret_key,
     )
+    telegram_webhook_secret = settings.telegram_webhook_secret.get_secret_value()
+    workflow_data = {
+        "location_provider": location_provider,
+        "delivery_service": delivery_service,
+        "delivery_request_repository": delivery_request_repository,
+        "payment_service": payment_service,
+        "owner_telegram_username": settings.owner_telegram_username,
+    }
 
-    logger.info("Starting Arke Delivery Telegram Bot")
-    runner = web.AppRunner(create_http_app(payment_service, bot))
+    http_app = create_http_app(
+        payment_service,
+        bot,
+        dispatcher,
+        telegram_webhook_secret=telegram_webhook_secret,
+        workflow_data=workflow_data,
+    )
+    runner = web.AppRunner(http_app)
     try:
         await runner.setup()
         site = web.TCPSite(runner, host=settings.http_host, port=settings.port)
         await site.start()
         await register_bot_commands(bot)
-        await dispatcher.start_polling(
-            bot,
-            location_provider=location_provider,
-            delivery_service=delivery_service,
-            delivery_request_repository=delivery_request_repository,
-            payment_service=payment_service,
-            owner_telegram_username=settings.owner_telegram_username,
+
+        webhook_registered = await bot.set_webhook(
+            url=settings.telegram_webhook_url,
+            secret_token=telegram_webhook_secret,
+            allowed_updates=dispatcher.resolve_used_update_types(),
+            drop_pending_updates=False,
         )
+        if not webhook_registered:
+            raise RuntimeError("Telegram did not confirm the webhook registration.")
+
+        logger.info("Arke Express Telegram webhook server is ready")
+        logger.info("Paystack webhook endpoint is available at /webhooks/paystack")
+        await wait_for_shutdown()
     finally:
         await runner.cleanup()
         await bot.session.close()
