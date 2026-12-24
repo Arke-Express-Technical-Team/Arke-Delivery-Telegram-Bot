@@ -1,6 +1,6 @@
 begin;
 
-select plan(23);
+select plan(41);
 
 select has_table('public', 'delivery_requests', 'delivery requests table exists');
 select has_table('public', 'payments', 'payments table exists');
@@ -105,6 +105,138 @@ select ok(
 select ok(
     has_table_privilege('service_role', 'public.payments', 'INSERT'),
     'service role can insert payment attempts'
+);
+
+
+
+select has_table('public', 'payment_notification_outbox', 'payment notification outbox exists');
+select has_column('public', 'payment_events', 'attempts', 'webhook processing attempts are persisted');
+select has_column('public', 'payment_events', 'locked_until', 'webhook processing leases are persisted');
+select has_column('public', 'payment_notification_outbox', 'status', 'notification delivery state is persisted');
+select ok(
+    (select relrowsecurity from pg_class
+     where oid = 'public.payment_notification_outbox'::regclass),
+    'RLS is enabled for payment notification outbox'
+);
+select ok(
+    not has_table_privilege('anon', 'public.payment_notification_outbox', 'SELECT'),
+    'anon cannot read payment notification outbox'
+);
+select has_function(
+    'public',
+    'enqueue_paystack_webhook_event',
+    array['text', 'text', 'text', 'jsonb'],
+    'signed webhook intake has a database RPC'
+);
+select has_function(
+    'public',
+    'complete_paystack_webhook_event',
+    array['uuid', 'text', 'boolean', 'text', 'text', 'jsonb'],
+    'atomic payment and delivery completion has a database RPC'
+);
+
+insert into public.delivery_requests (
+    id, customer_telegram_id, pickup_location_id, pickup_location_name,
+    pickup_location_category, dropoff_location_id, dropoff_location_name,
+    dropoff_location_category, amount, currency, status
+) values (
+    'd1000000-0000-4000-8000-000000000001', 778899,
+    'atomic-pickup', 'Atomic Pickup', 'other',
+    'atomic-dropoff', 'Atomic Dropoff', 'other',
+    700.00, 'NGN', 'pending_payment'
+);
+
+insert into public.payments (
+    id, delivery_request_id, provider, provider_reference,
+    amount, currency, status
+) values (
+    'a1000000-0000-4000-8000-000000000001',
+    'd1000000-0000-4000-8000-000000000001',
+    'paystack', 'atomic-reference-test', 700.00, 'NGN', 'pending'
+);
+
+create temporary table atomic_webhook_test_event as
+select (public.enqueue_paystack_webhook_event(
+    'paystack:test-atomic-event',
+    'charge.success',
+    'atomic-reference-test',
+    '{"event":"charge.success","data":{"reference":"atomic-reference-test"}}'::jsonb
+)->>'id')::uuid as id;
+
+select is(
+    (public.enqueue_paystack_webhook_event(
+        'paystack:test-atomic-event',
+        'charge.success',
+        'atomic-reference-test',
+        '{"event":"charge.success","data":{"reference":"atomic-reference-test"}}'::jsonb
+    )->>'duplicate'),
+    'true',
+    'duplicate webhook delivery resolves to the existing durable event'
+);
+select is(
+    (select count(*)::integer from public.payment_events
+     where provider_event_id = 'paystack:test-atomic-event'),
+    1,
+    'duplicate webhook delivery does not create a second event'
+);
+
+select count(*) from public.claim_paystack_webhook_events(10);
+select is(
+    (select processing_status from public.payment_events
+     where id = (select id from atomic_webhook_test_event)),
+    'processing',
+    'claiming an event acquires a processing lease'
+);
+
+select public.complete_paystack_webhook_event(
+    (select id from atomic_webhook_test_event),
+    'atomic-reference-test',
+    true,
+    'paystack-transaction-atomic',
+    'bank_transfer',
+    '{"channel":"bank"}'::jsonb
+);
+select is(
+    (select processing_status from public.payment_events
+     where id = (select id from atomic_webhook_test_event)),
+    'processed',
+    'atomic completion marks the webhook event processed'
+);
+select is(
+    (select status from public.payments
+     where provider_reference = 'atomic-reference-test'),
+    'success',
+    'atomic completion marks the payment successful'
+);
+select is(
+    (select status from public.delivery_requests
+     where id = 'd1000000-0000-4000-8000-000000000001'),
+    'paid',
+    'atomic completion marks the delivery paid'
+);
+select is(
+    (select count(*)::integer from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_webhook_test_event)),
+    1,
+    'atomic completion creates one durable Telegram notification'
+);
+select is(
+    (public.complete_paystack_webhook_event(
+        (select id from atomic_webhook_test_event),
+        'atomic-reference-test',
+        true,
+        'paystack-transaction-atomic',
+        'bank_transfer',
+        '{"channel":"bank"}'::jsonb
+    )->>'duplicate'),
+    'true',
+    'repeated completion is treated as a duplicate'
+);
+select is(
+    (select count(*)::integer from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_webhook_test_event)),
+    1,
+    'repeated completion cannot duplicate the notification'
 );
 
 select * from finish();
