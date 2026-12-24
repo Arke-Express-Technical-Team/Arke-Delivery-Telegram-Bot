@@ -4,8 +4,8 @@ import asyncio
 import logging
 
 from aiogram import Bot, Dispatcher
-from aiohttp import web
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiohttp import web
 from pydantic import ValidationError
 
 from bot.commands import register_bot_commands
