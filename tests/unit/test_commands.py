@@ -59,7 +59,20 @@ async def test_main_registers_commands_before_polling_and_closes_session(
         include_router=MagicMock(),
         start_polling=AsyncMock(side_effect=start_polling),
     )
+    http_runner = SimpleNamespace(
+        setup=AsyncMock(side_effect=lambda: events.append("http_setup")),
+        cleanup=AsyncMock(side_effect=lambda: events.append("http_cleanup")),
+    )
+    http_site = SimpleNamespace(
+        start=AsyncMock(side_effect=lambda: events.append("http_start")),
+    )
 
+    monkeypatch.setattr(application.web, "AppRunner", lambda _app: http_runner)
+    monkeypatch.setattr(
+        application.web,
+        "TCPSite",
+        lambda _runner, host, port: http_site,
+    )
     monkeypatch.setattr(
         application,
         "get_settings",
@@ -69,6 +82,10 @@ async def test_main_registers_commands_before_polling_and_closes_session(
             owner_telegram_username="tr_ea_su_re",
             supabase_url="http://localhost:54321",
             supabase_service_role_key=SecretStr("test-service-role-key"),
+            paystack_secret_key=None,
+            paystack_webhook_secret=None,
+            http_host="127.0.0.1",
+            port=8080,
         ),
     )
     monkeypatch.setattr(application, "configure_logging", MagicMock())
@@ -78,9 +95,18 @@ async def test_main_registers_commands_before_polling_and_closes_session(
 
     await application.main()
 
-    assert events == ["register_commands", "start_polling"]
+    assert events == [
+        "http_setup",
+        "http_start",
+        "register_commands",
+        "start_polling",
+        "http_cleanup",
+    ]
     dispatcher.start_polling.assert_awaited_once()
     assert dispatcher.start_polling.await_args.kwargs["owner_telegram_username"] == (
         "tr_ea_su_re"
     )
+    http_runner.setup.assert_awaited_once()
+    http_site.start.assert_awaited_once()
+    http_runner.cleanup.assert_awaited_once()
     close_session.assert_awaited_once()

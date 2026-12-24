@@ -49,7 +49,8 @@ def test_review_copy_formats_request_details() -> None:
     assert "Delivery fee: NGN 800.00" in summary
 
 
-def test_success_copy_keeps_the_request_reference_placeholder() -> None:
-    assert SAVE_SUCCESS_MESSAGE.format(request_id="request-123").endswith(
-        "Reference: request-123"
-    )
+def test_success_copy_keeps_the_request_reference_and_email_prompt() -> None:
+    message = SAVE_SUCCESS_MESSAGE.format(request_id="request-123")
+
+    assert "Reference: request-123" in message
+    assert "email address" in message
