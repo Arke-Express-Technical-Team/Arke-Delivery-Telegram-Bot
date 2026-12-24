@@ -20,7 +20,7 @@ class FakePaymentService:
             customer_telegram_id=123456789,
         )
 
-    async def handle_webhook(
+    async def enqueue_webhook(
         self,
         raw_body: bytes,
         headers: dict[str, str],
@@ -57,7 +57,7 @@ def make_app(
     )
 
 
-def test_health_endpoint_and_verified_payment_notification() -> None:
+def test_health_endpoint_and_paystack_event_is_queued_without_inline_notification() -> None:
     async def run() -> None:
         service = FakePaymentService()
         bot = types.SimpleNamespace(send_message=unittest.mock.AsyncMock())
@@ -75,9 +75,7 @@ def test_health_endpoint_and_verified_payment_notification() -> None:
         assert health.status == 200
         assert health_payload == {"status": "ok"}
         assert webhook.status == 200
-        bot.send_message.assert_awaited_once()
-        assert bot.send_message.await_args.args[0] == 123456789
-        assert "delivery-123" in bot.send_message.await_args.args[1]
+        bot.send_message.assert_not_awaited()
 
     asyncio.run(run())
 
