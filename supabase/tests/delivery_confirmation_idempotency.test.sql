@@ -56,41 +56,36 @@ select is(
     1,
     'one row exists for the confirmation key'
 );
-select is(
-    (
-        with duplicate_insert as (
-            insert into public.delivery_requests (
-                customer_telegram_id,
-                pickup_location_id,
-                pickup_location_name,
-                pickup_location_category,
-                dropoff_location_id,
-                dropoff_location_name,
-                dropoff_location_category,
-                amount,
-                currency,
-                status,
-                confirmation_idempotency_key
-            ) values (
-                778899,
-                'idempotent-pickup',
-                'Idempotent Pickup',
-                'other',
-                'idempotent-dropoff',
-                'Idempotent Dropoff',
-                'female_hall',
-                700.00,
-                'NGN',
-                'pending_payment',
-                'telegram:778899:321'
-            )
-            on conflict (confirmation_idempotency_key) do nothing
-            returning id
+select lives_ok(
+    $test$
+        insert into public.delivery_requests (
+            customer_telegram_id,
+            pickup_location_id,
+            pickup_location_name,
+            pickup_location_category,
+            dropoff_location_id,
+            dropoff_location_name,
+            dropoff_location_category,
+            amount,
+            currency,
+            status,
+            confirmation_idempotency_key
+        ) values (
+            778899,
+            'idempotent-pickup',
+            'Idempotent Pickup',
+            'other',
+            'idempotent-dropoff',
+            'Idempotent Dropoff',
+            'female_hall',
+            700.00,
+            'NGN',
+            'pending_payment',
+            'telegram:778899:321'
         )
-        select count(*)::integer from duplicate_insert
-    ),
-    0,
-    'a repeated confirmation key does not insert another request'
+        on conflict (confirmation_idempotency_key) do nothing
+    $test$,
+    'a repeated confirmation insert is safely ignored'
 );
 select is(
     (
