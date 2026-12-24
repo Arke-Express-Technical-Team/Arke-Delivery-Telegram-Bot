@@ -1,6 +1,6 @@
 begin;
 
-select plan(46);
+select plan(60);
 
 select has_table('public', 'delivery_requests', 'delivery requests table exists');
 select has_table('public', 'payments', 'payments table exists');
@@ -269,6 +269,147 @@ select is(
      where payment_event_id = (select id from atomic_webhook_test_event)),
     'sent',
     'notification outbox records the sent state'
+);
+
+
+insert into public.delivery_requests (
+    id, customer_telegram_id, pickup_location_id, pickup_location_name,
+    pickup_location_category, dropoff_location_id, dropoff_location_name,
+    dropoff_location_category, amount, currency, status
+) values (
+    'd2000000-0000-4000-8000-000000000002', 889900,
+    'rollback-pickup', 'Rollback Pickup', 'other',
+    'rollback-dropoff', 'Rollback Dropoff', 'other',
+    900.00, 'NGN', 'pending_payment'
+);
+
+insert into public.payments (
+    id, delivery_request_id, provider, provider_reference,
+    amount, currency, status
+) values (
+    'a2000000-0000-4000-8000-000000000002',
+    'd2000000-0000-4000-8000-000000000002',
+    'paystack', 'atomic-rollback-reference', 900.00, 'pending'
+);
+
+create temporary table atomic_rollback_event as
+select (public.enqueue_paystack_webhook_event(
+    'paystack:test-atomic-rollback',
+    'charge.success',
+    'atomic-rollback-reference',
+    '{"event":"charge.success","data":{"reference":"atomic-rollback-reference"}}'::jsonb
+)->>'id')::uuid as id;
+
+select is(
+    (select count(*)::integer from public.claim_paystack_webhook_events(10)),
+    1,
+    'the second event is independently claimed'
+);
+select throws_ok(
+    $select public.complete_paystack_webhook_event(
+        (select id from atomic_rollback_event),
+        'atomic-rollback-reference',
+        true,
+        'paystack-transaction-atomic',
+        'card',
+        '{"channel":"card"}'::jsonb
+    )$,
+    '23505',
+    null,
+    'a uniqueness failure aborts the entire atomic completion'
+);
+select is(
+    (select processing_status from public.payment_events
+     where id = (select id from atomic_rollback_event)),
+    'processing',
+    'failed completion does not mark the webhook event processed'
+);
+select is(
+    (select status from public.payments
+     where provider_reference = 'atomic-rollback-reference'),
+    'pending',
+    'failed completion rolls back the payment status update'
+);
+select is(
+    (select status from public.delivery_requests
+     where id = 'd2000000-0000-4000-8000-000000000002'),
+    'pending_payment',
+    'failed completion rolls back the delivery status update'
+);
+select is(
+    (select count(*)::integer from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_rollback_event)),
+    0,
+    'failed completion does not leave a partial notification'
+);
+select is(
+    public.retry_paystack_webhook_event(
+        (select id from atomic_rollback_event),
+        'temporary verification/database failure'
+    ),
+    true,
+    'failed event can be returned to the retry queue'
+);
+select is(
+    (select processing_status from public.payment_events
+     where id = (select id from atomic_rollback_event)),
+    'received',
+    'event retry restores the received state'
+);
+select is(
+    (select attempts from public.payment_events
+     where id = (select id from atomic_rollback_event)),
+    1,
+    'event retry retains its attempt count'
+);
+
+insert into public.payment_notification_outbox (
+    payment_event_id, notification_type, telegram_chat_id, delivery_request_id
+) values (
+    (select id from atomic_rollback_event),
+    'payment_success',
+    889900,
+    'd2000000-0000-4000-8000-000000000002'
+);
+
+select is(
+    (select count(*)::integer
+     from public.claim_payment_notification_outbox(10)),
+    1,
+    'the notification retry test row can be claimed'
+);
+select is(
+    public.retry_payment_notification(
+        (select id from public.payment_notification_outbox
+         where payment_event_id = (select id from atomic_rollback_event)),
+        'Telegram delivery temporarily unavailable'
+    ),
+    true,
+    'failed Telegram delivery is scheduled for retry'
+);
+select is(
+    (select status from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_rollback_event)),
+    'pending',
+    'failed Telegram delivery returns to pending'
+);
+select is(
+    (select attempts from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_rollback_event)),
+    1,
+    'notification retry retains its attempt count'
+);
+select ok(
+    (select next_attempt_at > now()
+     from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_rollback_event)),
+    'notification retry uses a future backoff time'
+);
+select is(
+    (select last_error from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_rollback_event)),
+    'Telegram delivery temporarily unavailable',
+    'notification retry preserves the last error for operations'
 );
 
 select * from finish();
