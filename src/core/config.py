@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     owner_telegram_username: str = "tr_ea_su_re"
     supabase_url: str | None = None
     supabase_service_role_key: SecretStr | None = None
+    paystack_secret_key: SecretStr | None = None
+    paystack_webhook_secret: SecretStr | None = None
+    http_host: str = "0.0.0.0"
+    port: int = 8080
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -50,6 +54,28 @@ class Settings(BaseSettings):
         if not normalized.startswith(("https://", "http://")):
             raise ValueError("SUPABASE_URL must be a valid HTTP(S) URL.")
         return normalized
+
+    @field_validator("paystack_secret_key", "paystack_webhook_secret")
+    @classmethod
+    def validate_optional_secrets(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not value.get_secret_value().strip():
+            raise ValueError("Configured Paystack secrets must not be empty.")
+        return value
+
+    @field_validator("http_host")
+    @classmethod
+    def validate_http_host(cls, value: str) -> str:
+        host = value.strip()
+        if not host:
+            raise ValueError("HTTP_HOST must not be empty.")
+        return host
+
+    @field_validator("port")
+    @classmethod
+    def validate_port(cls, value: int) -> int:
+        if not 1 <= value <= 65535:
+            raise ValueError("PORT must be between 1 and 65535.")
+        return value
 
 
 def get_settings() -> Settings:

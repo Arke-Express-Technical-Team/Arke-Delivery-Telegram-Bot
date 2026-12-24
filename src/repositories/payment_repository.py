@@ -16,6 +16,7 @@ from models.delivery import (
 )
 from services.contracts import (
     PaymentCreationError,
+    PaymentEventAlreadyRecordedError,
     PaymentEventRecordingError,
     PaymentRepository,
     PaymentRepositoryError,
@@ -55,6 +56,8 @@ def _validate_attempt(attempt: PaymentAttempt) -> None:
         raise PaymentCreationError("The payment status is not supported.")
     if not isinstance(attempt.provider_metadata, dict):
         raise PaymentCreationError("Payment provider metadata must be a JSON object.")
+    if attempt.customer_email is not None and not attempt.customer_email.strip():
+        raise PaymentCreationError("A valid customer email is required.")
     if attempt.payment_method is not None and not isinstance(
         attempt.payment_method, PaymentMethod
     ):
@@ -120,7 +123,9 @@ class InMemoryPaymentRepository(PaymentRepository):
         if not event.event_type.strip():
             raise PaymentEventRecordingError("A provider event type is required.")
         if event.provider_event_id and event.provider_event_id in self._provider_event_ids:
-            raise PaymentEventRecordingError("The provider event has already been recorded.")
+            raise PaymentEventAlreadyRecordedError(
+                "The provider event has already been recorded."
+            )
 
         now = _utc_now()
         payment = (
@@ -202,7 +207,7 @@ class SupabasePaymentRepository(PaymentRepository):
     @staticmethod
     def _to_record(attempt: PaymentAttempt) -> dict[str, Any]:
         _validate_attempt(attempt)
-        return {
+        record: dict[str, Any] = {
             "delivery_request_id": attempt.delivery_request_id,
             "provider": "paystack",
             "provider_reference": attempt.provider_reference,
@@ -217,6 +222,9 @@ class SupabasePaymentRepository(PaymentRepository):
             "provider_metadata": attempt.provider_metadata,
             "paid_at": attempt.paid_at.isoformat() if attempt.paid_at is not None else None,
         }
+        if attempt.customer_email is not None:
+            record["customer_email"] = attempt.customer_email
+        return record
 
     @staticmethod
     def _from_record(row: dict[str, Any]) -> PaymentAttempt:
@@ -239,6 +247,7 @@ class SupabasePaymentRepository(PaymentRepository):
                 paid_at=_parse_datetime(row.get("paid_at")),
                 created_at=_parse_datetime(row.get("created_at")),
                 updated_at=_parse_datetime(row.get("updated_at")),
+                customer_email=row.get("customer_email"),
             )
         except (KeyError, ValueError, TypeError, InvalidOperation) as exc:
             raise PaymentRepositoryError(
@@ -362,16 +371,25 @@ class SupabasePaymentRepository(PaymentRepository):
                 "received_at": (event.received_at or now).isoformat(),
                 "processed_at": now.isoformat(),
             }
-            rows = await self._request_rows(
-                "payment_events",
-                "POST",
-                payload=payload,
-            )
+            try:
+                rows = await self._request_rows(
+                    "payment_events",
+                    "POST",
+                    payload=payload,
+                )
+            except PaymentRepositoryError as exc:
+                if "HTTP 409" in str(exc):
+                    raise PaymentEventAlreadyRecordedError(
+                        "The provider event has already been recorded (HTTP 409)."
+                    ) from exc
+                raise
             if not rows or not rows[0].get("id"):
                 raise PaymentRepositoryError(
                     "Supabase did not return a payment event identifier."
                 )
             return str(rows[0]["id"])
+        except PaymentEventAlreadyRecordedError:
+            raise
         except PaymentEventRecordingError:
             raise
         except PaymentRepositoryError as exc:

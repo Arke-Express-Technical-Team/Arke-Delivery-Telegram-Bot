@@ -63,6 +63,13 @@ DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE = _MESSAGES[
     "delivery_request_save_failure_message"
 ]
 SAVE_SUCCESS_MESSAGE = _MESSAGES["save_success_message"]
+INVALID_PAYMENT_EMAIL_MESSAGE = _MESSAGES["invalid_payment_email_message"]
+PAYMENT_UNAVAILABLE_MESSAGE = _MESSAGES["payment_unavailable_message"]
+PAYMENT_INITIALIZATION_FAILED_MESSAGE = _MESSAGES[
+    "payment_initialization_failed_message"
+]
+PAYMENT_CHECKOUT_MESSAGE = _MESSAGES["payment_checkout_message"]
+PAYMENT_SUCCESS_MESSAGE = _MESSAGES["payment_success_message"]
 
 
 def format_dropoff_prompt(pickup_name: str) -> str:

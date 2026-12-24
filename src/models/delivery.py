@@ -90,6 +90,7 @@ class PaymentAttempt:
     paid_at: datetime | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    customer_email: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

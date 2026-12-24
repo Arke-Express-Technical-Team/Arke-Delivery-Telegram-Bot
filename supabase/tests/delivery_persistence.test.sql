@@ -1,6 +1,6 @@
 begin;
 
-select plan(22);
+select plan(23);
 
 select has_table('public', 'delivery_requests', 'delivery requests table exists');
 select has_table('public', 'payments', 'payments table exists');
@@ -10,6 +10,7 @@ select has_column('public', 'delivery_requests', 'customer_telegram_id', 'custom
 select has_column('public', 'delivery_requests', 'pickup_location_category', 'pickup category is persisted for retrieval');
 select has_column('public', 'delivery_requests', 'dropoff_location_category', 'drop-off category is persisted for retrieval');
 select has_column('public', 'delivery_requests', 'amount', 'delivery amount is persisted as a decimal column');
+select has_column('public', 'payments', 'customer_email', 'customer email is persisted for payment attempts');
 select ok(
     (select column_default like '%pending_payment%'
      from information_schema.columns
