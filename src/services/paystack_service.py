@@ -163,6 +163,7 @@ class PaystackPaymentService:
         *,
         webhook_secret: str | None = None,
         legacy_webhook_secret: str | None = None,
+        webhook_repository: Any | None = None,
     ) -> None:
         self._gateway = gateway
         self._payments = payment_repository
@@ -171,6 +172,7 @@ class PaystackPaymentService:
         self._legacy_webhook_secret = (
             legacy_webhook_secret.strip() if legacy_webhook_secret else None
         )
+        self._webhook_repository = webhook_repository
 
     @property
     def is_configured(self) -> bool:
@@ -287,6 +289,47 @@ class PaystackPaymentService:
             )
         except PaymentRepositoryError:
             logger.exception("Could not mark Paystack initialization attempt as failed")
+
+    async def enqueue_webhook(
+        self,
+        raw_body: bytes,
+        headers: Mapping[str, str],
+        *,
+        now: int | None = None,
+    ) -> PaystackWebhookResult:
+        """Verify the request signature and durably enqueue it before acknowledging."""
+        if not self.webhook_is_configured:
+            raise PaystackNotConfiguredError("Paystack webhook verification is not configured.")
+        if self._webhook_repository is None:
+            raise PaystackNotConfiguredError("The durable webhook queue is not configured.")
+        if not self._verify_signature(raw_body, headers, now=now):
+            raise InvalidPaystackWebhookSignature("The Paystack webhook signature is invalid.")
+
+        try:
+            payload = json.loads(raw_body)
+        except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as exc:
+            raise InvalidPaystackWebhookPayload("The webhook body is not valid JSON.") from exc
+        if not isinstance(payload, dict):
+            raise InvalidPaystackWebhookPayload("The webhook body must be a JSON object.")
+        event_type = payload.get("event")
+        data = payload.get("data")
+        if (
+            not isinstance(event_type, str)
+            or not event_type.strip()
+            or not isinstance(data, dict)
+        ):
+            raise InvalidPaystackWebhookPayload("The webhook event is incomplete.")
+
+        reference_value = data.get("reference")
+        reference = reference_value if isinstance(reference_value, str) else None
+        provider_event_id = f"paystack:{hashlib.sha256(raw_body).hexdigest()}"
+        queued = await self._webhook_repository.enqueue_event(
+            provider_event_id=provider_event_id,
+            event_type=event_type,
+            payment_reference=reference,
+            payload=payload,
+        )
+        return PaystackWebhookResult(duplicate=bool(queued.get("duplicate")))
 
     async def handle_webhook(
         self,
