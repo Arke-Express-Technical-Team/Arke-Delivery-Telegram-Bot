@@ -1,6 +1,6 @@
 begin;
 
-select plan(13);
+select plan(12);
 
 select has_column(
     'public',
