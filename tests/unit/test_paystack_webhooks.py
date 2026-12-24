@@ -1,4 +1,5 @@
 """HTTP route tests for health, Telegram updates, and Paystack webhooks."""
+# ruff: noqa: I001
 
 import asyncio
 import types
