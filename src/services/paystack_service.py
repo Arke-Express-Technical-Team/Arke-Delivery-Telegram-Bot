@@ -238,14 +238,23 @@ class PaystackPaymentService:
             )
             authorization_url = initialized.get("authorization_url")
             returned_reference = initialized.get("reference")
-            parsed_url = urlsplit(authorization_url) if isinstance(authorization_url, str) else None
+            try:
+                parsed_url = (
+                    urlsplit(authorization_url)
+                    if isinstance(authorization_url, str)
+                    else None
+                )
+            except ValueError as exc:
+                raise PaystackServiceError(
+                    "Paystack returned an invalid checkout URL."
+                ) from exc
             if (
                 returned_reference != reference
                 or parsed_url is None
                 or parsed_url.scheme != "https"
                 or parsed_url.hostname != "checkout.paystack.com"
             ):
-                raise PaystackInitializationError(
+                raise PaystackServiceError(
                     "Paystack returned an invalid checkout session."
                 )
 
