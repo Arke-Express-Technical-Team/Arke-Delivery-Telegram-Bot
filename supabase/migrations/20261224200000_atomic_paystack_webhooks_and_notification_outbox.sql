@@ -69,9 +69,11 @@ begin
     end if;
 
     insert into public.payment_events (
-        provider, provider_event_id, event_type, payload, processing_status
+        payment_id, provider, provider_event_id, event_type, payload, processing_status
     )
     values (
+        (select id from public.payments
+         where provider = 'paystack' and provider_reference = p_payment_reference),
         'paystack', p_provider_event_id, p_event_type, p_payload, 'received'
     )
     on conflict (provider, provider_event_id)
@@ -183,7 +185,7 @@ begin
                    then p_payment_method
                    else payment_method
                end,
-               provider_metadata = coalesce(p_provider_metadata, provider_metadata),
+               provider_metadata = provider_metadata || coalesce(p_provider_metadata, '{}'::jsonb),
                paid_at = coalesce(paid_at, now()),
                updated_at = now()
          where id = v_payment.id;
