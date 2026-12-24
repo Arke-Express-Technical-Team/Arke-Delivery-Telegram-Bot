@@ -250,6 +250,7 @@ async def test_missing_payment_configuration_keeps_a_retry_path_for_saved_reques
 async def test_confirmation_passes_stable_telegram_message_id_as_idempotency_key():
     callback_message = MagicMock(spec=Message)
     callback_message.message_id = 700
+    callback_message.chat = SimpleNamespace(id=987654321)
     callback_message.answer = AsyncMock()
     callback = SimpleNamespace(
         data="delivery:confirm",
@@ -270,7 +271,7 @@ async def test_confirmation_passes_stable_telegram_message_id_as_idempotency_key
 
     repository.create.assert_awaited_once()
     assert repository.create.await_args.kwargs["idempotency_key"] == (
-        "telegram:123456789:700"
+        "telegram:987654321:123456789:700"
     )
     state.clear.assert_awaited_once()
 
