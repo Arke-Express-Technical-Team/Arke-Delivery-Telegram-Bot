@@ -76,12 +76,32 @@ class PricingProvider(Protocol):
 class DeliveryRequestRepository(Protocol):
     """Persistence contract used by the bot and future request-management features."""
 
-    async def create(self, request: DeliveryRequest) -> str:
-        """Persist a confirmed delivery request and return its database identifier."""
+    async def create(
+        self,
+        request: DeliveryRequest,
+        *,
+        idempotency_key: str | None = None,
+    ) -> str:
+        """Persist a request once for a confirmation message and return its ID."""
         ...
 
     async def get(self, request_id: str) -> DeliveryRequest | None:
         """Return one request by ID, or None when it does not exist."""
+        ...
+
+    async def get_pending_for_customer(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+    ) -> DeliveryRequest | None:
+        """Return a pending request only when it belongs to the Telegram customer."""
+        ...
+
+    async def get_latest_pending_for_customer(
+        self,
+        customer_telegram_id: int,
+    ) -> tuple[str, DeliveryRequest] | None:
+        """Return the latest pending request ID and request for one Telegram customer."""
         ...
 
     async def update_status(

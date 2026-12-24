@@ -5,7 +5,6 @@ import logging
 from typing import Any
 
 from aiogram import Bot
-
 from bot.messages import PAYMENT_SUCCESS_MESSAGE
 from models.delivery import PaymentMethod
 from repositories.webhook_repository import SupabaseWebhookRepository

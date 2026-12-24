@@ -30,20 +30,71 @@ def _validate_customer_identity(request: DeliveryRequest) -> None:
         )
 
 
+def _validate_idempotency_key(idempotency_key: str | None) -> None:
+    if idempotency_key is not None and (
+        not idempotency_key.strip() or len(idempotency_key) > 128
+    ):
+        raise DeliveryRequestSaveError("A valid delivery confirmation key is required.")
+
+
 class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
     """In-memory implementation for unit tests; data is not durable."""
 
     def __init__(self) -> None:
         self._storage: dict[str, DeliveryRequest] = {}
+        self._idempotency_keys: dict[str, str] = {}
 
-    async def create(self, request: DeliveryRequest) -> str:
+    async def create(
+        self,
+        request: DeliveryRequest,
+        *,
+        idempotency_key: str | None = None,
+    ) -> str:
         _validate_customer_identity(request)
+        _validate_idempotency_key(idempotency_key)
+        if idempotency_key is not None:
+            existing_id = self._idempotency_keys.get(idempotency_key)
+            if existing_id is not None:
+                if self._storage[existing_id] != request:
+                    raise DeliveryRequestSaveError(
+                        "A confirmation key cannot be reused for a different request."
+                    )
+                return existing_id
+
         request_id = str(uuid.uuid4())
         self._storage[request_id] = request
+        if idempotency_key is not None:
+            self._idempotency_keys[idempotency_key] = request_id
         return request_id
 
     async def get(self, request_id: str) -> DeliveryRequest | None:
         return self._storage.get(request_id)
+
+    async def get_pending_for_customer(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+    ) -> DeliveryRequest | None:
+        request = await self.get(request_id)
+        if (
+            request is None
+            or request.customer_telegram_id != customer_telegram_id
+            or request.status is not DeliveryRequestStatus.PENDING_PAYMENT
+        ):
+            return None
+        return request
+
+    async def get_latest_pending_for_customer(
+        self,
+        customer_telegram_id: int,
+    ) -> tuple[str, DeliveryRequest] | None:
+        for request_id, request in reversed(list(self._storage.items())):
+            if (
+                request.customer_telegram_id == customer_telegram_id
+                and request.status is DeliveryRequestStatus.PENDING_PAYMENT
+            ):
+                return request_id, request
+        return None
 
     async def update_status(
         self,
@@ -69,12 +120,12 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         self._rest_url = f"{supabase_url.rstrip('/')}/rest/v1/delivery_requests"
         self._service_role_key = service_role_key
 
-    def _headers(self) -> dict[str, str]:
+    def _headers(self, prefer: str = "return=representation") -> dict[str, str]:
         return {
             "apikey": self._service_role_key,
             "Authorization": f"Bearer {self._service_role_key}",
             "Content-Type": "application/json",
-            "Prefer": "return=representation",
+            "Prefer": prefer,
         }
 
     async def _request_rows(
@@ -83,6 +134,7 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         *,
         params: dict[str, str] | None = None,
         payload: dict[str, Any] | None = None,
+        prefer: str = "return=representation",
     ) -> list[dict[str, Any]]:
         """Send one PostgREST request and validate its representation."""
         try:
@@ -93,7 +145,7 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                     self._rest_url,
                     params=params,
                     json=payload,
-                    headers=self._headers(),
+                    headers=self._headers(prefer),
                 ) as response:
                     if response.status not in (200, 201):
                         raise DeliveryRequestRepositoryError(
@@ -115,9 +167,13 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             ) from exc
 
     @staticmethod
-    def _to_record(request: DeliveryRequest) -> dict[str, Any]:
+    def _to_record(
+        request: DeliveryRequest,
+        idempotency_key: str | None = None,
+    ) -> dict[str, Any]:
         _validate_customer_identity(request)
-        return {
+        _validate_idempotency_key(idempotency_key)
+        record: dict[str, Any] = {
             "customer_telegram_id": request.customer_telegram_id,
             "customer_telegram_username": request.customer_telegram_username,
             "pickup_location_id": request.pickup.id,
@@ -130,6 +186,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             "currency": request.price.currency,
             "status": request.status.value,
         }
+        if idempotency_key is not None:
+            record["confirmation_idempotency_key"] = idempotency_key
+        return record
 
     @staticmethod
     def _from_record(row: dict[str, Any]) -> DeliveryRequest:
@@ -158,11 +217,35 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                 "Supabase returned an incomplete or invalid delivery request."
             ) from exc
 
-    async def create(self, request: DeliveryRequest) -> str:
-        """Insert a delivery request and return its database-generated UUID."""
-        payload = self._to_record(request)
+    async def create(
+        self,
+        request: DeliveryRequest,
+        *,
+        idempotency_key: str | None = None,
+    ) -> str:
+        """Insert once per Telegram confirmation message and return the request ID."""
+        payload = self._to_record(request, idempotency_key)
         try:
-            rows = await self._request_rows("POST", payload=payload)
+            params: dict[str, str] | None = None
+            prefer = "return=representation"
+            if idempotency_key is not None:
+                params = {"on_conflict": "confirmation_idempotency_key"}
+                prefer = "resolution=ignore-duplicates,return=representation"
+
+            rows = await self._request_rows(
+                "POST",
+                params=params,
+                payload=payload,
+                prefer=prefer,
+            )
+            if not rows and idempotency_key is not None:
+                rows = await self._request_rows(
+                    "GET",
+                    params={
+                        "confirmation_idempotency_key": f"eq.{idempotency_key}",
+                        "select": "id",
+                    },
+                )
             if not rows or not rows[0].get("id"):
                 raise DeliveryRequestRepositoryError(
                     "Supabase did not return a delivery request identifier."
@@ -185,6 +268,58 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                     "Supabase returned more than one request for a unique identifier."
                 )
             return self._from_record(rows[0])
+        except DeliveryRequestRepositoryError as exc:
+            raise DeliveryRequestRetrievalError(str(exc)) from exc
+
+    async def get_pending_for_customer(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+    ) -> DeliveryRequest | None:
+        """Retrieve a pending request only for the Telegram user who created it."""
+        try:
+            rows = await self._request_rows(
+                "GET",
+                params={
+                    "id": f"eq.{request_id}",
+                    "customer_telegram_id": f"eq.{customer_telegram_id}",
+                    "status": "eq.pending_payment",
+                    "select": "*",
+                },
+            )
+            if not rows:
+                return None
+            if len(rows) != 1:
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned multiple requests for a unique identifier."
+                )
+            return self._from_record(rows[0])
+        except DeliveryRequestRepositoryError as exc:
+            raise DeliveryRequestRetrievalError(str(exc)) from exc
+
+    async def get_latest_pending_for_customer(
+        self,
+        customer_telegram_id: int,
+    ) -> tuple[str, DeliveryRequest] | None:
+        """Find the latest unpaid request so a customer can resume after a restart."""
+        try:
+            rows = await self._request_rows(
+                "GET",
+                params={
+                    "customer_telegram_id": f"eq.{customer_telegram_id}",
+                    "status": "eq.pending_payment",
+                    "select": "*",
+                    "order": "created_at.desc,id.desc",
+                    "limit": "1",
+                },
+            )
+            if not rows:
+                return None
+            if not rows[0].get("id"):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned a pending request without an identifier."
+                )
+            return str(rows[0]["id"]), self._from_record(rows[0])
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestRetrievalError(str(exc)) from exc
 

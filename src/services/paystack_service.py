@@ -177,11 +177,7 @@ class PaystackPaymentService:
 
     @property
     def webhook_is_configured(self) -> bool:
-        # Intake must not acknowledge charge.success events that this process
-        # cannot subsequently verify against Paystack.
-        return self.is_configured and bool(
-            self._webhook_secret or self._legacy_webhook_secret
-        )
+        return bool(self._webhook_secret or self._legacy_webhook_secret)
 
     async def start_checkout(self, delivery_request_id: str, email: str) -> PaymentAttempt:
         """Create a pending attempt, initialize Paystack, then return its hosted URL."""

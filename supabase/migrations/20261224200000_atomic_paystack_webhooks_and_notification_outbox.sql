@@ -56,7 +56,7 @@ create or replace function public.enqueue_paystack_webhook_event(
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = public, pg_temp
 as $$
 declare
     v_event_id uuid;
@@ -100,17 +100,18 @@ create or replace function public.claim_paystack_webhook_events(p_limit integer 
 returns setof public.payment_events
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = public, pg_temp
 as $$
 begin
     return query
     with candidates as (
         select id
         from public.payment_events
-        where (
-            (processing_status = 'received' and attempts < 10 and next_attempt_at <= now())
-            or (processing_status = 'processing' and locked_until < now())
-        )
+        where attempts < 10
+          and (
+              (processing_status = 'received' and next_attempt_at <= now())
+              or (processing_status = 'processing' and locked_until < now())
+          )
         order by received_at, id
         for update skip locked
         limit greatest(1, least(coalesce(p_limit, 10), 100))
@@ -137,7 +138,7 @@ create or replace function public.complete_paystack_webhook_event(
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = public, pg_temp
 as $$
 declare
     v_event public.payment_events%rowtype;
@@ -238,7 +239,7 @@ create or replace function public.retry_paystack_webhook_event(
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = public, pg_temp
 as $$
 begin
     update public.payment_events
@@ -259,17 +260,18 @@ create or replace function public.claim_payment_notification_outbox(p_limit inte
 returns setof public.payment_notification_outbox
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = public, pg_temp
 as $$
 begin
     return query
     with candidates as (
         select id
         from public.payment_notification_outbox
-        where (
-            (status = 'pending' and attempts < 20 and next_attempt_at <= now())
-            or (status = 'processing' and locked_until < now())
-        )
+        where attempts < 20
+          and (
+              (status = 'pending' and next_attempt_at <= now())
+              or (status = 'processing' and locked_until < now())
+          )
         order by created_at, id
         for update skip locked
         limit greatest(1, least(coalesce(p_limit, 20), 100))
@@ -290,7 +292,7 @@ create or replace function public.mark_payment_notification_sent(p_notification_
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = public, pg_temp
 as $$
 begin
     update public.payment_notification_outbox
@@ -312,7 +314,7 @@ create or replace function public.retry_payment_notification(
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public, pg_temp
+set search_path = public, pg_temp
 as $$
 begin
     update public.payment_notification_outbox

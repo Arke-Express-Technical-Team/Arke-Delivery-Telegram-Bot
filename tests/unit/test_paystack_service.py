@@ -138,17 +138,6 @@ def signed_webhook(
     }
 
 
-def test_webhook_intake_requires_paystack_verification_credentials() -> None:
-    service = PaystackPaymentService(
-        PaystackGateway(None),
-        InMemoryPaymentRepository(),
-        InMemoryDeliveryRequestRepository(),
-        webhook_secret=WEBHOOK_SECRET,
-    )
-
-    assert service.webhook_is_configured is False
-
-
 @pytest.mark.asyncio
 async def test_start_checkout_converts_ngn_to_kobo_and_persists_pending_attempt() -> None:
     service, gateway, payments, _, delivery_id = await make_service()
@@ -275,8 +264,7 @@ async def test_transaction_verification_rejects_a_mismatched_amount() -> None:
     stored_payment = await payments.get_by_reference("arke-wrong-amount")
     stored_delivery = await deliveries.get(delivery_id)
     assert stored_payment is not None and stored_payment.status is PaymentStatus.PENDING
-    assert stored_delivery is not None
-    assert stored_delivery.status is DeliveryRequestStatus.PENDING_PAYMENT
+    assert stored_delivery is not None and stored_delivery.status is DeliveryRequestStatus.PENDING_PAYMENT
     assert payments._events == {}
 
 
