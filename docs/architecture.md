@@ -11,7 +11,7 @@ Read this before implementing an assigned feature. The design separates Telegram
 - **core/**: Configuration validation and logging.
 - **data/**: Central local business data and configuration. Approved pickup options are maintained in src/data/locations/approved_pickup_locations.py; confirmed delivery fees are maintained in src/data/pricing/delivery_prices.py.
 - **utils/**: Small generic helpers, not business logic.
-- **main.py**: Composition root; loads validated settings, configures logging, registers Telegram commands and routers, and starts polling.
+- **main.py**: Composition root; loads validated settings, configures logging, registers Telegram commands and routers, starts the shared aiohttp server, and registers the Telegram webhook.
 
 ## Request flow
 
@@ -92,3 +92,7 @@ The conversation uses the existing LocationProvider, DeliveryService, and Delive
 The delivery lifecycle is pending_payment → paid → accepted → in_progress → completed, with cancelled as a terminal cancellation state. Payment failures/reversals are represented on the payment record rather than as delivery statuses. RequestStatus is defined in the domain model and constrained to the same values in the database.\n\nThe currently configured prices expose Chapel-to-individual-hall routes and hall-to-hall routes using the four confirmed hall-category prices. Cafe 1 and Cafe 2 and CMSS remain valid pickup choices but have no configured routes in the current price table. They therefore cannot proceed to a priced drop-off selection until a fee is approved.
 
 The repository injected by the composition root is SupabaseDeliveryRequestRepository. It writes to the configured Supabase project and returns the database-generated request UUID. This flow does not automatically notify the owner.
+
+## Telegram and Paystack webhook hosting
+
+The application runs one aiohttp server for three endpoints: GET /healthz, POST /webhooks/telegram, and POST /webhooks/paystack. Telegram is webhook-only; no long-polling worker runs alongside it. Startup registers the public Telegram URL, a secret token, and only the update types used by the configured dispatcher. Incoming Telegram requests are checked against X-Telegram-Bot-Api-Secret-Token before an aiogram Update is passed to Dispatcher.feed_update. Existing service and repository dependencies are passed to the dispatcher for normal handler injection.

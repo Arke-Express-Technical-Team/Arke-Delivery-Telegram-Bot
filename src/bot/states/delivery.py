@@ -9,3 +9,4 @@ class DeliveryRequestStates(StatesGroup):
     awaiting_pickup = State()
     awaiting_dropoff = State()
     awaiting_confirmation = State()
+    awaiting_payment_email = State()

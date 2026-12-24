@@ -9,6 +9,7 @@ from models.delivery import (
     LocationCategory,
     PaymentAttempt,
     PaymentEvent,
+    PaymentMethod,
     PaymentStatus,
     PricingResult,
 )
@@ -50,6 +51,10 @@ class PaymentEventRecordingError(PaymentRepositoryError):
     """Raised when a processed provider event cannot be recorded."""
 
 
+class PaymentEventAlreadyRecordedError(PaymentEventRecordingError):
+    """Raised when a provider event ID was already persisted."""
+
+
 class LocationProvider(Protocol):
     async def list_locations(self) -> list[Location]: ...
     async def get_location(self, location_id: str) -> Location | None: ...
@@ -72,7 +77,7 @@ class DeliveryRequestRepository(Protocol):
     """Persistence contract used by the bot and future request-management features."""
 
     async def create(self, request: DeliveryRequest) -> str:
-        """Persist a confirmed request and return its database identifier."""
+        """Persist a confirmed delivery request and return its database identifier."""
         ...
 
     async def get(self, request_id: str) -> DeliveryRequest | None:
@@ -104,6 +109,7 @@ class PaymentRepository(Protocol):
         provider_reference: str,
         status: PaymentStatus,
         *,
+        payment_method: PaymentMethod | None = None,
         provider_transaction_id: str | None = None,
         provider_metadata: dict[str, Any] | None = None,
         checkout_url: str | None = None,

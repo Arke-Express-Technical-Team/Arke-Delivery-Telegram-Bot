@@ -43,3 +43,61 @@ def test_settings_reject_invalid_owner_telegram_username(username: str) -> None:
             bot_token=SecretStr("test-token"),
             owner_telegram_username=username,
         )
+
+
+def test_settings_default_http_server_values() -> None:
+    settings = Settings(bot_token=SecretStr("test-token"))
+
+    assert settings.http_host == "0.0.0.0"
+    assert settings.port == 8080
+
+
+@pytest.mark.parametrize("port", [0, -1, 65536])
+def test_settings_reject_invalid_http_port(port: int) -> None:
+    with pytest.raises(ValidationError):
+        Settings(bot_token=SecretStr("test-token"), port=port)
+
+
+
+def test_settings_accepts_https_telegram_webhook_url_and_secret() -> None:
+    settings = Settings(
+        bot_token=SecretStr("test-token"),
+        telegram_webhook_url="https://bot.example.com/webhooks/telegram",
+        telegram_webhook_secret=SecretStr("s" * 32),
+    )
+
+    assert settings.telegram_webhook_url == "https://bot.example.com/webhooks/telegram"
+    assert settings.telegram_webhook_secret is not None
+    assert settings.telegram_webhook_secret.get_secret_value() == "s" * 32
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://bot.example.com/webhooks/telegram",
+        "https://bot.example.com/telegram",
+        "https://bot.example.com/webhooks/telegram?token=value",
+        "https://bot.example.com/webhooks/telegram#fragment",
+        "https:///webhooks/telegram",
+    ],
+)
+def test_settings_rejects_invalid_telegram_webhook_url(url: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(bot_token=SecretStr("test-token"), telegram_webhook_url=url)
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "",
+        "short-secret",
+        "contains spaces and punctuation !",
+        "s" * 257,
+    ],
+)
+def test_settings_rejects_invalid_telegram_webhook_secret(secret: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            bot_token=SecretStr("test-token"),
+            telegram_webhook_secret=SecretStr(secret),
+        )

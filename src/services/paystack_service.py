@@ -1,0 +1,451 @@
+"""Paystack hosted-checkout initialization and verified webhook processing."""
+import hashlib
+import hmac
+import json
+import logging
+import re
+import time
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Any
+from urllib.parse import quote, urlsplit
+
+import aiohttp
+
+from models.delivery import (
+    DeliveryRequestStatus,
+    PaymentAttempt,
+    PaymentEvent,
+    PaymentMethod,
+    PaymentStatus,
+)
+from services.contracts import (
+    DeliveryRequestRepository,
+    DeliveryRequestRepositoryError,
+    PaymentCreationError,
+    PaymentEventAlreadyRecordedError,
+    PaymentRepository,
+    PaymentRepositoryError,
+)
+
+logger = logging.getLogger(__name__)
+PAYSTACK_API_ROOT = "https://api.paystack.co"
+PAYMENT_CHANNELS = ["card", "bank_transfer"]
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+SIGNATURE_TOLERANCE_SECONDS = 300
+
+
+class PaystackServiceError(Exception):
+    """Base error for Paystack integration operations."""
+
+
+class PaystackNotConfiguredError(PaystackServiceError):
+    """Raised when required Paystack credentials are not configured."""
+
+
+class PaystackInitializationError(PaystackServiceError):
+    """Raised when a hosted checkout cannot be initialized."""
+
+
+class InvalidPaystackWebhookSignature(PaystackServiceError):
+    """Raised when a webhook signature is missing, invalid, or stale."""
+
+
+class InvalidPaystackWebhookPayload(PaystackServiceError):
+    """Raised when a webhook body is malformed."""
+
+
+class PaystackVerificationError(PaystackServiceError):
+    """Raised when a successful provider transaction cannot be verified."""
+
+
+@dataclass(frozen=True, slots=True)
+class PaystackWebhookResult:
+    """Effects of a verified webhook that may be used for a Telegram notification."""
+
+    delivery_request_id: str | None = None
+    customer_telegram_id: int | None = None
+    duplicate: bool = False
+
+
+def is_valid_email(value: str) -> bool:
+    """Apply a conservative format check before sending the address to Paystack."""
+    normalized = value.strip()
+    return len(normalized) <= 254 and EMAIL_PATTERN.fullmatch(normalized) is not None
+
+
+class PaystackGateway:
+    """Small HTTP client for Paystack's server-side Transactions API."""
+
+    def __init__(self, secret_key: str | None) -> None:
+        self._secret_key = secret_key.strip() if secret_key else None
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self._secret_key)
+
+    async def initialize_transaction(
+        self,
+        *,
+        email: str,
+        amount_kobo: int,
+        reference: str,
+        delivery_request_id: str,
+    ) -> dict[str, Any]:
+        if not self.is_configured:
+            raise PaystackNotConfiguredError("Paystack is not configured.")
+        payload = {
+            "email": email,
+            "amount": str(amount_kobo),
+            "channels": PAYMENT_CHANNELS,
+            "currency": "NGN",
+            "reference": reference,
+            "metadata": json.dumps(
+                {"delivery_request_id": delivery_request_id},
+                separators=(",", ":"),
+            ),
+        }
+        return await self._request("POST", "/transaction/initialize", payload=payload)
+
+    async def verify_transaction(self, reference: str) -> dict[str, Any]:
+        if not self.is_configured:
+            raise PaystackNotConfiguredError("Paystack is not configured.")
+        return await self._request(
+            "GET",
+            f"/transaction/verify/{quote(reference, safe='')}",
+        )
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        if not self._secret_key:
+            raise PaystackNotConfiguredError("Paystack is not configured.")
+        try:
+            timeout = aiohttp.ClientTimeout(total=20)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.request(
+                    method,
+                    f"{PAYSTACK_API_ROOT}{path}",
+                    json=payload,
+                    headers={
+                        "Authorization": f"Bearer {self._secret_key}",
+                        "Content-Type": "application/json",
+                    },
+                ) as response:
+                    body = await response.json(content_type=None)
+                    if response.status != 200 or not isinstance(body, dict):
+                        raise PaystackServiceError(
+                            f"Paystack API returned HTTP {response.status}."
+                        )
+                    if body.get("status") is not True or not isinstance(body.get("data"), dict):
+                        raise PaystackServiceError("Paystack did not confirm the API operation.")
+                    return body["data"]
+        except PaystackServiceError:
+            raise
+        except (aiohttp.ClientError, TimeoutError, ValueError, TypeError) as exc:
+            raise PaystackServiceError("Unable to communicate with Paystack.") from exc
+
+
+class PaystackPaymentService:
+    """Coordinates Paystack with the existing delivery and payment repositories."""
+
+    def __init__(
+        self,
+        gateway: PaystackGateway,
+        payment_repository: PaymentRepository,
+        delivery_request_repository: DeliveryRequestRepository,
+        *,
+        webhook_secret: str | None = None,
+        legacy_webhook_secret: str | None = None,
+    ) -> None:
+        self._gateway = gateway
+        self._payments = payment_repository
+        self._deliveries = delivery_request_repository
+        self._webhook_secret = webhook_secret.strip() if webhook_secret else None
+        self._legacy_webhook_secret = (
+            legacy_webhook_secret.strip() if legacy_webhook_secret else None
+        )
+
+    @property
+    def is_configured(self) -> bool:
+        return self._gateway.is_configured
+
+    @property
+    def webhook_is_configured(self) -> bool:
+        return bool(self._webhook_secret or self._legacy_webhook_secret)
+
+    async def start_checkout(self, delivery_request_id: str, email: str) -> PaymentAttempt:
+        """Create a pending attempt, initialize Paystack, then return its hosted URL."""
+        if not self.is_configured:
+            raise PaystackNotConfiguredError("Paystack is not configured.")
+        normalized_email = email.strip()
+        if not is_valid_email(normalized_email):
+            raise PaystackInitializationError("A valid email address is required.")
+
+        try:
+            delivery = await self._deliveries.get(delivery_request_id)
+        except DeliveryRequestRepositoryError as exc:
+            raise PaystackInitializationError("The delivery request could not be loaded.") from exc
+        if delivery is None:
+            raise PaystackInitializationError("The delivery request does not exist.")
+        if delivery.status is not DeliveryRequestStatus.PENDING_PAYMENT:
+            raise PaystackInitializationError("This delivery request is not awaiting payment.")
+
+        try:
+            amount = Decimal(str(delivery.price.amount))
+            if not amount.is_finite() or amount <= 0:
+                raise ValueError("Invalid amount.")
+            if amount != amount.quantize(Decimal("0.01")):
+                raise ValueError("NGN amounts must have at most two decimal places.")
+            if delivery.price.currency != "NGN":
+                raise ValueError("Only NGN payments are supported.")
+            amount_kobo = int(amount * 100)
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise PaystackInitializationError("The delivery price is invalid.") from exc
+
+        reference = f"arke-{uuid.uuid4().hex}"
+        attempt = PaymentAttempt(
+            delivery_request_id=delivery_request_id,
+            provider_reference=reference,
+            amount=amount,
+            currency="NGN",
+            customer_email=normalized_email,
+            provider_metadata={"delivery_request_id": delivery_request_id},
+        )
+        try:
+            await self._payments.create(attempt)
+        except PaymentCreationError as exc:
+            raise PaystackInitializationError(
+                "The payment attempt could not be saved."
+            ) from exc
+        except PaymentRepositoryError as exc:
+            raise PaystackInitializationError(
+                "The payment attempt could not be saved."
+            ) from exc
+
+        try:
+            initialized = await self._gateway.initialize_transaction(
+                email=normalized_email,
+                amount_kobo=amount_kobo,
+                reference=reference,
+                delivery_request_id=delivery_request_id,
+            )
+            authorization_url = initialized.get("authorization_url")
+            returned_reference = initialized.get("reference")
+            try:
+                parsed_url = (
+                    urlsplit(authorization_url)
+                    if isinstance(authorization_url, str)
+                    else None
+                )
+            except ValueError as exc:
+                raise PaystackServiceError(
+                    "Paystack returned an invalid checkout URL."
+                ) from exc
+            if (
+                returned_reference != reference
+                or parsed_url is None
+                or parsed_url.scheme != "https"
+                or parsed_url.hostname != "checkout.paystack.com"
+            ):
+                raise PaystackServiceError(
+                    "Paystack returned an invalid checkout session."
+                )
+
+            metadata = {
+                "delivery_request_id": delivery_request_id,
+                "access_code": initialized.get("access_code"),
+            }
+            updated = await self._payments.update_status(
+                reference,
+                PaymentStatus.PENDING,
+                provider_metadata=metadata,
+                checkout_url=authorization_url,
+            )
+            if updated is None:
+                raise PaystackInitializationError(
+                    "The payment attempt could not be updated."
+                )
+            return updated
+        except (PaystackServiceError, PaymentRepositoryError) as exc:
+            await self._mark_initialization_failed(reference)
+            raise PaystackInitializationError(
+                "We could not start Paystack checkout. Please try again."
+            ) from exc
+
+    async def _mark_initialization_failed(self, reference: str) -> None:
+        try:
+            await self._payments.update_status(
+                reference,
+                PaymentStatus.INITIALIZATION_FAILED,
+            )
+        except PaymentRepositoryError:
+            logger.exception("Could not mark Paystack initialization attempt as failed")
+
+    async def handle_webhook(
+        self,
+        raw_body: bytes,
+        headers: Mapping[str, str],
+        *,
+        now: int | None = None,
+    ) -> PaystackWebhookResult:
+        """Validate, verify and persist a Paystack webhook before acknowledging it."""
+        if not self.webhook_is_configured:
+            raise PaystackNotConfiguredError("Paystack webhook verification is not configured.")
+        if not self._verify_signature(raw_body, headers, now=now):
+            raise InvalidPaystackWebhookSignature("The Paystack webhook signature is invalid.")
+
+        try:
+            payload = json.loads(raw_body)
+        except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as exc:
+            raise InvalidPaystackWebhookPayload("The webhook body is not valid JSON.") from exc
+        if not isinstance(payload, dict):
+            raise InvalidPaystackWebhookPayload("The webhook body must be a JSON object.")
+        event_type = payload.get("event")
+        data = payload.get("data")
+        if not isinstance(event_type, str) or not event_type.strip() or not isinstance(data, dict):
+            raise InvalidPaystackWebhookPayload("The webhook event is incomplete.")
+
+        reference_value = data.get("reference")
+        reference = reference_value if isinstance(reference_value, str) else None
+        event_id = f"paystack:{hashlib.sha256(raw_body).hexdigest()}"
+        payment = (
+            await self._payments.get_by_reference(reference)
+            if reference is not None
+            else None
+        )
+        result = PaystackWebhookResult()
+
+        if event_type == "charge.success" and payment is not None and reference is not None:
+            verified = await self._verify_successful_transaction(reference, payment)
+            transaction_id = verified.get("id")
+            metadata = dict(payment.provider_metadata)
+            channel = verified.get("channel")
+            payment_method: PaymentMethod | None = None
+            if isinstance(channel, str):
+                metadata["channel"] = channel
+                if channel == "card":
+                    payment_method = PaymentMethod.CARD
+                elif channel in {"bank", "bank_transfer"}:
+                    payment_method = PaymentMethod.BANK_TRANSFER
+            updated_payment = await self._payments.update_status(
+                reference,
+                PaymentStatus.SUCCESS,
+                payment_method=payment_method,
+                provider_transaction_id=(
+                    str(transaction_id) if transaction_id is not None else None
+                ),
+                provider_metadata=metadata,
+            )
+            if updated_payment is None:
+                raise PaystackVerificationError("The payment attempt could not be updated.")
+
+            delivery = await self._deliveries.get(payment.delivery_request_id)
+            if delivery is not None and delivery.status is DeliveryRequestStatus.PENDING_PAYMENT:
+                updated_delivery = await self._deliveries.update_status(
+                    payment.delivery_request_id,
+                    DeliveryRequestStatus.PAID,
+                )
+                if updated_delivery is not None:
+                    result = PaystackWebhookResult(
+                        delivery_request_id=payment.delivery_request_id,
+                        customer_telegram_id=delivery.customer_telegram_id,
+                    )
+
+        event = PaymentEvent(
+            event_type=event_type,
+            provider_event_id=event_id,
+            payment_reference=reference,
+            payload=payload,
+        )
+        try:
+            await self._payments.record_processed_event(event)
+        except PaymentEventAlreadyRecordedError:
+            return PaystackWebhookResult(duplicate=True)
+        return result
+
+    async def _verify_successful_transaction(
+        self,
+        reference: str,
+        payment: PaymentAttempt,
+    ) -> dict[str, Any]:
+        try:
+            verified = await self._gateway.verify_transaction(reference)
+        except PaystackServiceError as exc:
+            raise PaystackVerificationError(
+                "Paystack could not verify the transaction."
+            ) from exc
+
+        if verified.get("status") != "success" or verified.get("reference") != reference:
+            raise PaystackVerificationError("The Paystack transaction is not successful.")
+        if verified.get("currency") != payment.currency or payment.currency != "NGN":
+            raise PaystackVerificationError("The Paystack transaction currency does not match.")
+        amount_value = verified.get("amount")
+        if isinstance(amount_value, bool) or not isinstance(amount_value, (int, str)):
+            raise PaystackVerificationError("The Paystack transaction amount is invalid.")
+        try:
+            verified_amount = int(amount_value)
+            expected_amount = int(payment.amount * 100)
+        except (TypeError, ValueError, InvalidOperation) as exc:
+            raise PaystackVerificationError("The Paystack transaction amount is invalid.") from exc
+        if verified_amount != expected_amount:
+            raise PaystackVerificationError("The Paystack transaction amount does not match.")
+        return verified
+
+    def _verify_signature(
+        self,
+        raw_body: bytes,
+        headers: Mapping[str, str],
+        *,
+        now: int | None = None,
+    ) -> bool:
+        normalized_headers = {key.lower(): value for key, value in headers.items()}
+        current_time = int(time.time()) if now is None else now
+        modern_header = normalized_headers.get("paystack-signature")
+        if modern_header is not None:
+            if not self._webhook_secret:
+                return False
+            timestamp: str | None = None
+            signatures: list[str] = []
+            for entry in modern_header.split(","):
+                key, separator, value = entry.strip().partition("=")
+                if not separator:
+                    continue
+                if key == "t":
+                    if timestamp is not None or not value.isdigit():
+                        return False
+                    timestamp = value
+                elif key == "v1":
+                    _, separator, signature = value.partition(":")
+                    if separator and re.fullmatch(r"[0-9a-f]{128}", signature):
+                        signatures.append(signature)
+            if timestamp is None or not signatures:
+                return False
+            timestamp_value = int(timestamp)
+            if abs(current_time - timestamp_value) > SIGNATURE_TOLERANCE_SECONDS:
+                return False
+            signed_content = timestamp.encode("ascii") + b"." + raw_body
+            expected = hmac.new(
+                self._webhook_secret.encode("utf-8"),
+                signed_content,
+                hashlib.sha512,
+            ).hexdigest()
+            return any(hmac.compare_digest(expected, signature) for signature in signatures)
+
+        legacy_signature = normalized_headers.get("x-paystack-signature")
+        if legacy_signature is None or not self._legacy_webhook_secret:
+            return False
+        if not re.fullmatch(r"[0-9a-f]{128}", legacy_signature):
+            return False
+        expected = hmac.new(
+            self._legacy_webhook_secret.encode("utf-8"),
+            raw_body,
+            hashlib.sha512,
+        ).hexdigest()
+        return hmac.compare_digest(expected, legacy_signature)

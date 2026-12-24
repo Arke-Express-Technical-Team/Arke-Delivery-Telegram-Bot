@@ -1,4 +1,4 @@
-"""Tests for the Telegram command menu and start command behavior."""
+"""Tests for the Telegram command menu and webhook-only application startup."""
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -42,24 +42,38 @@ async def test_start_handler_replies_with_welcome_and_delivery_button() -> None:
 
 
 @pytest.mark.asyncio
-async def test_main_registers_commands_before_polling_and_closes_session(
+async def test_main_registers_telegram_webhook_and_keeps_http_server_running(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     events: list[str] = []
     close_session = AsyncMock()
-    bot = SimpleNamespace(session=SimpleNamespace(close=close_session))
+    set_webhook = AsyncMock(side_effect=lambda **_: events.append("set_webhook") or True)
+    bot = SimpleNamespace(
+        session=SimpleNamespace(close=close_session),
+        set_webhook=set_webhook,
+    )
 
     async def register_commands(_bot: object) -> None:
         events.append("register_commands")
 
-    async def start_polling(*_args: object, **_kwargs: object) -> None:
-        events.append("start_polling")
+    async def wait_for_shutdown() -> None:
+        events.append("wait_for_shutdown")
 
     dispatcher = SimpleNamespace(
         include_router=MagicMock(),
-        start_polling=AsyncMock(side_effect=start_polling),
+        resolve_used_update_types=MagicMock(return_value=["message", "callback_query"]),
+    )
+    http_runner = SimpleNamespace(
+        setup=AsyncMock(side_effect=lambda: events.append("http_setup")),
+        cleanup=AsyncMock(side_effect=lambda: events.append("http_cleanup")),
+    )
+    http_site = SimpleNamespace(
+        start=AsyncMock(side_effect=lambda: events.append("http_start")),
     )
 
+    monkeypatch.setattr(application.web, "AppRunner", lambda _app: http_runner)
+    monkeypatch.setattr(application.web, "TCPSite", lambda *_args, **_kwargs: http_site)
+    monkeypatch.setattr(application, "wait_for_shutdown", wait_for_shutdown)
     monkeypatch.setattr(
         application,
         "get_settings",
@@ -69,6 +83,12 @@ async def test_main_registers_commands_before_polling_and_closes_session(
             owner_telegram_username="tr_ea_su_re",
             supabase_url="http://localhost:54321",
             supabase_service_role_key=SecretStr("test-service-role-key"),
+            paystack_secret_key=None,
+            paystack_webhook_secret=None,
+            telegram_webhook_url="https://bot.example.com/webhooks/telegram",
+            telegram_webhook_secret=SecretStr("t" * 32),
+            http_host="127.0.0.1",
+            port=8080,
         ),
     )
     monkeypatch.setattr(application, "configure_logging", MagicMock())
@@ -78,9 +98,22 @@ async def test_main_registers_commands_before_polling_and_closes_session(
 
     await application.main()
 
-    assert events == ["register_commands", "start_polling"]
-    dispatcher.start_polling.assert_awaited_once()
-    assert dispatcher.start_polling.await_args.kwargs["owner_telegram_username"] == (
-        "tr_ea_su_re"
+    assert events == [
+        "http_setup",
+        "http_start",
+        "register_commands",
+        "set_webhook",
+        "wait_for_shutdown",
+        "http_cleanup",
+    ]
+    set_webhook.assert_awaited_once_with(
+        url="https://bot.example.com/webhooks/telegram",
+        secret_token="t" * 32,
+        allowed_updates=["message", "callback_query"],
+        drop_pending_updates=False,
     )
+    dispatcher.resolve_used_update_types.assert_called_once_with()
+    http_runner.setup.assert_awaited_once()
+    http_site.start.assert_awaited_once()
+    http_runner.cleanup.assert_awaited_once()
     close_session.assert_awaited_once()

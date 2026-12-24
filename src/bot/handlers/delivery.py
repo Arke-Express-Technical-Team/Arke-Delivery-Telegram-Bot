@@ -270,7 +270,7 @@ async def confirm_delivery_handler(
     delivery_service: DeliveryService,
     delivery_request_repository: DeliveryRequestRepository,
 ) -> None:
-    """Revalidate the latest selections and save only after explicit confirmation."""
+    """Revalidate, save the request, and ask for an email for hosted payment."""
     if await state.get_state() != DeliveryRequestStates.awaiting_confirmation.state:
         await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
         return
@@ -318,6 +318,8 @@ async def confirm_delivery_handler(
         return
 
     await state.clear()
+    await state.update_data(delivery_request_id=request_id)
+    await state.set_state(DeliveryRequestStates.awaiting_payment_email)
     if isinstance(callback.message, Message):
         await callback.message.answer(SAVE_SUCCESS_MESSAGE.format(request_id=request_id))
     await callback.answer()

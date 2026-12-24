@@ -104,7 +104,7 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | LOG_LEVEL is unknown | Settings validation fails with a safe startup message. |
 | OWNER_TELEGRAM_USERNAME is valid | The configured public username is normalized without `@` and used for the owner-contact link. |
 | OWNER_TELEGRAM_USERNAME is invalid | Settings validation fails with a safe startup message. |
-| Configuration validation fails at startup | The application exits without starting polling or exposing Pydantic input details. |
+| Configuration validation fails at startup | The application exits without starting the HTTP webhook server or exposing Pydantic input details. |
 
 ## 8. Maintenance checks when the catalogue changes
 
@@ -165,7 +165,7 @@ The current priced destination set is derived from DeliveryService outcomes rath
 | Scenario | Expected outcome |
 |---|---|
 | Inspect the command registry | Only implemented slash commands are listed, with a non-empty description. |
-| Register commands during startup | The bot publishes the centralized command definitions through Telegram's command API before polling begins. |
+| Register commands during startup | The bot publishes the centralized command definitions through Telegram's command API before the Telegram webhook is registered. |
 | Invoke /start | The start handler responds with the welcome message and the Start a delivery button. |
 | Select Start a delivery | The existing delivery:start callback begins the unchanged delivery conversation. |
 
@@ -179,7 +179,7 @@ The current priced destination set is derived from DeliveryService outcomes rath
 | Supabase returns a non-success HTTP status | DeliveryRequestSaveError is raised; the bot does not report success. |
 | Supabase returns an empty or malformed representation | DeliveryRequestSaveError is raised because no request ID was confirmed. |
 | Supabase is unreachable or times out | DeliveryRequestSaveError is raised and the bot does not report success. |
-| Bot starts without Supabase URL or service-role key | Startup exits safely before polling begins. |
+| Bot starts without Supabase URL or service-role key | Startup exits safely before the Telegram webhook is registered. |
 | A public/anonymous role accesses operational tables | RLS is enabled and the role has no table privileges. |
 | Service-role server accesses operational tables | The backend service role has the required table privileges. |
 | Create a payment record in a future payment feature | It must reference a delivery request and use a unique provider reference. |
@@ -221,3 +221,52 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 | Run payment repository unit tests | All HTTP behavior is verified with fake sessions; no Paystack credentials or production Supabase access are used. |
 | Run GitHub Actions for the feature PR | Lint, compilation, type checks, Python tests, local migration application, and pgTAP tests run in CI. |
 | Perform Telegram end-to-end testing | This remains a separate manual smoke test and is not required by the automated CI suite. |
+
+
+## 15. Paystack hosted checkout and webhook
+
+| Scenario | Expected outcome |
+|---|---|
+| Confirm a delivery request | The request is saved first with PENDING_PAYMENT. |
+| Submit invalid email | The bot requests a valid email and creates no payment attempt. |
+| Submit valid email | A distinct PaymentAttempt is saved as PENDING with customer_email and the approved request amount. |
+| Initialize Paystack | The request uses NGN, amount in kobo, channels card and bank_transfer, customer email, unique reference, and delivery request metadata. |
+| Generate a reference | It is unique and uses only characters accepted by Paystack. |
+| Receive the authorization URL | Telegram displays a URL button to the Paystack-hosted checkout page. |
+| Paystack initialization fails | The attempt is marked INITIALIZATION_FAILED when possible; the delivery remains PENDING_PAYMENT. |
+| Webhook has a missing, invalid, or stale signature | The endpoint returns HTTP 401 and changes no records. |
+| Webhook payload is malformed | The endpoint returns HTTP 400. |
+| A charge.success event arrives | The backend verifies it with Paystack before changing any payment or delivery status. |
+| Verified reference, currency, or amount differs | Processing fails; neither payment nor delivery is marked paid. |
+| Verified transaction succeeds | PaymentStatus becomes SUCCESS and paid_at is recorded. |
+| Request is still awaiting payment | DeliveryRequestStatus changes from PENDING_PAYMENT to PAID only. It is not accepted or completed automatically. |
+| The same webhook is delivered again | The unique event ID prevents duplicate processing and duplicate Telegram confirmation. |
+| Event reference is unknown | The event is recorded for audit, with no delivery status update. |
+| Unit tests execute | Paystack initialization, amount conversion, signature validation, verification, repository updates, Telegram handoff, and webhook routing use fakes. |
+| Actual test checkout executes | This requires Paystack test credentials and a public HTTPS webhook host; it is a manual test and is not run in CI. |
+
+## 16. Paystack operations checklist
+
+- Configure PAYSTACK_SECRET_KEY and PAYSTACK_WEBHOOK_SECRET only as server-side secrets.
+- Register the public HTTPS endpoint ending in /webhooks/paystack in the Paystack dashboard.
+- Ensure the deployment routes the platform-provided PORT to the aiohttp server.
+- Check GET /healthz before testing the webhook.
+- Never treat a redirect, checkout URL visit, or customer screenshot as proof of payment. Only the server-side verified transaction changes the persisted payment and delivery statuses.
+
+
+## 17. Telegram webhook transport
+
+| Scenario | Expected outcome |
+|---|---|
+| Start without TELEGRAM_WEBHOOK_URL or TELEGRAM_WEBHOOK_SECRET | Startup exits safely; the application does not fall back to polling. |
+| Configure an HTTP URL or a URL with the wrong path | Settings validation rejects it; the Telegram endpoint must be public HTTPS and end in /webhooks/telegram. |
+| Configure a weak or invalid secret | Settings validation rejects it before startup. |
+| Start the application with valid webhook settings | The existing aiohttp server starts, then setWebhook is called with the configured URL, secret, dispatcher update types, and drop_pending_updates=False. |
+| Receive an update with the correct Telegram secret header | The request is parsed as an aiogram Update and passed to Dispatcher.feed_update with the existing application dependencies. |
+| Receive an update without the secret header or with a wrong secret | The endpoint returns HTTP 401 and does not dispatch the update. |
+| Receive malformed JSON or an invalid Update payload | The endpoint returns HTTP 400 and does not dispatch the update. |
+| A dispatcher handler fails while processing an update | The endpoint logs the update ID and returns HTTP 500 so Telegram can retry. |
+| Inspect the running service | Telegram and Paystack webhooks and /healthz are served by the same aiohttp application and port. |
+| Shut down the process normally | The HTTP runner and bot session are closed; the configured Telegram webhook is not deleted. |
+| Inspect the bot update transport | Dispatcher.start_polling and getUpdates are not used. |
+| Run webhook unit tests | Valid update dispatch, dependency injection, invalid/missing secret, malformed payload, and shared HTTP routes are tested without contacting Telegram. |

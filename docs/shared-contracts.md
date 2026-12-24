@@ -121,3 +121,26 @@ The contract is implemented by `InMemoryPaymentRepository` for isolated unit tes
 Payment repository failures use operation-specific exceptions derived from `PaymentRepositoryError`: `PaymentCreationError`, `PaymentRetrievalError`, `PaymentStatusUpdateError`, and `PaymentEventRecordingError`.
 
 A successful payment attempt does not advance a delivery request to ACCEPTED or COMPLETED. Payment status and delivery status must be updated independently by the application workflow after the relevant business decision.
+
+
+## Paystack integration
+
+Payment creation and provider communication are implemented in the application service layer, not Telegram handlers. PaystackGateway initializes and verifies transactions. PaystackPaymentService coordinates the saved DeliveryRequest, PaymentRepository, and Paystack API.
+
+Checkout is initialized with the persisted request amount, converted from decimal NGN to kobo, the collected customer email, the application's unique reference, currency NGN, channels card and bank_transfer, and metadata containing the delivery request ID. The metadata is serialized as a JSON string for the Paystack API. PaymentAttempt now stores customer_email.
+
+The email is collected after the delivery request has been saved. The bot then displays the authorization URL as a Telegram URL button. No card or account details are collected by the bot.
+
+The aiohttp HTTP process exposes GET /healthz and POST /webhooks/paystack. Webhook signatures are checked against the raw request body before parsing. The modern Paystack-Signature header uses the PAYSTACK_WEBHOOK_SECRET signing secret and a 300-second timestamp window. The legacy x-paystack-signature header is supported with PAYSTACK_SECRET_KEY during migration.
+
+A charge.success event is checked against the Paystack verify endpoint. The verified reference, currency, status, and amount in kobo must match the saved PaymentAttempt. The payment is then marked SUCCESS; the delivery request transitions from PENDING_PAYMENT to PAID only. It is not automatically accepted or completed. Event IDs are deterministic hashes of the raw payload, and duplicate events do not send a second Telegram confirmation.
+
+
+## Telegram webhook transport
+
+- The same aiohttp application hosts GET /healthz, POST /webhooks/telegram, and POST /webhooks/paystack; it does not create a second server.
+- TELEGRAM_WEBHOOK_URL is the full public HTTPS URL ending in /webhooks/telegram. TELEGRAM_WEBHOOK_SECRET is a 32–256 character URL-safe secret.
+- Startup registers the Telegram webhook with allowed_updates derived from Dispatcher.resolve_used_update_types() and drop_pending_updates=False, preserving queued updates.
+- The Telegram endpoint validates X-Telegram-Bot-Api-Secret-Token with constant-time comparison before parsing the request. It validates the JSON as an aiogram Update, then calls Dispatcher.feed_update with the same location, pricing, repository, payment-service, and owner dependencies previously supplied to the polling dispatcher.
+- The service does not call Dispatcher.start_polling or Telegram getUpdates. A missing webhook URL or secret prevents startup; there is no silent polling fallback.
+- Ordinary application shutdown does not delete the configured Telegram webhook. Telegram can retry updates when the service is temporarily unavailable.

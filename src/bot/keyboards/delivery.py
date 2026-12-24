@@ -76,23 +76,6 @@ def build_dropoff_keyboard(requests: list[DeliveryRequest]) -> InlineKeyboardMar
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def _build_location_keyboard(
-    locations: list[Location],
-    callback_prefix: str,
-) -> InlineKeyboardMarkup:
-    """Build a one-button-per-row keyboard for location selections."""
-    rows = [
-        [
-            InlineKeyboardButton(
-                text=location.name,
-                callback_data=f"{callback_prefix}:{location.id}",
-            )
-        ]
-        for location in locations
-    ]
-    return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
 def build_review_keyboard() -> InlineKeyboardMarkup:
     """Build confirmation and navigation controls for the request summary."""
     return InlineKeyboardMarkup(
@@ -115,3 +98,34 @@ def build_review_keyboard() -> InlineKeyboardMarkup:
             ],
         ]
     )
+
+
+def build_paystack_checkout_keyboard(authorization_url: str) -> InlineKeyboardMarkup:
+    """Create a Telegram URL button that opens Paystack-hosted checkout."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Pay securely with Paystack",
+                    url=authorization_url,
+                )
+            ]
+        ]
+    )
+
+
+def _build_location_keyboard(
+    locations: list[Location],
+    callback_prefix: str,
+) -> InlineKeyboardMarkup:
+    """Build a one-button-per-row keyboard for location selections."""
+    rows = [
+        [
+            InlineKeyboardButton(
+                text=location.name,
+                callback_data=f"{callback_prefix}:{location.id}",
+            )
+        ]
+        for location in locations
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
