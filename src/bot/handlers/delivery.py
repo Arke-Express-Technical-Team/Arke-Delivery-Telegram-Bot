@@ -1,6 +1,7 @@
 """Telegram handlers for the complete delivery-request conversation."""
 
 import logging
+from dataclasses import replace
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
@@ -302,7 +303,12 @@ async def confirm_delivery_handler(
         return
 
     try:
-        request_id = await delivery_request_repository.create(request)
+        request_with_customer = replace(
+            request,
+            customer_telegram_id=callback.from_user.id,
+            customer_telegram_username=callback.from_user.username,
+        )
+        request_id = await delivery_request_repository.create(request_with_customer)
     except DeliveryRequestSaveError:
         logger.exception("Failed to save delivery request")
         await state.clear()

@@ -55,7 +55,7 @@ When the owner changes a fee, update the central pricing data and the documented
 
 ## Scaffold status
 
-Settings, logging, bot startup, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, reusable location-ID validation, and the centralized Telegram error router are implemented. The Telegram conversation coordinates pickup selection, priced drop-off selection, request review, explicit confirmation, and repository creation. The current repository remains an in-memory development implementation and is not durable production storage.
+Settings, logging, bot startup, domain models, service contracts, location/pricing services, centrally maintained confirmed pricing data, reusable location-ID validation, and the centralized Telegram error router are implemented. The Telegram conversation coordinates pickup selection, priced drop-off selection, request review, explicit confirmation, and repository creation. The production composition root injects `SupabaseDeliveryRequestRepository`; the in-memory implementation remains available for isolated unit tests.
 
 ## Integration rule
 
@@ -63,15 +63,17 @@ Implement public contracts in shared-contracts.md. Do not import another feature
 
 ## Decisions still pending stakeholder confirmation
 
-Routes without a configured price remain unavailable, and pickup and drop-off must always be different locations even where the category pricing fallback would otherwise return a fee. Customer-data collection, automatic owner notification or request handoff after a normal request, cancellation, and delivery-status updates remain outside this issue and require separate business approval.
+Routes without a configured price remain unavailable, and pickup and drop-off must always be different locations even where the category pricing fallback would otherwise return a fee. The request lifecycle and repository status-update operation are now defined; the admin workflow, authorization rules, and customer notifications for managing those statuses remain separate work requiring business approval. Automatic owner notification or request handoff after a normal request also remains out of scope.
 
 ## Delivery Request Persistence
 
 The `DeliveryRequestRepository` protocol defines the contract for persisting delivery requests. The application depends only on this interface, not on any specific database technology.
 
-**Current state:** An in-memory implementation (`InMemoryDeliveryRequestRepository`) is provided for development and testing. It stores requests in a local dictionary and generates UUID identifiers.
+**Current state:** `SupabaseDeliveryRequestRepository` writes confirmed requests through the Supabase REST API. The app stores the Telegram customer ID, optional username, pickup/drop-off identities, exact decimal NGN amount, and a database-generated UUID. `InMemoryDeliveryRequestRepository` remains available for unit tests.
 
-**Pending decision:** The database technology (PostgreSQL, SQLite, etc.) has not been approved. A persistent implementation must be built only after stakeholder approval.
+The schema is versioned under `supabase/migrations/`. It includes `delivery_requests`, `payments`, and `payment_events`. DeliveryRequest has a RequestStatus lifecycle of pending_payment, paid, accepted, in_progress, completed, and cancelled. Payment outcomes remain in the separate payment status. The repository protocol supports create, get by ID, and update_status; the Supabase adapter reconstructs saved location categories when retrieving a request. Payment tables are schema foundations only; Paystack initialization, callbacks, and webhook processing are not implemented in this change.
+
+The bot requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` at startup. The service-role key is server-only. RLS is enabled on all operational tables and access is revoked from `anon` and `authenticated`; the bot server accesses them with the service-role key. Local development uses the Supabase CLI stack. Production migrations are not applied automatically by this repository change.
 
 **Error handling:** Repository implementations raise `DeliveryRequestSaveError` on failure. The application layer catches this to provide safe user feedback without exposing technical details.
 
@@ -87,6 +89,6 @@ The conversation uses the existing LocationProvider, DeliveryService, and Delive
 5. The customer can change pickup or drop-off before confirmation. The summary and price are recalculated from the latest selections.
 6. Only the explicit confirmation callback invokes DeliveryRequestRepository.create. A success response is sent only after a request ID is returned. DeliveryRequestSaveError produces a safe failure response and is logged.
 
-The currently configured prices expose Chapel-to-individual-hall routes and hall-to-hall routes using the four confirmed hall-category prices. Cafe 1 and Cafe 2 and CMSS remain valid pickup choices but have no configured routes in the current price table. They therefore cannot proceed to a priced drop-off selection until a fee is approved.
+The delivery lifecycle is pending_payment → paid → accepted → in_progress → completed, with cancelled as a terminal cancellation state. Payment failures/reversals are represented on the payment record rather than as delivery statuses. RequestStatus is defined in the domain model and constrained to the same values in the database.\n\nThe currently configured prices expose Chapel-to-individual-hall routes and hall-to-hall routes using the four confirmed hall-category prices. Cafe 1 and Cafe 2 and CMSS remain valid pickup choices but have no configured routes in the current price table. They therefore cannot proceed to a priced drop-off selection until a fee is approved.
 
-The repository injected by the composition root is InMemoryDeliveryRequestRepository. It is temporary and non-durable: records are lost when the process restarts. This flow does not claim durable storage or automatically notify the owner.
+The repository injected by the composition root is SupabaseDeliveryRequestRepository. It writes to the configured Supabase project and returns the database-generated request UUID. This flow does not automatically notify the owner.

@@ -123,7 +123,7 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Save fails due to storage error | DeliveryRequestSaveError is raised; original exception is chained as `__cause__`. |
 | Failed save is never reported as success | The repository does not return an ID when persistence fails. |
 
-Retrieval scenarios are excluded pending explicit approval.
+The production bot composition root uses the Supabase-backed implementation. The in-memory implementation remains only for unit tests and implements the same create/get/update_status contract.
 
 ## 10. Automated test execution
 
@@ -168,3 +168,34 @@ The current priced destination set is derived from DeliveryService outcomes rath
 | Register commands during startup | The bot publishes the centralized command definitions through Telegram's command API before polling begins. |
 | Invoke /start | The start handler responds with the welcome message and the Start a delivery button. |
 | Select Start a delivery | The existing delivery:start callback begins the unchanged delivery conversation. |
+
+
+## 12. Supabase persistence
+
+| Scenario | Expected outcome |
+|---|---|
+| Confirm a valid delivery request with Supabase configured | A durable row is inserted and the database-generated UUID is returned. |
+| Persist a request | Telegram user ID, optional username, pickup/drop-off IDs and names, exact decimal amount, and NGN currency are stored. |
+| Supabase returns a non-success HTTP status | DeliveryRequestSaveError is raised; the bot does not report success. |
+| Supabase returns an empty or malformed representation | DeliveryRequestSaveError is raised because no request ID was confirmed. |
+| Supabase is unreachable or times out | DeliveryRequestSaveError is raised and the bot does not report success. |
+| Bot starts without Supabase URL or service-role key | Startup exits safely before polling begins. |
+| A public/anonymous role accesses operational tables | RLS is enabled and the role has no table privileges. |
+| Service-role server accesses operational tables | The backend service role has the required table privileges. |
+| Create a payment record in a future payment feature | It must reference a delivery request and use a unique provider reference. |
+| Process a provider event in a future webhook feature | Duplicate provider event IDs must be rejected by the unique index. |
+| Run the database CI workflow | Local Supabase migrations apply and pgTAP schema/security tests pass; no hosted project is linked or modified. |
+
+The Python repository tests mock the Supabase REST response. The Supabase CI workflow starts an isolated local stack, applies the checked-in migrations, and runs pgTAP assertions. It does not require production credentials.
+
+
+## 13. Request lifecycle
+
+| Scenario | Expected outcome |
+|---|---|
+| Construct a new DeliveryRequest | Its initial status is PENDING_PAYMENT. |
+| Inspect RequestStatus | It defines PENDING_PAYMENT, PAID, ACCEPTED, IN_PROGRESS, COMPLETED, and CANCELLED. |
+| Persist a request | The database status constraint accepts only the same six lifecycle values. |
+| Mark a request paid | Delivery request status becomes PAID; payment outcome is tracked separately. |
+| Mark a request accepted/in progress/completed/cancelled | The selected RequestStatus is persisted and returned by the repository. |
+| Retrieve a persisted request | Pickup and drop-off category values are reconstructed as LocationCategory enum values. |

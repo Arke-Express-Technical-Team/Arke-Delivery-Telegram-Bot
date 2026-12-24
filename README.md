@@ -6,10 +6,11 @@ A Telegram-based delivery bot for selecting pickup and drop-off locations, retri
 
 Requirements: Python 3.12+ and uv.
 
-1. Install dependencies: uv sync
-2. Copy .env.example to .env and set BOT_TOKEN. Set OWNER_TELEGRAM_USERNAME to the owner's Telegram username (without `@`) if it differs from the configured default.
-3. Run lint: uv run ruff check .
-4. Start the bot: uv run python src/main.py
+1. Install dependencies: `uv sync`.
+2. Start the local database with the Supabase CLI: `supabase start`, then apply migrations with `supabase db reset`.
+3. Copy `.env.example` to `.env`; set `BOT_TOKEN`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` using the local values printed by `supabase status`. Set `OWNER_TELEGRAM_USERNAME` if it differs from the configured default.
+4. Run lint: `uv run ruff check .`.
+5. Start the bot: `uv run python src/main.py`.
 
 Generate and commit uv.lock after dependency resolution so the team and CI use the same versions. Never commit your real .env or bot token.
 
@@ -45,6 +46,7 @@ Run `uv run ruff check .`, `uv run python -m compileall -q src tests`, `MYPYPATH
 
 ## Documentation
 
+- [Supabase persistence and local setup](docs/supabase-persistence.md)
 - [Documentation guide](docs/README.md)
 - [Project charter](docs/project-charter.md)
 - [Initial requirements](docs/initial-requirements.md)

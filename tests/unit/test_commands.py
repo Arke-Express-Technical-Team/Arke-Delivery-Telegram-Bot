@@ -67,6 +67,8 @@ async def test_main_registers_commands_before_polling_and_closes_session(
             bot_token=SecretStr("test-token"),
             log_level="INFO",
             owner_telegram_username="tr_ea_su_re",
+            supabase_url="http://localhost:54321",
+            supabase_service_role_key=SecretStr("test-service-role-key"),
         ),
     )
     monkeypatch.setattr(application, "configure_logging", MagicMock())

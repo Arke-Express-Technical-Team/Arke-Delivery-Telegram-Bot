@@ -9,15 +9,22 @@ In models/delivery.py:
 - LocationCategory: StrEnum with FEMALE_HALL, MALE_HALL, and OTHER values.
 - Location(id: str, name: str, category: LocationCategory = LocationCategory.OTHER, requires_manual_arrangement: bool = False): stable ID, display name, classification, and manual-arrangement flag.
 - PricingResult(amount: Decimal, currency: str = "NGN"): money uses Decimal, not float.
-- DeliveryRequest(pickup, dropoff, price): prepared request payload.
+- DeliveryRequest(pickup, dropoff, price, customer_telegram_id, customer_telegram_username, status): prepared delivery data. Telegram ID and username are added at confirmation; the username may be absent.
+- RequestStatus: the persisted delivery lifecycle:
+  - PENDING_PAYMENT: request is created and awaits payment.
+  - PAID: payment has been confirmed; delivery operations have not yet accepted the request.
+  - ACCEPTED: Arke Express has accepted the delivery.
+  - IN_PROGRESS: the delivery is being carried out.
+  - COMPLETED: delivery work is complete.
+  - CANCELLED: the delivery request has been cancelled.
+- Payment outcomes such as failed, abandoned, or reversed belong to the separate payment status, not RequestStatus.
 - ManualArrangementRequiredError: raised when a selected location cannot proceed through normal request preparation.
-- RequestStatus: initial vocabulary; persistence and transitions are not implemented.
 
 ## Approved pickup data
 
 In data/locations/approved_pickup_locations.py:
 
-- APPROVED_PICKUP_LOCATIONS is the single source of truth for all 15 approved pickup options. Cafe 1 and Cafe 2 are separate Location records with distinct IDs (`cafe_1` and `cafe_2`).
+- APPROVED_PICKUP_LOCATIONS is the single source of truth for all 15 approved pickup options. Cafe 1 and Cafe 2 are separate Location records with distinct IDs (cafe_1 and cafe_2).
 - Female halls: Deborah, Lydia, Dorcas, Mary.
 - Male halls: Joshua, John, Peter, Daniel, Paul, Joseph.
 - Other locations: Chapel, Cafe 1, Cafe 2, CMSS, and Other.
@@ -49,40 +56,39 @@ In services/contracts.py:
 - LocationProvider.location_exists(location_id) -> bool
 - PricingProvider.calculate(pickup, dropoff) -> PricingResult | None
 - DeliveryRequestRepository.create(request) -> str
+- DeliveryRequestRepository.get(request_id) -> DeliveryRequest | None
+- DeliveryRequestRepository.update_status(request_id, status) -> DeliveryRequest | None
+
+get returns None when the ID does not exist. update_status returns the updated request, or None when no row exists. Both durable and in-memory implementations follow the same protocol. The in-memory implementation is for tests only.
 
 In services/validation.py:
 
-- `resolve_location(location_provider, location_id) -> Location` resolves a customer-supplied ID through the existing LocationProvider.
-- `InvalidLocationError` is raised for non-string, empty, whitespace-only, or unknown location IDs.
+- resolve_location(location_provider, location_id) -> Location resolves a customer-supplied ID through the existing LocationProvider.
+- InvalidLocationError is raised for non-string, empty, whitespace-only, or unknown location IDs.
 - Provider/infrastructure exceptions are not converted into validation errors and must reach the appropriate error boundary.
 
 PricingProvider.calculate accepts the selected pickup and drop-off Location values. It returns None when the route is not configured or either location requires manual arrangement. DeliveryService.prepare_request raises ManualArrangementRequiredError before calling the pricing provider when either location is marked for manual arrangement.
 
+## Delivery request repository
+
+The repository contract is implemented by:
+
+- InMemoryDeliveryRequestRepository: isolated unit tests only; data is lost on process restart.
+- SupabaseDeliveryRequestRepository: production adapter using the server-side Supabase REST API and service-role key.
+
+Supabase stores the Telegram customer ID, optional username, location IDs/names/categories, decimal NGN amount, and RequestStatus. The service-role key must remain a backend secret. RLS is enabled on operational tables and public client roles have no table privileges.
+
+Repository failures use a shared DeliveryRequestRepositoryError base class with operation-specific subclasses: DeliveryRequestSaveError, DeliveryRequestRetrievalError, and DeliveryRequestStatusUpdateError. Storage response details and credentials must not be exposed to Telegram users.
+
 ## Module expectations
 
-- **Locations**: accepts location IDs/domain values and returns approved Location objects and classifications. No Telegram imports.
-- **Pricing**: accepts two Location values and returns PricingResult or None. Resolves exact pairs or the confirmed hall-category pair. No Telegram handlers, keyboards, FSM, or message objects.
-- **Delivery request**: coordinates preparation/creation through contracts; does not implement pricing rules.
-- **Telegram conversation**: owns prompts, buttons, and state; calls services and renders results. It must check the manual-arrangement flag and show the owner-contact instruction rather than proceeding to drop-off/pricing.
-- **Validation/error handling**: reusable application validation stays independent of aiogram; the Telegram boundary translates expected validation outcomes and delegates unexpected failures to the centralized error router.
+- Locations: accepts location IDs/domain values and returns approved Location objects and classifications. No Telegram imports.
+- Pricing: accepts two Location values and returns PricingResult or None. Resolves exact pairs or the confirmed hall-category pair. No Telegram handlers, keyboards, FSM, or message objects.
+- Delivery request: coordinates preparation/creation through contracts; does not implement pricing rules.
+- Telegram conversation: owns prompts, buttons, and state; calls services and renders results. It must check the manual-arrangement flag and show the owner-contact instruction rather than proceeding to drop-off/pricing.
+- Validation/error handling: reusable application validation stays independent of aiogram; the Telegram boundary translates expected validation outcomes and delegates unexpected failures to the centralized error router.
 
 ## Contract-change procedure
-
-1. Explain why and which modules are affected in the GitHub issue/PR.
-2. Propose the smallest compatible change.
-3. Update model/interface definitions and this document.
-4. Update the documented scenarios in docs/testing-scenarios.md.
-5. Notify dependent issue owners before merge.
-
-## Delivery Request Repository
-
-In services/contracts.py and repositories/delivery_request_repository.py:
-
-- `DeliveryRequestRepository.create(request) -> str`: Saves a delivery request and returns its unique identifier.
-- `DeliveryRequestSaveError`: Raised when persistence fails. Implementations must wrap underlying storage errors in this exception.
-- `InMemoryDeliveryRequestRepository`: Temporary in-memory implementation for development and testing. **Not for production use.** Must be replaced with a persistent database implementation after storage technology approval.
-
-### Contract-change procedure (addition)
 
 1. Explain why and which modules are affected in the GitHub issue/PR.
 2. Propose the smallest compatible change.
