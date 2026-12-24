@@ -19,7 +19,7 @@ from services.contracts import (
     DeliveryRequestRepositoryError,
     DeliveryRequestRetrievalError,
     DeliveryRequestSaveError,
-    DeliveryDeliveryRequestStatusUpdateError,
+    DeliveryRequestStatusUpdateError,
 )
 
 
@@ -212,4 +212,4 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                 )
             return self._from_record(rows[0])
         except DeliveryRequestRepositoryError as exc:
-            raise DeliveryDeliveryRequestStatusUpdateError(str(exc)) from exc
+            raise DeliveryRequestStatusUpdateError(str(exc)) from exc

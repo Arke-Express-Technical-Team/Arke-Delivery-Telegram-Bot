@@ -205,7 +205,7 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 
 | Scenario | Expected outcome |
 |---|---|
-| Construct a PaymentAttempt | It starts with PaymentStatus.PENDING and does not alter the DeliveryDeliveryRequestStatus. |
+| Construct a PaymentAttempt | It starts with PaymentStatus.PENDING and does not alter the DeliveryRequestStatus. |
 | Inspect PaymentStatus | It defines pending, success, failed, abandoned, reversed, and initialization_failed. |
 | Inspect PaymentMethod | It defines card and bank_transfer. |
 | Create an attempt with a positive NGN amount and unique provider reference | The repository stores it and returns its identifier. |

@@ -19,7 +19,7 @@ from repositories.delivery_request_repository import SupabaseDeliveryRequestRepo
 from services.contracts import (
     DeliveryRequestRetrievalError,
     DeliveryRequestSaveError,
-    DeliveryDeliveryRequestStatusUpdateError,
+    DeliveryRequestStatusUpdateError,
 )
 
 
@@ -250,7 +250,7 @@ async def test_update_status_wraps_supabase_errors(monkeypatch):
     session = FakeSession(FakeResponse(500, {"message": "database unavailable"}))
     repository = fake_repository(monkeypatch, session)
 
-    with pytest.raises(DeliveryDeliveryRequestStatusUpdateError, match="HTTP 500"):
+    with pytest.raises(DeliveryRequestStatusUpdateError, match="HTTP 500"):
         await repository.update_status(
             response_record()["id"],
             DeliveryRequestStatus.CANCELLED,
