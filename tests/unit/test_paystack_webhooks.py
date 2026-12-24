@@ -1,8 +1,8 @@
 """HTTP route tests for health, Telegram updates, and Paystack webhooks."""
 
-from asyncio import run as run_async
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
+import asyncio
+import types
+import unittest.mock
 
 
 TELEGRAM_SECRET = "telegram-test-secret-" + ("x" * 20)
@@ -40,13 +40,13 @@ def make_client(app):
 
 def make_app(
     service: FakePaymentService,
-    bot: SimpleNamespace,
-    dispatcher: SimpleNamespace | None = None,
+    bot: types.SimpleNamespace,
+    dispatcher: types.SimpleNamespace | None = None,
 ):
     from bot.webhooks import create_http_app
 
     if dispatcher is None:
-        dispatcher = SimpleNamespace(feed_update=AsyncMock())
+        dispatcher = types.SimpleNamespace(feed_update=unittest.mock.AsyncMock())
     return create_http_app(
         service,  # type: ignore[arg-type]
         bot,  # type: ignore[arg-type]
@@ -59,7 +59,7 @@ def make_app(
 def test_health_endpoint_and_verified_payment_notification() -> None:
     async def run() -> None:
         service = FakePaymentService()
-        bot = SimpleNamespace(send_message=AsyncMock())
+        bot = types.SimpleNamespace(send_message=unittest.mock.AsyncMock())
         app = make_app(service, bot)
 
         async with make_client(app) as client:
@@ -78,13 +78,13 @@ def test_health_endpoint_and_verified_payment_notification() -> None:
         assert bot.send_message.await_args.args[0] == 123456789
         assert "delivery-123" in bot.send_message.await_args.args[1]
 
-    run_async(run())
+    asyncio.run(run())
 
 
 def test_paystack_endpoint_rejects_invalid_signature() -> None:
     async def run() -> None:
         service = FakePaymentService()
-        bot = SimpleNamespace(send_message=AsyncMock())
+        bot = types.SimpleNamespace(send_message=unittest.mock.AsyncMock())
         app = make_app(service, bot)
 
         async with make_client(app) as client:
@@ -97,14 +97,14 @@ def test_paystack_endpoint_rejects_invalid_signature() -> None:
         assert response.status == 401
         bot.send_message.assert_not_awaited()
 
-    run_async(run())
+    asyncio.run(run())
 
 
 def test_telegram_webhook_dispatches_valid_updates_with_application_dependencies() -> None:
     async def run() -> None:
         service = FakePaymentService()
-        bot = SimpleNamespace(send_message=AsyncMock())
-        dispatcher = SimpleNamespace(feed_update=AsyncMock())
+        bot = types.SimpleNamespace(send_message=unittest.mock.AsyncMock())
+        dispatcher = types.SimpleNamespace(feed_update=unittest.mock.AsyncMock())
         app = make_app(service, bot, dispatcher)
 
         async with make_client(app) as client:
@@ -124,14 +124,14 @@ def test_telegram_webhook_dispatches_valid_updates_with_application_dependencies
         assert args.args[1].update_id == 42
         assert args.kwargs["location_provider"] == "test-locations"
 
-    run_async(run())
+    asyncio.run(run())
 
 
 def test_telegram_webhook_rejects_missing_or_invalid_secret() -> None:
     async def run() -> None:
         service = FakePaymentService()
-        bot = SimpleNamespace(send_message=AsyncMock())
-        dispatcher = SimpleNamespace(feed_update=AsyncMock())
+        bot = types.SimpleNamespace(send_message=unittest.mock.AsyncMock())
+        dispatcher = types.SimpleNamespace(feed_update=unittest.mock.AsyncMock())
         app = make_app(service, bot, dispatcher)
 
         async with make_client(app) as client:
@@ -149,14 +149,14 @@ def test_telegram_webhook_rejects_missing_or_invalid_secret() -> None:
         assert invalid.status == 401
         dispatcher.feed_update.assert_not_awaited()
 
-    run_async(run())
+    asyncio.run(run())
 
 
 def test_telegram_webhook_rejects_malformed_or_invalid_update_payloads() -> None:
     async def run() -> None:
         service = FakePaymentService()
-        bot = SimpleNamespace(send_message=AsyncMock())
-        dispatcher = SimpleNamespace(feed_update=AsyncMock())
+        bot = types.SimpleNamespace(send_message=unittest.mock.AsyncMock())
+        dispatcher = types.SimpleNamespace(feed_update=unittest.mock.AsyncMock())
         app = make_app(service, bot, dispatcher)
 
         async with make_client(app) as client:
@@ -175,4 +175,4 @@ def test_telegram_webhook_rejects_malformed_or_invalid_update_payloads() -> None
         assert invalid.status == 400
         dispatcher.feed_update.assert_not_awaited()
 
-    run_async(run())
+    asyncio.run(run())
