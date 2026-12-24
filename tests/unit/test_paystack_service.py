@@ -138,6 +138,17 @@ def signed_webhook(
     }
 
 
+def test_webhook_intake_requires_paystack_verification_credentials() -> None:
+    service = PaystackPaymentService(
+        PaystackGateway(None),
+        InMemoryPaymentRepository(),
+        InMemoryDeliveryRequestRepository(),
+        webhook_secret=WEBHOOK_SECRET,
+    )
+
+    assert service.webhook_is_configured is False
+
+
 @pytest.mark.asyncio
 async def test_start_checkout_converts_ngn_to_kobo_and_persists_pending_attempt() -> None:
     service, gateway, payments, _, delivery_id = await make_service()
