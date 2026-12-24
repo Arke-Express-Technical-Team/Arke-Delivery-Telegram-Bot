@@ -67,3 +67,46 @@ Run the local database tests with supabase db reset followed by
 supabase test db. The Python test suite covers request acknowledgement,
 signature rejection, RPC request construction, worker verification, and
 notification retry behaviour.
+
+
+## Delivery confirmation idempotency
+
+A delivery confirmation callback uses a stable key composed from the Telegram
+customer ID and the Telegram message ID of the review message. Repeated callback
+updates for that same review message therefore share one key. The
+`delivery_requests.confirmation_idempotency_key` unique index is the
+cross-process concurrency boundary; it is not dependent on an in-memory lock
+or aiogram FSM state.
+
+The repository inserts with PostgREST conflict handling. If another request
+already owns the key, it retrieves and returns that row's ID. A key is not
+reused for a different review message. The review state is retained after a
+persistence failure so that retrying the same confirmation message uses the
+same key. The key is scoped to a Telegram user and message ID.
+
+## Payment retry and request recovery
+
+The delivery request is saved before checkout initialization. A customer can
+resume the latest pending-payment request from `/start`, or use the
+`Retry payment` button after an initialization/configuration failure. The
+callback reloads the request from Supabase and verifies both the Telegram
+customer ID and `pending_payment` status before restoring the email-entry
+state. It does not trust the request ID embedded in callback data by itself.
+
+Every retry creates a new payment attempt with a new Paystack reference; it
+does not create a second delivery request. Existing failed initialization
+attempts remain available for audit. When Paystack configuration is
+temporarily unavailable, the button preserves a way to resume the saved
+request after configuration is restored. Recovery after a process restart
+does not depend on MemoryStorage retaining the previous FSM state.
+
+## Verification scenarios
+
+The Python regression tests cover repeated/concurrent confirmation saves,
+mismatched key reuse, recovery scoped to the customer, pending-only resume,
+the payment retry keyboard, and the Supabase conflict-insert/read-existing-ID
+path. The local Supabase pgTAP test checks the unique confirmation index,
+duplicate insert behavior, duplicate webhook event intake, and that a second
+worker cannot claim an event while the first worker's lease is active. The
+existing payment persistence pgTAP suite continues to cover atomic completion
+and rollback between payment, delivery, event, and notification-outbox writes.
