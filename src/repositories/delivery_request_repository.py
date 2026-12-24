@@ -55,7 +55,13 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         if idempotency_key is not None:
             existing_id = self._idempotency_keys.get(idempotency_key)
             if existing_id is not None:
-                if self._storage[existing_id] != request:
+                # Lifecycle status can change after payment; compare the immutable
+                # confirmation payload, not the request's current lifecycle state.
+                existing_request = replace(
+                    self._storage[existing_id],
+                    status=request.status,
+                )
+                if existing_request != request:
                     raise DeliveryRequestSaveError(
                         "A confirmation key cannot be reused for a different request."
                     )
