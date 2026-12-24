@@ -17,6 +17,7 @@ from models.delivery import (
     DeliveryRequestStatus,
     PaymentAttempt,
     PaymentEvent,
+    PaymentMethod,
     PaymentStatus,
 )
 from services.contracts import (
@@ -317,12 +318,20 @@ class PaystackPaymentService:
             transaction_id = verified.get("id")
             metadata = dict(payment.provider_metadata)
             channel = verified.get("channel")
+            payment_method: PaymentMethod | None = None
             if isinstance(channel, str):
                 metadata["channel"] = channel
+                if channel == "card":
+                    payment_method = PaymentMethod.CARD
+                elif channel in {"bank", "bank_transfer"}:
+                    payment_method = PaymentMethod.BANK_TRANSFER
             updated_payment = await self._payments.update_status(
                 reference,
                 PaymentStatus.SUCCESS,
-                provider_transaction_id=str(transaction_id) if transaction_id is not None else None,
+                payment_method=payment_method,
+                provider_transaction_id=(
+                    str(transaction_id) if transaction_id is not None else None
+                ),
                 provider_metadata=metadata,
             )
             if updated_payment is None:

@@ -9,6 +9,7 @@ from models.delivery import (
     LocationCategory,
     PaymentAttempt,
     PaymentEvent,
+    PaymentMethod,
     PaymentStatus,
     PricingResult,
 )
@@ -108,6 +109,7 @@ class PaymentRepository(Protocol):
         provider_reference: str,
         status: PaymentStatus,
         *,
+        payment_method: PaymentMethod | None = None,
         provider_transaction_id: str | None = None,
         provider_metadata: dict[str, Any] | None = None,
         checkout_url: str | None = None,

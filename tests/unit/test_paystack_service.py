@@ -14,6 +14,7 @@ from models.delivery import (
     DeliveryRequestStatus,
     Location,
     PaymentAttempt,
+    PaymentMethod,
     PaymentStatus,
     PricingResult,
 )
@@ -202,6 +203,7 @@ async def test_success_webhook_verifies_amount_and_marks_request_paid_only() -> 
     assert stored_payment.status is PaymentStatus.SUCCESS
     assert stored_payment.provider_transaction_id == "456789"
     assert stored_payment.provider_metadata["channel"] == "bank"
+    assert stored_payment.payment_method is PaymentMethod.BANK_TRANSFER
     assert stored_payment.paid_at is not None
     assert stored_delivery is not None
     assert stored_delivery.status is DeliveryRequestStatus.PAID

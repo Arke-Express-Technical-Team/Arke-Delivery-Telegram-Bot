@@ -42,6 +42,7 @@ async def test_health_endpoint_and_verified_payment_notification() -> None:
 
     async with TestClient(TestServer(app)) as client:
         health = await client.get("/healthz")
+        health_payload = await health.json()
         webhook = await client.post(
             "/webhooks/paystack",
             data=b'{"event":"charge.success"}',
@@ -49,7 +50,7 @@ async def test_health_endpoint_and_verified_payment_notification() -> None:
         )
 
     assert health.status == 200
-    assert await health.json() == {"status": "ok"}
+    assert health_payload == {"status": "ok"}
     assert webhook.status == 200
     bot.send_message.assert_awaited_once()
     assert bot.send_message.await_args.args == (123456789,)

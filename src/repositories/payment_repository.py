@@ -88,6 +88,7 @@ class InMemoryPaymentRepository(PaymentRepository):
         provider_reference: str,
         status: PaymentStatus,
         *,
+        payment_method: PaymentMethod | None = None,
         provider_transaction_id: str | None = None,
         provider_metadata: dict[str, Any] | None = None,
         checkout_url: str | None = None,
@@ -104,6 +105,10 @@ class InMemoryPaymentRepository(PaymentRepository):
             "status": status,
             "updated_at": now,
         }
+        if payment_method is not None:
+            if not isinstance(payment_method, PaymentMethod):
+                raise PaymentStatusUpdateError("A valid payment method is required.")
+            updates["payment_method"] = payment_method
         if provider_transaction_id is not None:
             updates["provider_transaction_id"] = provider_transaction_id
         if provider_metadata is not None:
@@ -296,6 +301,7 @@ class SupabasePaymentRepository(PaymentRepository):
         provider_reference: str,
         status: PaymentStatus,
         *,
+        payment_method: PaymentMethod | None = None,
         provider_transaction_id: str | None = None,
         provider_metadata: dict[str, Any] | None = None,
         checkout_url: str | None = None,
@@ -307,6 +313,10 @@ class SupabasePaymentRepository(PaymentRepository):
             "status": status.value,
             "updated_at": _utc_now().isoformat(),
         }
+        if payment_method is not None:
+            if not isinstance(payment_method, PaymentMethod):
+                raise PaymentStatusUpdateError("A valid payment method is required.")
+            payload["payment_method"] = payment_method.value
         if provider_transaction_id is not None:
             payload["provider_transaction_id"] = provider_transaction_id
         if provider_metadata is not None:
