@@ -17,15 +17,12 @@ import aiohttp
 from models.delivery import (
     DeliveryRequestStatus,
     PaymentAttempt,
-    PaymentEvent,
-    PaymentMethod,
     PaymentStatus,
 )
 from services.contracts import (
     DeliveryRequestRepository,
     DeliveryRequestRepositoryError,
     PaymentCreationError,
-    PaymentEventAlreadyRecordedError,
     PaymentRepository,
     PaymentRepositoryError,
 )
@@ -338,80 +335,8 @@ class PaystackPaymentService:
         *,
         now: int | None = None,
     ) -> PaystackWebhookResult:
-        """Validate, verify and persist a Paystack webhook before acknowledging it."""
-        if not self.webhook_is_configured:
-            raise PaystackNotConfiguredError("Paystack webhook verification is not configured.")
-        if not self._verify_signature(raw_body, headers, now=now):
-            raise InvalidPaystackWebhookSignature("The Paystack webhook signature is invalid.")
-
-        try:
-            payload = json.loads(raw_body)
-        except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as exc:
-            raise InvalidPaystackWebhookPayload("The webhook body is not valid JSON.") from exc
-        if not isinstance(payload, dict):
-            raise InvalidPaystackWebhookPayload("The webhook body must be a JSON object.")
-        event_type = payload.get("event")
-        data = payload.get("data")
-        if not isinstance(event_type, str) or not event_type.strip() or not isinstance(data, dict):
-            raise InvalidPaystackWebhookPayload("The webhook event is incomplete.")
-
-        reference_value = data.get("reference")
-        reference = reference_value if isinstance(reference_value, str) else None
-        event_id = f"paystack:{hashlib.sha256(raw_body).hexdigest()}"
-        payment = (
-            await self._payments.get_by_reference(reference)
-            if reference is not None
-            else None
-        )
-        result = PaystackWebhookResult()
-
-        if event_type == "charge.success" and payment is not None and reference is not None:
-            verified = await self._verify_successful_transaction(reference, payment)
-            transaction_id = verified.get("id")
-            metadata = dict(payment.provider_metadata)
-            channel = verified.get("channel")
-            payment_method: PaymentMethod | None = None
-            if isinstance(channel, str):
-                metadata["channel"] = channel
-                if channel == "card":
-                    payment_method = PaymentMethod.CARD
-                elif channel in {"bank", "bank_transfer"}:
-                    payment_method = PaymentMethod.BANK_TRANSFER
-            updated_payment = await self._payments.update_status(
-                reference,
-                PaymentStatus.SUCCESS,
-                payment_method=payment_method,
-                provider_transaction_id=(
-                    str(transaction_id) if transaction_id is not None else None
-                ),
-                provider_metadata=metadata,
-            )
-            if updated_payment is None:
-                raise PaystackVerificationError("The payment attempt could not be updated.")
-
-            delivery = await self._deliveries.get(payment.delivery_request_id)
-            if delivery is not None and delivery.status is DeliveryRequestStatus.PENDING_PAYMENT:
-                updated_delivery = await self._deliveries.update_status(
-                    payment.delivery_request_id,
-                    DeliveryRequestStatus.PAID,
-                )
-                if updated_delivery is not None:
-                    result = PaystackWebhookResult(
-                        delivery_request_id=payment.delivery_request_id,
-                        customer_telegram_id=delivery.customer_telegram_id,
-                    )
-
-        event = PaymentEvent(
-            event_type=event_type,
-            provider_event_id=event_id,
-            payment_reference=reference,
-            payload=payload,
-        )
-        try:
-            await self._payments.record_processed_event(event)
-        except PaymentEventAlreadyRecordedError:
-            return PaystackWebhookResult(duplicate=True)
-        return result
+        """Backward-compatible alias: webhook requests are always queued, never processed inline."""
+        return await self.enqueue_webhook(raw_body, headers, now=now)
 
     async def _verify_successful_transaction(
         self,
