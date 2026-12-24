@@ -249,9 +249,24 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                     "GET",
                     params={
                         "confirmation_idempotency_key": f"eq.{idempotency_key}",
-                        "select": "id",
+                        "select": "*",
                     },
                 )
+                if len(rows) != 1:
+                    raise DeliveryRequestRepositoryError(
+                        "Supabase did not return the existing confirmation request."
+                    )
+                stored_request = self._from_record(rows[0])
+                # Lifecycle status may have changed after payment, but the original
+                # confirmation key must still identify the same immutable request.
+                stored_payload = replace(
+                    stored_request,
+                    status=request.status,
+                )
+                if stored_payload != request:
+                    raise DeliveryRequestRepositoryError(
+                        "A confirmation key cannot be reused for a different request."
+                    )
             if not rows or not rows[0].get("id"):
                 raise DeliveryRequestRepositoryError(
                     "Supabase did not return a delivery request identifier."
