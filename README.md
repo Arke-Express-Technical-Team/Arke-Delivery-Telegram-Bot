@@ -58,3 +58,14 @@ Run `uv run ruff check .`, `uv run python -m compileall -q src tests`, `MYPYPATH
 - [Developer onboarding](docs/developer-onboarding.md)
 - [Implementation plan](docs/implementation-plan.md)
 - [Error handling and logging conventions](docs/error-handling-and-logging.md)
+
+
+## Paystack hosted checkout
+
+After the customer confirms a priced delivery request, the bot saves it with status pending_payment and asks for the customer's email address. The application creates a separate pending payment attempt and initializes Paystack on the server. The customer receives a Paystack-hosted authorization URL in Telegram; the hosted page offers card and bank transfer.
+
+The approved amount is loaded from the saved delivery request and converted from NGN to kobo only at the Paystack API boundary. Each attempt gets a unique application-generated reference, and the delivery request ID is included in Paystack metadata. The customer's email is saved against the payment attempt.
+
+A signed Paystack webhook is received by the aiohttp server running beside Telegram polling. For charge.success, the backend verifies the transaction with Paystack and checks the reference, NGN currency, and exact amount before marking the payment successful and the delivery request paid. It does not accept or complete the delivery automatically.
+
+Configure PAYSTACK_SECRET_KEY and PAYSTACK_WEBHOOK_SECRET as deployment secrets. Set Paystack's webhook URL to https://<your-public-host>/webhooks/paystack. The HTTP server also exposes GET /healthz and listens on PORT (8080 locally). Automated tests use mocked Paystack responses and signed webhook fixtures; a real test-mode checkout and Telegram interaction remain manual checks.

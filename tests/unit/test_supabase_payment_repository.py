@@ -306,3 +306,32 @@ async def test_record_processed_event_wraps_supabase_errors(monkeypatch):
                 payload={"event": "charge.success"},
             )
         )
+
+
+@pytest.mark.asyncio
+async def test_create_persists_customer_email(monkeypatch):
+    session = FakeSession([FakeResponse(201, [{"id": PAYMENT_ID}])])
+    repository = fake_repository(monkeypatch, session)
+    attempt = PaymentAttempt(
+        delivery_request_id=DELIVERY_ID,
+        provider_reference=PAYMENT_REFERENCE,
+        amount=Decimal("700.00"),
+        customer_email="customer@example.com",
+    )
+
+    await repository.create(attempt)
+
+    assert session.requests[0]["json"]["customer_email"] == "customer@example.com"
+
+
+@pytest.mark.asyncio
+async def test_get_by_reference_reconstructs_customer_email(monkeypatch):
+    record = payment_record()
+    record["customer_email"] = "customer@example.com"
+    session = FakeSession([FakeResponse(200, [record])])
+    repository = fake_repository(monkeypatch, session)
+
+    attempt = await repository.get_by_reference(PAYMENT_REFERENCE)
+
+    assert attempt is not None
+    assert attempt.customer_email == "customer@example.com"

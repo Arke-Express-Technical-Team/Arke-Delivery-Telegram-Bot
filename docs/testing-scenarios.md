@@ -221,3 +221,34 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 | Run payment repository unit tests | All HTTP behavior is verified with fake sessions; no Paystack credentials or production Supabase access are used. |
 | Run GitHub Actions for the feature PR | Lint, compilation, type checks, Python tests, local migration application, and pgTAP tests run in CI. |
 | Perform Telegram end-to-end testing | This remains a separate manual smoke test and is not required by the automated CI suite. |
+
+
+## 15. Paystack hosted checkout and webhook
+
+| Scenario | Expected outcome |
+|---|---|
+| Confirm a delivery request | The request is saved first with PENDING_PAYMENT. |
+| Submit invalid email | The bot requests a valid email and creates no payment attempt. |
+| Submit valid email | A distinct PaymentAttempt is saved as PENDING with customer_email and the approved request amount. |
+| Initialize Paystack | The request uses NGN, amount in kobo, channels card and bank_transfer, customer email, unique reference, and delivery request metadata. |
+| Generate a reference | It is unique and uses only characters accepted by Paystack. |
+| Receive the authorization URL | Telegram displays a URL button to the Paystack-hosted checkout page. |
+| Paystack initialization fails | The attempt is marked INITIALIZATION_FAILED when possible; the delivery remains PENDING_PAYMENT. |
+| Webhook has a missing, invalid, or stale signature | The endpoint returns HTTP 401 and changes no records. |
+| Webhook payload is malformed | The endpoint returns HTTP 400. |
+| A charge.success event arrives | The backend verifies it with Paystack before changing any payment or delivery status. |
+| Verified reference, currency, or amount differs | Processing fails; neither payment nor delivery is marked paid. |
+| Verified transaction succeeds | PaymentStatus becomes SUCCESS and paid_at is recorded. |
+| Request is still awaiting payment | DeliveryRequestStatus changes from PENDING_PAYMENT to PAID only. It is not accepted or completed automatically. |
+| The same webhook is delivered again | The unique event ID prevents duplicate processing and duplicate Telegram confirmation. |
+| Event reference is unknown | The event is recorded for audit, with no delivery status update. |
+| Unit tests execute | Paystack initialization, amount conversion, signature validation, verification, repository updates, Telegram handoff, and webhook routing use fakes. |
+| Actual test checkout executes | This requires Paystack test credentials and a public HTTPS webhook host; it is a manual test and is not run in CI. |
+
+## 16. Paystack operations checklist
+
+- Configure PAYSTACK_SECRET_KEY and PAYSTACK_WEBHOOK_SECRET only as server-side secrets.
+- Register the public HTTPS endpoint ending in /webhooks/paystack in the Paystack dashboard.
+- Ensure the deployment routes the platform-provided PORT to the aiohttp server.
+- Check GET /healthz before testing the webhook.
+- Never treat a redirect, checkout URL visit, or customer screenshot as proof of payment. Only the server-side verified transaction changes the persisted payment and delivery statuses.

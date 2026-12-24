@@ -43,3 +43,16 @@ def test_settings_reject_invalid_owner_telegram_username(username: str) -> None:
             bot_token=SecretStr("test-token"),
             owner_telegram_username=username,
         )
+
+
+def test_settings_default_http_server_values() -> None:
+    settings = Settings(bot_token=SecretStr("test-token"))
+
+    assert settings.http_host == "0.0.0.0"
+    assert settings.port == 8080
+
+
+@pytest.mark.parametrize("port", [0, -1, 65536])
+def test_settings_reject_invalid_http_port(port: int) -> None:
+    with pytest.raises(ValidationError):
+        Settings(bot_token=SecretStr("test-token"), port=port)
