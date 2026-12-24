@@ -246,7 +246,7 @@ begin
        set processing_status = case when attempts >= 10 then 'failed' else 'received' end,
            next_attempt_at = now() + least(
                interval '15 minutes',
-               interval '5 seconds' * power(2, greatest(attempts - 1, 0))
+               interval '5 seconds' * power(2, greatest(attempts - 1, 0))::double precision
            ),
            locked_until = null,
            last_error = left(coalesce(p_error, 'Unknown processing error'), 1000)
