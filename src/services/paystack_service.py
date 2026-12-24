@@ -6,9 +6,10 @@ import logging
 import re
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
-from typing import Any, Mapping
+from typing import Any
 from urllib.parse import quote, urlsplit
 
 import aiohttp
@@ -27,7 +28,6 @@ from services.contracts import (
     PaymentEventAlreadyRecordedError,
     PaymentRepository,
     PaymentRepositoryError,
-    PaymentStatusUpdateError,
 )
 
 logger = logging.getLogger(__name__)

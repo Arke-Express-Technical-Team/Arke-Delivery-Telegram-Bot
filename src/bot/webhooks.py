@@ -2,9 +2,9 @@
 
 import logging
 
-from aiohttp import web
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
+from aiohttp import web
 
 from bot.messages import PAYMENT_SUCCESS_MESSAGE
 from services.paystack_service import (

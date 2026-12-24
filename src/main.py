@@ -3,8 +3,8 @@
 import asyncio
 import logging
 
-from aiohttp import web
 from aiogram import Bot, Dispatcher
+from aiohttp import web
 from aiogram.fsm.storage.memory import MemoryStorage
 from pydantic import ValidationError
 
