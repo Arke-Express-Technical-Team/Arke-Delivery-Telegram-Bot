@@ -386,8 +386,11 @@ class PaystackPaymentService:
             raise PaystackVerificationError("The Paystack transaction is not successful.")
         if verified.get("currency") != payment.currency or payment.currency != "NGN":
             raise PaystackVerificationError("The Paystack transaction currency does not match.")
+        amount_value = verified.get("amount")
+        if isinstance(amount_value, bool) or not isinstance(amount_value, (int, str)):
+            raise PaystackVerificationError("The Paystack transaction amount is invalid.")
         try:
-            verified_amount = int(verified.get("amount"))
+            verified_amount = int(amount_value)
             expected_amount = int(payment.amount * 100)
         except (TypeError, ValueError, InvalidOperation) as exc:
             raise PaystackVerificationError("The Paystack transaction amount is invalid.") from exc
