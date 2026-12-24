@@ -558,7 +558,7 @@ async def test_confirmation_does_not_claim_success_when_repository_fails(
     )
 
     callback.message.answer.assert_awaited_once_with(DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE)
-    state.clear.assert_awaited_once()
+    state.clear.assert_not_awaited()
 
 
 @pytest.mark.asyncio
