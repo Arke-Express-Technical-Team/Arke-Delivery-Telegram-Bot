@@ -307,7 +307,10 @@ async def confirm_delivery_handler(
 
     # The review message ID remains stable across repeated Telegram callback updates
     # and application restarts. The database unique index is the cross-worker guard.
-    idempotency_key = f"telegram:{callback.from_user.id}:{callback.message.message_id}"
+    idempotency_key = (
+        f"telegram:{callback.message.chat.id}:"
+        f"{callback.from_user.id}:{callback.message.message_id}"
+    )
     try:
         request_with_customer = replace(
             request,
