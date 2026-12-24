@@ -9,10 +9,10 @@ import aiohttp
 
 from models.delivery import (
     DeliveryRequest,
+    DeliveryRequestStatus,
     Location,
     LocationCategory,
     PricingResult,
-    DeliveryRequestStatus,
 )
 from services.contracts import (
     DeliveryRequestRepository,

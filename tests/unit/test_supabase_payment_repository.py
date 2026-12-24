@@ -11,7 +11,6 @@ import pytest
 from models.delivery import (
     PaymentAttempt,
     PaymentEvent,
-    PaymentEventProcessingStatus,
     PaymentMethod,
     PaymentStatus,
 )
@@ -282,7 +281,7 @@ async def test_record_processed_event_resolves_payment_and_persists_processed_st
     assert insert["url"] == "http://127.0.0.1:65431/rest/v1/payment_events"
     assert insert["json"]["payment_id"] == PAYMENT_ID
     assert insert["json"]["provider_event_id"] == "evt-123"
-    assert insert["json"]["processing_status"] == PaymentEventProcessingStatus.PROCESSED.value
+    assert insert["json"]["processing_status"] == "processed"
     assert insert["json"]["processed_at"]
 
 

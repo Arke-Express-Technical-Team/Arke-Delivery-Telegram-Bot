@@ -10,10 +10,10 @@ import pytest
 
 from models.delivery import (
     DeliveryRequest,
+    DeliveryRequestStatus,
     Location,
     LocationCategory,
     PricingResult,
-    DeliveryRequestStatus,
 )
 from repositories.delivery_request_repository import SupabaseDeliveryRequestRepository
 from services.contracts import (

@@ -6,10 +6,10 @@ import pytest
 
 from models.delivery import (
     DeliveryRequest,
+    DeliveryRequestStatus,
     Location,
     LocationCategory,
     PricingResult,
-    DeliveryRequestStatus,
 )
 from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
 from services.contracts import DeliveryRequestSaveError
