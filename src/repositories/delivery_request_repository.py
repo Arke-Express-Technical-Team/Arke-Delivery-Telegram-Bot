@@ -9,10 +9,10 @@ import aiohttp
 
 from models.delivery import (
     DeliveryRequest,
+    DeliveryRequestStatus,
     Location,
     LocationCategory,
     PricingResult,
-    RequestStatus,
 )
 from services.contracts import (
     DeliveryRequestRepository,
@@ -48,7 +48,7 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
     async def update_status(
         self,
         request_id: str,
-        status: RequestStatus,
+        status: DeliveryRequestStatus,
     ) -> DeliveryRequest | None:
         request = await self.get(request_id)
         if request is None:
@@ -151,7 +151,7 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                 ),
                 customer_telegram_id=int(row["customer_telegram_id"]),
                 customer_telegram_username=row.get("customer_telegram_username"),
-                status=RequestStatus(row["status"]),
+                status=DeliveryRequestStatus(row["status"]),
             )
         except (KeyError, ValueError, TypeError, InvalidOperation) as exc:
             raise DeliveryRequestRepositoryError(
@@ -191,7 +191,7 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
     async def update_status(
         self,
         request_id: str,
-        status: RequestStatus,
+        status: DeliveryRequestStatus,
     ) -> DeliveryRequest | None:
         """Update one delivery request's lifecycle status."""
         payload = {

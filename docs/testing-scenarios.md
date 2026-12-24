@@ -194,8 +194,30 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 | Scenario | Expected outcome |
 |---|---|
 | Construct a new DeliveryRequest | Its initial status is PENDING_PAYMENT. |
-| Inspect RequestStatus | It defines PENDING_PAYMENT, PAID, ACCEPTED, IN_PROGRESS, COMPLETED, and CANCELLED. |
+| Inspect DeliveryRequestStatus | It defines PENDING_PAYMENT, PAID, ACCEPTED, IN_PROGRESS, COMPLETED, and CANCELLED. |
 | Persist a request | The database status constraint accepts only the same six lifecycle values. |
 | Mark a request paid | Delivery request status becomes PAID; payment outcome is tracked separately. |
-| Mark a request accepted/in progress/completed/cancelled | The selected RequestStatus is persisted and returned by the repository. |
+| Mark a request accepted/in progress/completed/cancelled | The selected DeliveryRequestStatus is persisted and returned by the repository. |
 | Retrieve a persisted request | Pickup and drop-off category values are reconstructed as LocationCategory enum values. |
+
+
+## 14. Payment domain and repository contracts
+
+| Scenario | Expected outcome |
+|---|---|
+| Construct a PaymentAttempt | It starts with PaymentStatus.PENDING and does not alter the DeliveryRequestStatus. |
+| Inspect PaymentStatus | It defines pending, success, failed, abandoned, reversed, and initialization_failed. |
+| Inspect PaymentMethod | It defines card and bank_transfer. |
+| Create an attempt with a positive NGN amount and unique provider reference | The repository stores it and returns its identifier. |
+| Create another attempt with an existing provider reference | The repository rejects the duplicate. |
+| Retrieve an existing attempt by provider reference | The full payment attempt is reconstructed, including method, metadata, and status. |
+| Retrieve an unknown provider reference | None is returned. |
+| Update an attempt to success | PaymentStatus becomes SUCCESS and paid_at is recorded; delivery status is not changed by the payment repository. |
+| Update an unknown provider reference | None is returned. |
+| Record a processed provider event for a known reference | The event is linked to the payment, stored as processed, and receives a processed timestamp. |
+| Record a processed event without a matching payment | The event can still be stored for audit; its payment link remains null. |
+| Record an event with an already-recorded provider event ID | The repository rejects the duplicate. |
+| Supabase rejects create/retrieve/update/event operations | The operation-specific PaymentRepositoryError subclass is raised. |
+| Run payment repository unit tests | All HTTP behavior is verified with fake sessions; no Paystack credentials or production Supabase access are used. |
+| Run GitHub Actions for the feature PR | Lint, compilation, type checks, Python tests, local migration application, and pgTAP tests run in CI. |
+| Perform Telegram end-to-end testing | This remains a separate manual smoke test and is not required by the automated CI suite. |

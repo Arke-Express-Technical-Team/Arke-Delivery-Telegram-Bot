@@ -1,7 +1,9 @@
-"""Framework-independent shared delivery models."""
-from dataclasses import dataclass
+"""Framework-independent shared delivery and payment models."""
+from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import Any
 
 
 class LocationCategory(StrEnum):
@@ -10,11 +12,8 @@ class LocationCategory(StrEnum):
     OTHER = "other"
 
 
-class RequestStatus(StrEnum):
-    """Persisted lifecycle of a delivery request.
-
-    Payment failure and reversal belong to the separate Payment status model.
-    """
+class DeliveryRequestStatus(StrEnum):
+    """Persisted lifecycle of a delivery request, independent of payment outcomes."""
 
     PENDING_PAYMENT = "pending_payment"
     PAID = "paid"
@@ -22,6 +21,32 @@ class RequestStatus(StrEnum):
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
+
+
+# Backwards-compatible name retained for existing delivery-domain consumers.
+RequestStatus = DeliveryRequestStatus
+
+
+class PaymentStatus(StrEnum):
+    """Lifecycle of one payment attempt; it never represents delivery progress."""
+
+    PENDING = "pending"
+    SUCCESS = "success"
+    FAILED = "failed"
+    ABANDONED = "abandoned"
+    REVERSED = "reversed"
+    INITIALIZATION_FAILED = "initialization_failed"
+
+
+class PaymentMethod(StrEnum):
+    CARD = "card"
+    BANK_TRANSFER = "bank_transfer"
+
+
+class PaymentEventProcessingStatus(StrEnum):
+    RECEIVED = "received"
+    PROCESSED = "processed"
+    FAILED = "failed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,7 +70,41 @@ class DeliveryRequest:
     price: PricingResult
     customer_telegram_id: int | None = None
     customer_telegram_username: str | None = None
-    status: RequestStatus = RequestStatus.PENDING_PAYMENT
+    status: DeliveryRequestStatus = DeliveryRequestStatus.PENDING_PAYMENT
+
+
+@dataclass(frozen=True, slots=True)
+class PaymentAttempt:
+    """One provider checkout attempt associated with a delivery request."""
+
+    delivery_request_id: str
+    provider_reference: str
+    amount: Decimal
+    payment_method: PaymentMethod | None = None
+    currency: str = "NGN"
+    status: PaymentStatus = PaymentStatus.PENDING
+    provider_transaction_id: str | None = None
+    checkout_url: str | None = None
+    provider_metadata: dict[str, Any] = field(default_factory=dict)
+    id: str | None = None
+    paid_at: datetime | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PaymentEvent:
+    """A provider event that has been processed and is ready for audit persistence."""
+
+    event_type: str
+    payload: dict[str, Any]
+    provider_event_id: str | None = None
+    payment_reference: str | None = None
+    payment_id: str | None = None
+    id: str | None = None
+    processing_status: PaymentEventProcessingStatus = PaymentEventProcessingStatus.RECEIVED
+    received_at: datetime | None = None
+    processed_at: datetime | None = None
 
 
 class ManualArrangementRequiredError(Exception):

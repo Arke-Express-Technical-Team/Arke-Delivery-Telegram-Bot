@@ -1,12 +1,16 @@
 """Public module interfaces for independent feature implementation."""
-from typing import Protocol
+from datetime import datetime
+from typing import Any, Protocol
 
 from models.delivery import (
     DeliveryRequest,
+    DeliveryRequestStatus,
     Location,
     LocationCategory,
+    PaymentAttempt,
+    PaymentEvent,
+    PaymentStatus,
     PricingResult,
-    RequestStatus,
 )
 
 
@@ -24,6 +28,26 @@ class DeliveryRequestRetrievalError(DeliveryRequestRepositoryError):
 
 class DeliveryRequestStatusUpdateError(DeliveryRequestRepositoryError):
     """Raised when a delivery request status cannot be updated."""
+
+
+class PaymentRepositoryError(Exception):
+    """Base error for payment persistence operations."""
+
+
+class PaymentCreationError(PaymentRepositoryError):
+    """Raised when a payment attempt cannot be created."""
+
+
+class PaymentRetrievalError(PaymentRepositoryError):
+    """Raised when a payment attempt cannot be retrieved."""
+
+
+class PaymentStatusUpdateError(PaymentRepositoryError):
+    """Raised when a payment status cannot be updated."""
+
+
+class PaymentEventRecordingError(PaymentRepositoryError):
+    """Raised when a processed provider event cannot be recorded."""
 
 
 class LocationProvider(Protocol):
@@ -58,7 +82,36 @@ class DeliveryRequestRepository(Protocol):
     async def update_status(
         self,
         request_id: str,
-        status: RequestStatus,
+        status: DeliveryRequestStatus,
     ) -> DeliveryRequest | None:
         """Update a request's lifecycle status; return None when no row exists."""
+        ...
+
+
+class PaymentRepository(Protocol):
+    """Persistence contract for independent payment attempts and processed events."""
+
+    async def create(self, attempt: PaymentAttempt) -> str:
+        """Persist an attempt and return its database identifier."""
+        ...
+
+    async def get_by_reference(self, provider_reference: str) -> PaymentAttempt | None:
+        """Retrieve an attempt by its unique provider reference."""
+        ...
+
+    async def update_status(
+        self,
+        provider_reference: str,
+        status: PaymentStatus,
+        *,
+        provider_transaction_id: str | None = None,
+        provider_metadata: dict[str, Any] | None = None,
+        checkout_url: str | None = None,
+        paid_at: datetime | None = None,
+    ) -> PaymentAttempt | None:
+        """Update one attempt; return None when its reference does not exist."""
+        ...
+
+    async def record_processed_event(self, event: PaymentEvent) -> str:
+        """Persist a processed provider event and return its database identifier."""
         ...
