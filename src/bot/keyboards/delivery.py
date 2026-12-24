@@ -11,24 +11,37 @@ from bot.messages import (
     CONTACT_OWNER_BUTTON_LABEL_TEMPLATE,
     DROPOFF_BUTTON_LABEL_TEMPLATE,
     OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
+    PAYMENT_RESUME_BUTTON_LABEL,
+    PAYMENT_RETRY_BUTTON_LABEL,
     START_DELIVERY_BUTTON_LABEL,
     format_message,
 )
 from models.delivery import DeliveryRequest, Location
 
 
-def build_start_keyboard() -> InlineKeyboardMarkup:
-    """Build the entry-point keyboard for starting a delivery request."""
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
+def build_start_keyboard(
+    pending_request_id: str | None = None,
+) -> InlineKeyboardMarkup:
+    """Build entry-point controls, including recovery for a saved pending request."""
+    rows: list[list[InlineKeyboardButton]] = []
+    if pending_request_id:
+        rows.append(
             [
                 InlineKeyboardButton(
-                    text=START_DELIVERY_BUTTON_LABEL,
-                    callback_data="delivery:start",
+                    text=PAYMENT_RESUME_BUTTON_LABEL,
+                    callback_data=f"payment:resume:{pending_request_id}",
                 )
             ]
+        )
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=START_DELIVERY_BUTTON_LABEL,
+                callback_data="delivery:start",
+            )
         ]
     )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def build_pickup_keyboard(locations: list[Location]) -> InlineKeyboardMarkup:
@@ -108,6 +121,20 @@ def build_paystack_checkout_keyboard(authorization_url: str) -> InlineKeyboardMa
                 InlineKeyboardButton(
                     text="Pay securely with Paystack",
                     url=authorization_url,
+                )
+            ]
+        ]
+    )
+
+
+def build_retry_payment_keyboard(delivery_request_id: str) -> InlineKeyboardMarkup:
+    """Build a button that reloads a saved pending request before retrying."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_RETRY_BUTTON_LABEL,
+                    callback_data=f"payment:retry:{delivery_request_id}",
                 )
             ]
         ]
