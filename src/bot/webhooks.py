@@ -7,12 +7,10 @@ from collections.abc import Mapping
 from typing import Any
 
 from aiogram import Bot, Dispatcher
-from aiogram.exceptions import TelegramAPIError
 from aiogram.types import Update
 from aiohttp import web
 from pydantic import ValidationError
 
-from bot.messages import PAYMENT_SUCCESS_MESSAGE
 from services.paystack_service import (
     InvalidPaystackWebhookPayload,
     InvalidPaystackWebhookSignature,
@@ -80,7 +78,7 @@ def create_http_app(
 
         raw_body = await request.read()
         try:
-            result = await payment_service.handle_webhook(raw_body, request.headers)
+            await payment_service.enqueue_webhook(raw_body, request.headers)
         except InvalidPaystackWebhookSignature:
             return web.Response(status=401, text="Invalid webhook signature.")
         except InvalidPaystackWebhookPayload:
@@ -94,19 +92,8 @@ def create_http_app(
             logger.exception("Unexpected Paystack webhook processing error")
             return web.Response(status=500, text="Webhook processing failed.")
 
-        if result.customer_telegram_id is not None and result.delivery_request_id:
-            try:
-                await bot.send_message(
-                    result.customer_telegram_id,
-                    PAYMENT_SUCCESS_MESSAGE.format(
-                        request_id=result.delivery_request_id,
-                    ),
-                )
-            except TelegramAPIError:
-                logger.exception(
-                    "Could not send payment confirmation for delivery request %s",
-                    result.delivery_request_id,
-                )
+        # Acknowledge only after the signed event has been durably queued. The
+        # background worker owns verification, state transitions, and notification.
         return web.Response(status=200, text="OK")
 
     app.router.add_post(TELEGRAM_WEBHOOK_PATH, telegram_webhook_handler)
