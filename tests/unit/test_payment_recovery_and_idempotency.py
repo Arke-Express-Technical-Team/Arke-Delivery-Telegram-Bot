@@ -280,7 +280,25 @@ async def test_supabase_duplicate_confirmation_uses_upsert_then_reads_existing_i
     request = make_request()
     responses = [
         (200, []),
-        (200, [{"id": "existing-delivery-id"}]),
+        (
+            200,
+            [
+                {
+                    "id": "existing-delivery-id",
+                    "customer_telegram_id": 123456789,
+                    "customer_telegram_username": "test_customer",
+                    "pickup_location_id": "chapel",
+                    "pickup_location_name": "Chapel",
+                    "pickup_location_category": "other",
+                    "dropoff_location_id": "deborah",
+                    "dropoff_location_name": "Deborah",
+                    "dropoff_location_category": "female_hall",
+                    "amount": "700.00",
+                    "currency": "NGN",
+                    "status": "pending_payment",
+                }
+            ],
+        ),
     ]
 
     class FakeResponse:
@@ -351,5 +369,72 @@ async def test_supabase_duplicate_confirmation_uses_upsert_then_reads_existing_i
     assert lookup_call["method"] == "GET"
     assert lookup_call["params"] == {
         "confirmation_idempotency_key": "eq.telegram:123456789:700",
-        "select": "id",
+        "select": "*",
     }
+
+
+@pytest.mark.asyncio
+async def test_supabase_rejects_confirmation_key_reuse_with_different_request(monkeypatch):
+    request = make_request(dropoff_id="joshua")
+    responses = [
+        (200, []),
+        (
+            200,
+            [
+                {
+                    "id": "existing-delivery-id",
+                    "customer_telegram_id": 123456789,
+                    "customer_telegram_username": "test_customer",
+                    "pickup_location_id": "chapel",
+                    "pickup_location_name": "Chapel",
+                    "pickup_location_category": "other",
+                    "dropoff_location_id": "deborah",
+                    "dropoff_location_name": "Deborah",
+                    "dropoff_location_category": "female_hall",
+                    "amount": "700.00",
+                    "currency": "NGN",
+                    "status": "pending_payment",
+                }
+            ],
+        ),
+    ]
+
+    class FakeResponse:
+        def __init__(self, status: int, payload: object) -> None:
+            self.status = status
+            self.payload = payload
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args: object):
+            return None
+
+        async def json(self):
+            return self.payload
+
+    class FakeSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args: object):
+            return None
+
+        def request(self, method, url, *, params, json, headers):
+            status, payload = responses.pop(0)
+            return FakeResponse(status, payload)
+
+    monkeypatch.setattr(
+        "repositories.delivery_request_repository.aiohttp.ClientSession",
+        lambda **kwargs: FakeSession(),
+    )
+    repository = SupabaseDeliveryRequestRepository(
+        "https://project.supabase.co",
+        "service-role-secret",
+    )
+
+    with pytest.raises(DeliveryRequestSaveError, match="reused"):
+        await repository.create(
+            request,
+            idempotency_key="telegram:123456789:700",
+        )
