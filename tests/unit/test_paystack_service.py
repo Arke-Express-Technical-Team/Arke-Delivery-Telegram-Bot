@@ -14,7 +14,6 @@ from models.delivery import (
     DeliveryRequestStatus,
     Location,
     PaymentAttempt,
-    PaymentMethod,
     PaymentStatus,
     PricingResult,
 )
@@ -85,6 +84,18 @@ def make_delivery() -> DeliveryRequest:
     )
 
 
+class FakeWebhookQueue:
+    def __init__(self) -> None:
+        self.events: dict[str, dict[str, Any]] = {}
+
+    async def enqueue_event(self, **event: Any) -> dict[str, Any]:
+        provider_event_id = event["provider_event_id"]
+        duplicate = provider_event_id in self.events
+        if not duplicate:
+            self.events[provider_event_id] = event
+        return {"id": provider_event_id, "duplicate": duplicate}
+
+
 async def make_service(
     gateway: FakeGateway | None = None,
 ) -> tuple[
@@ -97,6 +108,7 @@ async def make_service(
     provider = gateway or FakeGateway()
     payments = InMemoryPaymentRepository()
     deliveries = InMemoryDeliveryRequestRepository()
+    webhook_queue = FakeWebhookQueue()
     delivery_id = await deliveries.create(make_delivery())
     service = PaystackPaymentService(
         provider,
@@ -104,6 +116,7 @@ async def make_service(
         deliveries,
         webhook_secret=WEBHOOK_SECRET,
         legacy_webhook_secret="sk_test_example",
+        webhook_repository=webhook_queue,
     )
     return service, provider, payments, deliveries, delivery_id
 
@@ -169,104 +182,52 @@ async def test_initialization_failure_marks_payment_attempt_failed() -> None:
 
 
 @pytest.mark.asyncio
-async def test_success_webhook_verifies_amount_and_marks_request_paid_only() -> None:
+async def test_webhook_is_durably_queued_without_inline_payment_mutation() -> None:
     service, gateway, payments, deliveries, delivery_id = await make_service()
-    payment_id = await payments.create(
-        PaymentAttempt(
-            delivery_request_id=delivery_id,
-            provider_reference="arke-webhook-reference",
-            amount=Decimal("707.50"),
-            customer_email="customer@example.com",
-        )
-    )
-    raw_body, headers = signed_webhook(
-        {
-            "event": "charge.success",
-            "data": {
-                "id": 456789,
-                "reference": "arke-webhook-reference",
-                "status": "success",
-                "amount": 70750,
-                "currency": "NGN",
-            },
-        }
-    )
+    await payments.create(PaymentAttempt(delivery_request_id=delivery_id, provider_reference="arke-webhook-reference", amount=Decimal("707.50")))
+    raw_body, headers = signed_webhook({"event": "charge.success", "data": {"reference": "arke-webhook-reference", "amount": 70750, "currency": "NGN"}})
 
     result = await service.handle_webhook(raw_body, headers, now=1_800_000_000)
 
     stored_payment = await payments.get_by_reference("arke-webhook-reference")
     stored_delivery = await deliveries.get(delivery_id)
-    assert result.delivery_request_id == delivery_id
-    assert result.customer_telegram_id == 123456789
-    assert stored_payment is not None
-    assert stored_payment.id == payment_id
-    assert stored_payment.status is PaymentStatus.SUCCESS
-    assert stored_payment.provider_transaction_id == "456789"
-    assert stored_payment.provider_metadata["channel"] == "bank"
-    assert stored_payment.payment_method is PaymentMethod.BANK_TRANSFER
-    assert stored_payment.paid_at is not None
-    assert stored_delivery is not None
-    assert stored_delivery.status is DeliveryRequestStatus.PAID
-    assert stored_delivery.status is not DeliveryRequestStatus.ACCEPTED
-    assert gateway.verification_calls == 1
-    assert len(payments._events) == 1
+    assert result.duplicate is False
+    assert stored_payment is not None and stored_payment.status is PaymentStatus.PENDING
+    assert stored_delivery is not None and stored_delivery.status is DeliveryRequestStatus.PENDING_PAYMENT
+    assert gateway.verification_calls == 0
+    assert len(service._webhook_repository.events) == 1
 
 
 @pytest.mark.asyncio
-async def test_duplicate_webhook_does_not_repeat_telegram_notification() -> None:
-    service, _, payments, _, delivery_id = await make_service()
-    await payments.create(
-        PaymentAttempt(
-            delivery_request_id=delivery_id,
-            provider_reference="arke-duplicate-reference",
-            amount=Decimal("707.50"),
-        )
-    )
-    raw_body, headers = signed_webhook(
-        {
-            "event": "charge.success",
-            "data": {
-                "reference": "arke-duplicate-reference",
-                "status": "success",
-                "amount": 70750,
-                "currency": "NGN",
-            },
-        }
-    )
+async def test_duplicate_webhook_is_deduplicated_at_durable_intake() -> None:
+    service, gateway, payments, _, delivery_id = await make_service()
+    await payments.create(PaymentAttempt(delivery_request_id=delivery_id, provider_reference="arke-duplicate-reference", amount=Decimal("707.50")))
+    raw_body, headers = signed_webhook({"event": "charge.success", "data": {"reference": "arke-duplicate-reference", "amount": 70750, "currency": "NGN"}})
 
     first = await service.handle_webhook(raw_body, headers, now=1_800_000_000)
     second = await service.handle_webhook(raw_body, headers, now=1_800_000_000)
 
-    assert first.customer_telegram_id == 123456789
+    assert first.duplicate is False
     assert second.duplicate is True
-    assert second.customer_telegram_id is None
-    assert len(payments._events) == 1
+    assert gateway.verification_calls == 0
+    assert len(service._webhook_repository.events) == 1
 
 
 @pytest.mark.asyncio
-async def test_success_webhook_rejects_a_mismatched_amount() -> None:
+async def test_transaction_verification_rejects_a_mismatched_amount() -> None:
     service, gateway, payments, deliveries, delivery_id = await make_service()
-    await payments.create(
-        PaymentAttempt(
-            delivery_request_id=delivery_id,
-            provider_reference="arke-wrong-amount",
-            amount=Decimal("707.50"),
-        )
-    )
+    await payments.create(PaymentAttempt(delivery_request_id=delivery_id, provider_reference="arke-wrong-amount", amount=Decimal("707.50")))
     gateway.verification["amount"] = 100
-    raw_body, headers = signed_webhook(
-        {"event": "charge.success", "data": {"reference": "arke-wrong-amount"}}
-    )
+    payment = await payments.get_by_reference("arke-wrong-amount")
+    assert payment is not None
 
     with pytest.raises(PaystackServiceError, match="amount does not match"):
-        await service.handle_webhook(raw_body, headers, now=1_800_000_000)
+        await service._verify_successful_transaction("arke-wrong-amount", payment)
 
-    attempt = await payments.get_by_reference("arke-wrong-amount")
-    delivery = await deliveries.get(delivery_id)
-    assert attempt is not None
-    assert attempt.status is PaymentStatus.PENDING
-    assert delivery is not None
-    assert delivery.status is DeliveryRequestStatus.PENDING_PAYMENT
+    stored_payment = await payments.get_by_reference("arke-wrong-amount")
+    stored_delivery = await deliveries.get(delivery_id)
+    assert stored_payment is not None and stored_payment.status is PaymentStatus.PENDING
+    assert stored_delivery is not None and stored_delivery.status is DeliveryRequestStatus.PENDING_PAYMENT
     assert payments._events == {}
 
 
