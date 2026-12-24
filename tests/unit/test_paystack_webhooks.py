@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import aiohttp.test_utils
 import pytest
-from aiohttp.test_utils import TestClient, TestServer
 
 from bot.webhooks import create_http_app
 from services.paystack_service import (
@@ -59,7 +59,7 @@ async def test_health_endpoint_and_verified_payment_notification() -> None:
     bot = SimpleNamespace(send_message=AsyncMock())
     app = make_app(service, bot)
 
-    async with TestClient(TestServer(app)) as client:
+    async with aiohttp.test_utils.TestClient(aiohttp.test_utils.TestServer(app)) as client:
         health = await client.get("/healthz")
         health_payload = await health.json()
         webhook = await client.post(
@@ -82,7 +82,7 @@ async def test_paystack_endpoint_rejects_invalid_signature() -> None:
     bot = SimpleNamespace(send_message=AsyncMock())
     app = make_app(service, bot)
 
-    async with TestClient(TestServer(app)) as client:
+    async with aiohttp.test_utils.TestClient(aiohttp.test_utils.TestServer(app)) as client:
         response = await client.post(
             "/webhooks/paystack",
             data=b'{"event":"charge.success"}',
@@ -100,7 +100,7 @@ async def test_telegram_webhook_dispatches_valid_updates_with_application_depend
     dispatcher = SimpleNamespace(feed_update=AsyncMock())
     app = make_app(service, bot, dispatcher)
 
-    async with TestClient(TestServer(app)) as client:
+    async with aiohttp.test_utils.TestClient(aiohttp.test_utils.TestServer(app)) as client:
         response = await client.post(
             "/webhooks/telegram",
             data=b'{"update_id":42}',
@@ -125,7 +125,7 @@ async def test_telegram_webhook_rejects_missing_or_invalid_secret() -> None:
     dispatcher = SimpleNamespace(feed_update=AsyncMock())
     app = make_app(service, bot, dispatcher)
 
-    async with TestClient(TestServer(app)) as client:
+    async with aiohttp.test_utils.TestClient(aiohttp.test_utils.TestServer(app)) as client:
         missing = await client.post("/webhooks/telegram", data=b'{"update_id":42}')
         invalid = await client.post(
             "/webhooks/telegram",
@@ -145,7 +145,7 @@ async def test_telegram_webhook_rejects_malformed_or_invalid_update_payloads() -
     dispatcher = SimpleNamespace(feed_update=AsyncMock())
     app = make_app(service, bot, dispatcher)
 
-    async with TestClient(TestServer(app)) as client:
+    async with aiohttp.test_utils.TestClient(aiohttp.test_utils.TestServer(app)) as client:
         malformed = await client.post(
             "/webhooks/telegram",
             data=b'not-json',
