@@ -289,7 +289,7 @@ insert into public.payments (
 ) values (
     'a2000000-0000-4000-8000-000000000002',
     'd2000000-0000-4000-8000-000000000002',
-    'paystack', 'atomic-rollback-reference', 900.00, 'pending'
+    'paystack', 'atomic-rollback-reference', 900.00, 'NGN', 'pending'
 );
 
 create temporary table atomic_rollback_event as
@@ -306,14 +306,14 @@ select is(
     'the second event is independently claimed'
 );
 select throws_ok(
-    $select public.complete_paystack_webhook_event(
+    $test$select public.complete_paystack_webhook_event(
         (select id from atomic_rollback_event),
         'atomic-rollback-reference',
         true,
         'paystack-transaction-atomic',
         'card',
         '{"channel":"card"}'::jsonb
-    )$,
+    )$test$,
     '23505',
     null,
     'a uniqueness failure aborts the entire atomic completion'
