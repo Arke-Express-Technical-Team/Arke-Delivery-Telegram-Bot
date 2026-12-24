@@ -1,6 +1,6 @@
 begin;
 
-select plan(61);
+select plan(69);
 
 select has_table('public', 'delivery_requests', 'delivery requests table exists');
 select has_table('public', 'payments', 'payments table exists');
@@ -410,6 +410,73 @@ select is(
      where payment_event_id = (select id from atomic_rollback_event)),
     'Telegram delivery temporarily unavailable',
     'notification retry preserves the last error for operations'
+);
+
+
+update public.payment_events
+   set processing_status = 'processing',
+       attempts = 10,
+       locked_until = now() - interval '1 second'
+ where id = (select id from atomic_rollback_event);
+
+select is(
+    (select count(*)::integer from public.claim_paystack_webhook_events(10)),
+    1,
+    'an expired lease is reclaimed even after the normal attempt limit'
+);
+select is(
+    (select attempts from public.payment_events
+     where id = (select id from atomic_rollback_event)),
+    11,
+    'reclaimed event increments its attempt count'
+);
+select is(
+    public.retry_paystack_webhook_event(
+        (select id from atomic_rollback_event),
+        'final event-processing attempt failed'
+    ),
+    true,
+    'reclaimed event can be marked failed after a processing failure'
+);
+select is(
+    (select processing_status from public.payment_events
+     where id = (select id from atomic_rollback_event)),
+    'failed',
+    'event becomes terminal only after its final attempt fails'
+);
+
+update public.payment_notification_outbox
+   set status = 'processing',
+       attempts = 20,
+       locked_until = now() - interval '1 second'
+ where payment_event_id = (select id from atomic_rollback_event);
+
+select is(
+    (select count(*)::integer
+     from public.claim_payment_notification_outbox(10)),
+    1,
+    'an expired notification lease is reclaimed after the retry limit'
+);
+select is(
+    (select attempts from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_rollback_event)),
+    21,
+    'reclaimed notification increments its delivery attempt count'
+);
+select is(
+    public.retry_payment_notification(
+        (select id from public.payment_notification_outbox
+         where payment_event_id = (select id from atomic_rollback_event)),
+        'final Telegram delivery attempt failed'
+    ),
+    true,
+    'reclaimed notification can be marked failed after delivery failure'
+);
+select is(
+    (select status from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_rollback_event)),
+    'failed',
+    'notification becomes terminal only after its final delivery attempt fails'
 );
 
 select * from finish();
