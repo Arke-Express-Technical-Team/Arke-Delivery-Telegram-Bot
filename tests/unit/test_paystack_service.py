@@ -264,7 +264,8 @@ async def test_transaction_verification_rejects_a_mismatched_amount() -> None:
     stored_payment = await payments.get_by_reference("arke-wrong-amount")
     stored_delivery = await deliveries.get(delivery_id)
     assert stored_payment is not None and stored_payment.status is PaymentStatus.PENDING
-    assert stored_delivery is not None and stored_delivery.status is DeliveryRequestStatus.PENDING_PAYMENT
+    assert stored_delivery is not None
+    assert stored_delivery.status is DeliveryRequestStatus.PENDING_PAYMENT
     assert payments._events == {}
 
 
