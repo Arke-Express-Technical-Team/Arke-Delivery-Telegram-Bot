@@ -1,6 +1,6 @@
 begin;
 
-select plan(40);
+select plan(46);
 
 select has_table('public', 'delivery_requests', 'delivery requests table exists');
 select has_table('public', 'payments', 'payments table exists');
@@ -180,7 +180,7 @@ select is(
     'duplicate webhook delivery does not create a second event'
 );
 
-select count(*) from public.claim_paystack_webhook_events(10);
+select is((select count(*)::integer from public.claim_paystack_webhook_events(10)), 1, 'one worker claims the queued event');
 select is(
     (select processing_status from public.payment_events
      where id = (select id from atomic_webhook_test_event)),
@@ -188,13 +188,17 @@ select is(
     'claiming an event acquires a processing lease'
 );
 
-select public.complete_paystack_webhook_event(
-    (select id from atomic_webhook_test_event),
-    'atomic-reference-test',
-    true,
-    'paystack-transaction-atomic',
-    'bank_transfer',
-    '{"channel":"bank"}'::jsonb
+select is(
+    (public.complete_paystack_webhook_event(
+        (select id from atomic_webhook_test_event),
+        'atomic-reference-test',
+        true,
+        'paystack-transaction-atomic',
+        'bank_transfer',
+        '{"channel":"bank"}'::jsonb
+    )->>'duplicate'),
+    'false',
+    'first completion applies the atomic payment transition'
 );
 select is(
     (select processing_status from public.payment_events
@@ -237,6 +241,34 @@ select is(
      where payment_event_id = (select id from atomic_webhook_test_event)),
     1,
     'repeated completion cannot duplicate the notification'
+);
+
+
+select is(
+    (select count(*)::integer
+     from public.claim_payment_notification_outbox(10)),
+    1,
+    'worker claims the durable Telegram notification'
+);
+select is(
+    (select status from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_webhook_test_event)),
+    'processing',
+    'notification claim acquires a delivery lease'
+);
+select is(
+    public.mark_payment_notification_sent((
+        select id from public.payment_notification_outbox
+        where payment_event_id = (select id from atomic_webhook_test_event)
+    )),
+    true,
+    'successful Telegram delivery is recorded'
+);
+select is(
+    (select status from public.payment_notification_outbox
+     where payment_event_id = (select id from atomic_webhook_test_event)),
+    'sent',
+    'notification outbox records the sent state'
 );
 
 select * from finish();
