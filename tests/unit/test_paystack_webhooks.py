@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from aiohttp.test_utils import TestClient, TestServer
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
 
 from bot.webhooks import create_http_app
 from services.paystack_service import (
