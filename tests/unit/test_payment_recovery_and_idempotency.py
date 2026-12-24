@@ -20,7 +20,6 @@ from models.delivery import (
     DeliveryRequestStatus,
     Location,
     LocationCategory,
-    PaymentAttempt,
     PricingResult,
 )
 from repositories.delivery_request_repository import (
@@ -71,6 +70,27 @@ async def test_confirmation_idempotency_key_returns_one_request_for_concurrent_s
 
     assert first_id == second_id
     assert await repository.get(first_id) == request
+
+
+@pytest.mark.asyncio
+async def test_confirmation_replay_still_returns_id_after_request_lifecycle_changes():
+    repository = InMemoryDeliveryRequestRepository()
+    request = make_request()
+    request_id = await repository.create(
+        request,
+        idempotency_key="telegram:123456789:700",
+    )
+    await repository.update_status(request_id, DeliveryRequestStatus.PAID)
+
+    replayed_id = await repository.create(
+        request,
+        idempotency_key="telegram:123456789:700",
+    )
+
+    assert replayed_id == request_id
+    stored = await repository.get(request_id)
+    assert stored is not None
+    assert stored.status is DeliveryRequestStatus.PAID
 
 
 @pytest.mark.asyncio
