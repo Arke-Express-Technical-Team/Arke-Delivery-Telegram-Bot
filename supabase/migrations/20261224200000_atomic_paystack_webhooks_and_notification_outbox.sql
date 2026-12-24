@@ -107,11 +107,10 @@ begin
     with candidates as (
         select id
         from public.payment_events
-        where attempts < 10
-          and (
-              (processing_status = 'received' and next_attempt_at <= now())
-              or (processing_status = 'processing' and locked_until < now())
-          )
+        where (
+            (processing_status = 'received' and attempts < 10 and next_attempt_at <= now())
+            or (processing_status = 'processing' and locked_until < now())
+        )
         order by received_at, id
         for update skip locked
         limit greatest(1, least(coalesce(p_limit, 10), 100))
@@ -267,11 +266,10 @@ begin
     with candidates as (
         select id
         from public.payment_notification_outbox
-        where attempts < 20
-          and (
-              (status = 'pending' and next_attempt_at <= now())
-              or (status = 'processing' and locked_until < now())
-          )
+        where (
+            (status = 'pending' and attempts < 20 and next_attempt_at <= now())
+            or (status = 'processing' and locked_until < now())
+        )
         order by created_at, id
         for update skip locked
         limit greatest(1, least(coalesce(p_limit, 20), 100))
