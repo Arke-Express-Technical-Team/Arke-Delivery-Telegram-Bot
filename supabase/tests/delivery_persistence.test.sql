@@ -1,6 +1,6 @@
 begin;
 
-select plan(60);
+select plan(61);
 
 select has_table('public', 'delivery_requests', 'delivery requests table exists');
 select has_table('public', 'payments', 'payments table exists');
