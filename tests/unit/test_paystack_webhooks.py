@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from pytest import mark
 
 from bot.webhooks import create_http_app
 from services.paystack_service import (
@@ -53,7 +53,7 @@ def make_app(
     )
 
 
-@pytest.mark.asyncio
+@mark.asyncio
 async def test_health_endpoint_and_verified_payment_notification() -> None:
     service = FakePaymentService()
     bot = SimpleNamespace(send_message=AsyncMock())
@@ -76,7 +76,7 @@ async def test_health_endpoint_and_verified_payment_notification() -> None:
     assert "delivery-123" in bot.send_message.await_args.args[1]
 
 
-@pytest.mark.asyncio
+@mark.asyncio
 async def test_paystack_endpoint_rejects_invalid_signature() -> None:
     service = FakePaymentService()
     bot = SimpleNamespace(send_message=AsyncMock())
@@ -93,7 +93,7 @@ async def test_paystack_endpoint_rejects_invalid_signature() -> None:
     bot.send_message.assert_not_awaited()
 
 
-@pytest.mark.asyncio
+@mark.asyncio
 async def test_telegram_webhook_dispatches_valid_updates_with_application_dependencies() -> None:
     service = FakePaymentService()
     bot = SimpleNamespace(send_message=AsyncMock())
@@ -118,7 +118,7 @@ async def test_telegram_webhook_dispatches_valid_updates_with_application_depend
     assert args.kwargs["location_provider"] == "test-locations"
 
 
-@pytest.mark.asyncio
+@mark.asyncio
 async def test_telegram_webhook_rejects_missing_or_invalid_secret() -> None:
     service = FakePaymentService()
     bot = SimpleNamespace(send_message=AsyncMock())
@@ -138,7 +138,7 @@ async def test_telegram_webhook_rejects_missing_or_invalid_secret() -> None:
     dispatcher.feed_update.assert_not_awaited()
 
 
-@pytest.mark.asyncio
+@mark.asyncio
 async def test_telegram_webhook_rejects_malformed_or_invalid_update_payloads() -> None:
     service = FakePaymentService()
     bot = SimpleNamespace(send_message=AsyncMock())
