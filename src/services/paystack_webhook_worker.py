@@ -8,8 +8,8 @@ from aiogram import Bot
 from bot.messages import PAYMENT_SUCCESS_MESSAGE
 from models.delivery import PaymentMethod
 from repositories.webhook_repository import SupabaseWebhookRepository
-from services.paystack_service import PaystackPaymentService
 from services.contracts import PaymentRepository
+from services.paystack_service import PaystackPaymentService
 
 logger = logging.getLogger(__name__)
 
