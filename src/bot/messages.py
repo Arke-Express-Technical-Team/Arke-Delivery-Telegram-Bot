@@ -68,6 +68,12 @@ PAYMENT_UNAVAILABLE_MESSAGE = _MESSAGES["payment_unavailable_message"]
 PAYMENT_INITIALIZATION_FAILED_MESSAGE = _MESSAGES[
     "payment_initialization_failed_message"
 ]
+PAYMENT_RETRY_BUTTON_LABEL = _MESSAGES["payment_retry_button_label"]
+PAYMENT_RESUME_BUTTON_LABEL = _MESSAGES["payment_resume_button_label"]
+PAYMENT_RETRY_PROMPT_MESSAGE = _MESSAGES["payment_retry_prompt_message"]
+PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE = _MESSAGES[
+    "payment_request_not_resumable_message"
+]
 PAYMENT_CHECKOUT_MESSAGE = _MESSAGES["payment_checkout_message"]
 PAYMENT_SUCCESS_MESSAGE = _MESSAGES["payment_success_message"]
 
