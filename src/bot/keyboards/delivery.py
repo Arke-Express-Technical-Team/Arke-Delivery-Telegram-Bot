@@ -149,16 +149,25 @@ def build_payment_email_keyboard(delivery_request_id: str) -> InlineKeyboardMark
     )
 
 
-def build_paystack_checkout_keyboard(authorization_url: str) -> InlineKeyboardMarkup:
-    """Create a Telegram URL button that opens Paystack-hosted checkout."""
+def build_paystack_checkout_keyboard(
+    authorization_url: str,
+    delivery_request_id: str,
+) -> InlineKeyboardMarkup:
+    """Show Paystack checkout and cancellation controls for the same request."""
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text="Pay securely with Paystack",
+                    text="Pay Securely with Paystack",
                     url=authorization_url,
                 )
-            ]
+            ],
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
+                    callback_data=f"payment:cancel:{delivery_request_id}",
+                )
+            ],
         ]
     )
 

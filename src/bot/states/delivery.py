@@ -11,3 +11,4 @@ class DeliveryRequestStates(StatesGroup):
     awaiting_confirmation = State()
     awaiting_payment_choice = State()
     awaiting_payment_email = State()
+    awaiting_payment_checkout = State()

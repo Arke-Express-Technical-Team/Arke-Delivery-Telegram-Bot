@@ -29,11 +29,11 @@
   "payment_resume_button_label": "Resume latest payment",
   "payment_retry_prompt_message": "Send the email address you want to use for Paystack checkout for delivery request {request_code}.",
   "payment_request_not_resumable_message": "This delivery request is no longer awaiting payment or does not belong to your account. Use /start to check your pending requests.",
-  "payment_checkout_message": "Your payment attempt for delivery request {request_code} has been created for NGN {amount:,.2f}. Tap below to continue to Paystack. Choose card or bank transfer on the secure checkout page. Return to this Telegram chat after payment; we will confirm it here.",
+  "payment_checkout_message": "Your Paystack checkout is ready.\\n\\nDelivery request: {request_code}\\nPickup location: {pickup_name}\\nDrop-off location: {dropoff_name}\\nDelivery fee: {delivery_fee}\\nPayment status: {payment_status}\\n\\nTap Pay Securely with Paystack to continue. Choose card or bank transfer on the secure checkout page. Return to this Telegram chat after payment; we will confirm it here.",
   "payment_success_message": "Paystack has confirmed payment for delivery request {request_code}. Your request is now marked as paid and is awaiting Arke Express review.",
   "payment_pay_now_button_label": "Pay now",
   "payment_cancel_request_button_label": "Cancel request",
-  "payment_email_prompt_message": "Send the email address you want to use for your Paystack checkout for delivery request {request_code}. You can cancel the request using the button below.",
+  "payment_email_prompt_message": "Send the email address you want to use for your Paystack checkout.\\n\\nDelivery request: {request_code}\\nPickup location: {pickup_name}\\nDrop-off location: {dropoff_name}\\nDelivery fee: {delivery_fee}\\nPayment status: {payment_status}\\n\\nYou can cancel the request using the button below.",
   "payment_cancelled_message": "Your delivery request {request_code} has been cancelled.",
   "payment_cancellation_failed_message": "We could not cancel your delivery request just now. It may still be awaiting payment. Please try again."
 }
