@@ -72,6 +72,15 @@ class DeliveryRequest:
     customer_telegram_id: int | None = None
     customer_telegram_username: str | None = None
     status: DeliveryRequestStatus = DeliveryRequestStatus.PENDING_PAYMENT
+    reference_code: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SavedDeliveryRequest:
+    """Both identifiers returned when a delivery request is first persisted."""
+
+    id: str
+    reference_code: str
 
 
 @dataclass(frozen=True, slots=True)

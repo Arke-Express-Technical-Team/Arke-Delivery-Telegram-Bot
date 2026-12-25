@@ -9,7 +9,8 @@ In models/delivery.py:
 - LocationCategory: StrEnum with FEMALE_HALL, MALE_HALL, and OTHER values.
 - Location(id: str, name: str, category: LocationCategory = LocationCategory.OTHER, requires_manual_arrangement: bool = False): stable ID, display name, classification, and manual-arrangement flag.
 - PricingResult(amount: Decimal, currency: str = "NGN"): money uses Decimal, not float.
-- DeliveryRequest(pickup, dropoff, price, customer_telegram_id, customer_telegram_username, status): prepared delivery data. Telegram ID and username are added at confirmation; the username may be absent.
+- DeliveryRequest(pickup, dropoff, price, customer_telegram_id, customer_telegram_username, status, reference_code): prepared/persisted delivery data. The optional `reference_code` is populated by persistence; it is never used as a primary or foreign key. Telegram ID and username are added at confirmation; the username may be absent.
+- SavedDeliveryRequest(id, reference_code): immutable result of repository creation containing the UUID primary key and customer-facing `ARK-XXXX` reference.
 - DeliveryRequestStatus: the persisted delivery lifecycle:
   - PENDING_PAYMENT: request is created and awaits payment.
   - PAID: payment has been confirmed; delivery operations have not yet accepted the request.
@@ -55,7 +56,7 @@ In services/contracts.py:
 - LocationProvider.classify_location(location_id) -> LocationCategory | None
 - LocationProvider.location_exists(location_id) -> bool
 - PricingProvider.calculate(pickup, dropoff) -> PricingResult | None
-- DeliveryRequestRepository.create(request) -> str
+- DeliveryRequestRepository.create(request) -> SavedDeliveryRequest
 - DeliveryRequestRepository.get(request_id) -> DeliveryRequest | None
 - DeliveryRequestRepository.update_status(request_id, status) -> DeliveryRequest | None
 
@@ -76,7 +77,7 @@ The repository contract is implemented by:
 - InMemoryDeliveryRequestRepository: isolated unit tests only; data is lost on process restart.
 - SupabaseDeliveryRequestRepository: production adapter using the server-side Supabase REST API and service-role key.
 
-Supabase stores the Telegram customer ID, optional username, location IDs/names/categories, decimal NGN amount, and DeliveryRequestStatus. The service-role key must remain a backend secret. RLS is enabled on operational tables and public client roles have no table privileges.
+Supabase stores the Telegram customer ID, optional username, location IDs/names/categories, decimal NGN amount, DeliveryRequestStatus, and a unique `reference_code` matching `ARK-[A-Z0-9]{4}`. A database trigger generates this code and retries a candidate already present under a transaction-scoped advisory lock; a unique index remains the final concurrency guarantee. Existing requests are backfilled before the column becomes non-null. UUIDs remain the primary key and all payment/notification foreign keys continue to point to that UUID. The service-role key must remain a backend secret. RLS is enabled on operational tables and public client roles have no table privileges.
 
 Repository failures use a shared DeliveryRequestRepositoryError base class with operation-specific subclasses: DeliveryRequestSaveError, DeliveryRequestRetrievalError, and DeliveryRequestStatusUpdateError. Storage response details and credentials must not be exposed to Telegram users.
 
@@ -127,7 +128,7 @@ A successful payment attempt does not advance a delivery request to ACCEPTED or 
 
 Payment creation and provider communication are implemented in the application service layer, not Telegram handlers. PaystackGateway initializes and verifies transactions. PaystackPaymentService coordinates the saved DeliveryRequest, PaymentRepository, and Paystack API.
 
-Checkout is initialized with the persisted request amount, converted from decimal NGN to kobo, the collected customer email, the application's unique reference, currency NGN, channels card and bank_transfer, and metadata containing the delivery request ID. The metadata is serialized as a JSON string for the Paystack API. PaymentAttempt now stores customer_email.
+Checkout is initialized with the persisted request amount, converted from decimal NGN to kobo, the collected customer email, the application's unique reference, currency NGN, channels card and bank_transfer, and metadata containing the delivery request UUID plus its human-readable `ARK-XXXX` reference. The metadata is serialized as a JSON string for the Paystack API. PaymentAttempt now stores customer_email.
 
 The email is collected after the delivery request has been saved. The bot then displays the authorization URL as a Telegram URL button. No card or account details are collected by the bot.
 

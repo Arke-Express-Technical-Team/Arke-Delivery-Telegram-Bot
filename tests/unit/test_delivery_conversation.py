@@ -7,6 +7,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from aiogram.types import Message
 
+from models.delivery import SavedDeliveryRequest
+
 from bot.handlers.delivery import (
     change_dropoff_handler,
     change_pickup_handler,
@@ -487,7 +489,11 @@ async def test_confirmation_saves_only_after_explicit_confirmation(
         DeliveryRequestStates.awaiting_confirmation.state,
         {"pickup_id": "chapel", "dropoff_id": "deborah"},
     )
-    repository = SimpleNamespace(create=AsyncMock(return_value="request-123"))
+    repository = SimpleNamespace(
+        create=AsyncMock(
+            return_value=SavedDeliveryRequest("request-123", "ARK-7K3F")
+        )
+    )
 
     await confirm_delivery_handler(
         callback,
@@ -506,7 +512,11 @@ async def test_confirmation_saves_only_after_explicit_confirmation(
     assert request.customer_telegram_username == "test_customer"
     assert request.status.value == "pending_payment"
     assert callback.message.answer.await_args.args == (
-        SAVE_SUCCESS_MESSAGE.format(request_id="request-123"),
+        SAVE_SUCCESS_MESSAGE.format(request_code="ARK-7K3F"),
+    )
+    state.update_data.assert_awaited_once_with(
+        delivery_request_id="request-123",
+        request_code="ARK-7K3F",
     )
     keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
     buttons = [button for row in keyboard.inline_keyboard for button in row]

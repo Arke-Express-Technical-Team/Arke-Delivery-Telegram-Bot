@@ -90,6 +90,7 @@ class PaystackGateway:
         amount_kobo: int,
         reference: str,
         delivery_request_id: str,
+        delivery_request_reference: str,
     ) -> dict[str, Any]:
         if not self.is_configured:
             raise PaystackNotConfiguredError("Paystack is not configured.")
@@ -100,7 +101,10 @@ class PaystackGateway:
             "currency": "NGN",
             "reference": reference,
             "metadata": json.dumps(
-                {"delivery_request_id": delivery_request_id},
+                {
+                    "delivery_request_id": delivery_request_id,
+                    "delivery_request_reference": delivery_request_reference,
+                },
                 separators=(",", ":"),
             ),
         }
@@ -175,6 +179,20 @@ class PaystackPaymentService:
     def is_configured(self) -> bool:
         return self._gateway.is_configured
 
+    async def get_delivery_reference_code(self, delivery_request_id: str) -> str:
+        """Resolve the customer-facing reference for an internal request UUID."""
+        try:
+            delivery = await self._deliveries.get(delivery_request_id)
+        except DeliveryRequestRepositoryError as exc:
+            raise PaystackServiceError(
+                "The delivery request reference could not be loaded."
+            ) from exc
+        if delivery is None or not delivery.reference_code:
+            raise PaystackServiceError(
+                "The delivery request has no human-readable reference."
+            )
+        return delivery.reference_code
+
     @property
     def webhook_is_configured(self) -> bool:
         # Intake must not acknowledge charge.success events that this process
@@ -199,6 +217,10 @@ class PaystackPaymentService:
             raise PaystackInitializationError("The delivery request does not exist.")
         if delivery.status is not DeliveryRequestStatus.PENDING_PAYMENT:
             raise PaystackInitializationError("This delivery request is not awaiting payment.")
+        if not delivery.reference_code:
+            raise PaystackInitializationError(
+                "The delivery request has no human-readable reference."
+            )
 
         try:
             amount = Decimal(str(delivery.price.amount))
@@ -219,7 +241,10 @@ class PaystackPaymentService:
             amount=amount,
             currency="NGN",
             customer_email=normalized_email,
-            provider_metadata={"delivery_request_id": delivery_request_id},
+            provider_metadata={
+                "delivery_request_id": delivery_request_id,
+                "delivery_request_reference": delivery.reference_code,
+            },
         )
         try:
             await self._payments.create(attempt)
@@ -238,6 +263,7 @@ class PaystackPaymentService:
                 amount_kobo=amount_kobo,
                 reference=reference,
                 delivery_request_id=delivery_request_id,
+                delivery_request_reference=delivery.reference_code,
             )
             authorization_url = initialized.get("authorization_url")
             returned_reference = initialized.get("reference")
@@ -263,6 +289,7 @@ class PaystackPaymentService:
 
             metadata = {
                 "delivery_request_id": delivery_request_id,
+                "delivery_request_reference": delivery.reference_code,
                 "access_code": initialized.get("access_code"),
             }
             updated = await self._payments.update_status(

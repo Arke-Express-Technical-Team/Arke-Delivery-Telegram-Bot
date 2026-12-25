@@ -318,7 +318,7 @@ async def confirm_delivery_handler(
             customer_telegram_id=callback.from_user.id,
             customer_telegram_username=callback.from_user.username,
         )
-        request_id = await delivery_request_repository.create(
+        saved_request = await delivery_request_repository.create(
             request_with_customer,
             idempotency_key=idempotency_key,
         )
@@ -329,11 +329,21 @@ async def confirm_delivery_handler(
         await callback.answer()
         return
 
+    request_id = saved_request.id
+    request_code = saved_request.reference_code
     await state.clear()
-    await state.update_data(delivery_request_id=request_id)
+    await state.update_data(
+        delivery_request_id=request_id,
+        request_code=request_code,
+    )
     await state.set_state(DeliveryRequestStates.awaiting_payment_choice)
+    logger.info(
+        "Saved delivery request %s (internal UUID %s)",
+        request_code,
+        request_id,
+    )
     await callback.message.answer(
-        SAVE_SUCCESS_MESSAGE.format(request_id=request_id),
+        SAVE_SUCCESS_MESSAGE.format(request_code=request_code),
         reply_markup=build_payment_choice_keyboard(request_id),
     )
     await callback.answer()

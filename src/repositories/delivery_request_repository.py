@@ -13,6 +13,7 @@ from models.delivery import (
     Location,
     LocationCategory,
     PricingResult,
+    SavedDeliveryRequest,
 )
 from services.contracts import (
     DeliveryRequestRepository,
@@ -21,6 +22,7 @@ from services.contracts import (
     DeliveryRequestSaveError,
     DeliveryRequestStatusUpdateError,
 )
+from utils.request_reference import generate_request_reference
 
 
 def _validate_customer_identity(request: DeliveryRequest) -> None:
@@ -49,7 +51,7 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         request: DeliveryRequest,
         *,
         idempotency_key: str | None = None,
-    ) -> str:
+    ) -> SavedDeliveryRequest:
         _validate_customer_identity(request)
         _validate_idempotency_key(idempotency_key)
         if idempotency_key is not None:
@@ -61,18 +63,31 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
                     self._storage[existing_id],
                     status=request.status,
                     customer_telegram_username=request.customer_telegram_username,
+                    reference_code=request.reference_code,
                 )
                 if existing_request != request:
                     raise DeliveryRequestSaveError(
                         "A confirmation key cannot be reused for a different request."
                     )
-                return existing_id
+                reference_code = self._storage[existing_id].reference_code
+                if reference_code is None:
+                    raise DeliveryRequestSaveError(
+                        "The saved delivery request is missing its reference code."
+                    )
+                return SavedDeliveryRequest(existing_id, reference_code)
+
+        used_codes = {
+            stored.reference_code for stored in self._storage.values()
+        }
+        reference_code = generate_request_reference()
+        while reference_code in used_codes:
+            reference_code = generate_request_reference()
 
         request_id = str(uuid.uuid4())
-        self._storage[request_id] = request
+        self._storage[request_id] = replace(request, reference_code=reference_code)
         if idempotency_key is not None:
             self._idempotency_keys[idempotency_key] = request_id
-        return request_id
+        return SavedDeliveryRequest(request_id, reference_code)
 
     async def get(self, request_id: str) -> DeliveryRequest | None:
         return self._storage.get(request_id)
@@ -231,6 +246,7 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                 customer_telegram_id=int(row["customer_telegram_id"]),
                 customer_telegram_username=row.get("customer_telegram_username"),
                 status=DeliveryRequestStatus(row["status"]),
+                reference_code=str(row["reference_code"]),
             )
         except (KeyError, ValueError, TypeError, InvalidOperation) as exc:
             raise DeliveryRequestRepositoryError(
@@ -242,8 +258,8 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         request: DeliveryRequest,
         *,
         idempotency_key: str | None = None,
-    ) -> str:
-        """Insert once per Telegram confirmation message and return the request ID."""
+    ) -> SavedDeliveryRequest:
+        """Insert once per Telegram confirmation message and return both identifiers."""
         payload = self._to_record(request, idempotency_key)
         try:
             params: dict[str, str] | None = None
@@ -277,16 +293,20 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                     stored_request,
                     status=request.status,
                     customer_telegram_username=request.customer_telegram_username,
+                    reference_code=request.reference_code,
                 )
                 if stored_payload != request:
                     raise DeliveryRequestRepositoryError(
                         "A confirmation key cannot be reused for a different request."
                     )
-            if not rows or not rows[0].get("id"):
+            if not rows or not rows[0].get("id") or not rows[0].get("reference_code"):
                 raise DeliveryRequestRepositoryError(
-                    "Supabase did not return a delivery request identifier."
+                    "Supabase did not return both delivery request identifiers."
                 )
-            return str(rows[0]["id"])
+            return SavedDeliveryRequest(
+                id=str(rows[0]["id"]),
+                reference_code=str(rows[0]["reference_code"]),
+            )
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestSaveError(str(exc)) from exc
 

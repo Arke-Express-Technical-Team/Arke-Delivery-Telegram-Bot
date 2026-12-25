@@ -132,8 +132,8 @@ The database already permits the `cancelled` lifecycle value, so this feature re
 
 | Scenario | Expected outcome |
 |---|---|
-| Save a valid delivery request | Returns a unique string ID (UUID format). |
-| Save multiple requests | Each request receives a distinct ID. |
+| Save a valid delivery request | Returns a `SavedDeliveryRequest` containing its UUID primary key and a unique `ARK-XXXX` customer reference. |
+| Save multiple requests | Each request receives a distinct UUID and human-readable reference. |
 | Save fails due to storage error | DeliveryRequestSaveError is raised; original exception is chained as `__cause__`. |
 | Failed save is never reported as success | The repository does not return an ID when persistence fails. |
 

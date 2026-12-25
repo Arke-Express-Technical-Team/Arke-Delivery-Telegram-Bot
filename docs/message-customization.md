@@ -23,7 +23,13 @@ placeholders exactly as written when editing the surrounding text:
 | `selected_pickup_line` | `{pickup_name}` |
 | `dropoff_button_label` | `{location_name}`, `{currency}`, `{amount:,.2f}` |
 | `review_summary` | `{review_prompt}`, `{pickup_name}`, `{dropoff_name}`, `{currency}`, `{amount:,.2f}` |
-| `save_success_message` | `{request_id}` |
+| `save_success_message` | `{request_code}` |
+| `payment_email_prompt_message` | `{request_code}` |
+| `payment_retry_prompt_message` | `{request_code}` |
+| `payment_unavailable_message` | `{request_code}` |
+| `payment_initialization_failed_message` | `{request_code}` |
+| `payment_checkout_message` | `{request_code}`, `{amount:,.2f}` |
+| `payment_success_message`, `payment_cancelled_message` | `{request_code}` |
 
 Do not remove or rename placeholders. The application supplies these values
 from the selected locations, the existing pricing service, and the saved

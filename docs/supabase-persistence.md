@@ -30,6 +30,8 @@ This feature branch does not apply migrations to Supabase Cloud. Apply the check
 
 Stores the Telegram customer ID and optional username, pickup/drop-off identities, exact NGN amount, and delivery lifecycle status. New requests start as `pending_payment`. The request status remains separate from the payment-attempt status.
 
+Each request also has a customer-facing `reference_code` in the `ARK-XXXX` format (four uppercase letters or digits). The UUID `id` remains the primary key and continues to be used by payment rows, webhook metadata, callback data, and foreign keys. A database trigger generates a reference for every new insert. The generator serializes concurrent attempts for the same candidate with a transaction-scoped advisory lock, retries candidates already in use, and is backed by a unique index and a format check constraint. The migration backfills existing rows before setting the column to `NOT NULL`, so previously saved requests remain addressable by UUID and gain a human-readable reference.
+
 The `confirmation_idempotency_key` column is nullable for backward compatibility with pre-existing requests. New Telegram confirmations set it to a stable key derived from the Telegram chat ID, customer ID, and review-message ID. A unique index ensures that repeated or concurrent confirmation updates for the same review message map to one saved request. Requests created by earlier application versions can retain a null key.
 
 ### `payments`
