@@ -97,6 +97,14 @@ class DeliveryRequestRepository(Protocol):
         """Return a pending request only when it belongs to the Telegram customer."""
         ...
 
+    async def cancel_pending_for_customer(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+    ) -> DeliveryRequest | None:
+        """Atomically cancel an owned request only while it is pending payment."""
+        ...
+
     async def get_latest_pending_for_customer(
         self,
         customer_telegram_id: int,

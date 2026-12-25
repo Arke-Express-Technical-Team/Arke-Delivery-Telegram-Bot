@@ -10,6 +10,7 @@ from aiogram.types import CallbackQuery, Message
 from bot.keyboards.delivery import (
     build_dropoff_keyboard,
     build_other_pickup_keyboard,
+    build_payment_choice_keyboard,
     build_pickup_keyboard,
     build_review_keyboard,
 )
@@ -330,6 +331,9 @@ async def confirm_delivery_handler(
 
     await state.clear()
     await state.update_data(delivery_request_id=request_id)
-    await state.set_state(DeliveryRequestStates.awaiting_payment_email)
-    await callback.message.answer(SAVE_SUCCESS_MESSAGE.format(request_id=request_id))
+    await state.set_state(DeliveryRequestStates.awaiting_payment_choice)
+    await callback.message.answer(
+        SAVE_SUCCESS_MESSAGE.format(request_id=request_id),
+        reply_markup=build_payment_choice_keyboard(request_id),
+    )
     await callback.answer()

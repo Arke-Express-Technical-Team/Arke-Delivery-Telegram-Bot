@@ -19,7 +19,7 @@
   "same_location_message": "Your pickup and drop-off locations must be different. Please choose another destination.",
   "stale_selection_message": "This selection is no longer active. Please start a new delivery request.",
   "delivery_request_save_failure_message": "We could not submit your delivery request just now. Your request has not been saved. Please try again shortly.",
-  "save_success_message": "Your delivery request has been saved and is awaiting payment.\nReference: {request_id}\n\nPlease send the email address you want to use for Paystack checkout.",
+  "save_success_message": "Your delivery request has been saved and is awaiting payment.\nReference: {request_id}\n\nChoose Pay now to continue to checkout, or Cancel request to cancel it.",
   "contact_owner_button_label": "Message @{owner_telegram_username}",
   "other_pickup_contact_draft_message": "Hello Arke Express! I selected “Other” as my pickup location in the Arke Express delivery bot. I’d like to arrange a custom delivery. Please let me know the next steps.",
   "invalid_payment_email_message": "That does not look like a valid email address. Please send a valid email address for your Paystack receipt.",
@@ -27,8 +27,13 @@
   "payment_initialization_failed_message": "We could not start checkout just now. Your delivery request is still awaiting payment. Use the button below to retry checkout.",
   "payment_retry_button_label": "Retry payment",
   "payment_resume_button_label": "Resume latest payment",
-  "payment_retry_prompt_message": "Send the email address you want to use for your Paystack checkout.",
+  "payment_retry_prompt_message": "Send the email address you want to use for your Paystack checkout. You can cancel the request using the button below.",
   "payment_request_not_resumable_message": "This delivery request is no longer awaiting payment or does not belong to your account. Use /start to check your pending requests.",
   "payment_checkout_message": "Your payment attempt has been created for NGN {amount:,.2f}. Tap below to continue to Paystack. Choose card or bank transfer on the secure checkout page. Return to this Telegram chat after payment; we will confirm it here.",
-  "payment_success_message": "Paystack has confirmed payment for delivery request {request_id}. Your request is now marked as paid and is awaiting Arke Express review."
+  "payment_success_message": "Paystack has confirmed payment for delivery request {request_id}. Your request is now marked as paid and is awaiting Arke Express review.",
+  "payment_pay_now_button_label": "Pay now",
+  "payment_cancel_request_button_label": "Cancel request",
+  "payment_email_prompt_message": "Send the email address you want to use for your Paystack checkout. You can cancel the request using the button below.",
+  "payment_cancelled_message": "Your delivery request {request_id} has been cancelled.",
+  "payment_cancellation_failed_message": "We could not cancel your delivery request just now. It may still be awaiting payment. Please try again."
 }

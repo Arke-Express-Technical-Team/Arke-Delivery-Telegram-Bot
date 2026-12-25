@@ -63,6 +63,11 @@ DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE = _MESSAGES[
     "delivery_request_save_failure_message"
 ]
 SAVE_SUCCESS_MESSAGE = _MESSAGES["save_success_message"]
+PAYMENT_PAY_NOW_BUTTON_LABEL = _MESSAGES["payment_pay_now_button_label"]
+PAYMENT_CANCEL_REQUEST_BUTTON_LABEL = _MESSAGES["payment_cancel_request_button_label"]
+PAYMENT_EMAIL_PROMPT_MESSAGE = _MESSAGES["payment_email_prompt_message"]
+PAYMENT_CANCELLED_MESSAGE = _MESSAGES["payment_cancelled_message"]
+PAYMENT_CANCELLATION_FAILED_MESSAGE = _MESSAGES["payment_cancellation_failed_message"]
 INVALID_PAYMENT_EMAIL_MESSAGE = _MESSAGES["invalid_payment_email_message"]
 PAYMENT_UNAVAILABLE_MESSAGE = _MESSAGES["payment_unavailable_message"]
 PAYMENT_INITIALIZATION_FAILED_MESSAGE = _MESSAGES[

@@ -74,6 +74,32 @@ async def test_update_status_returns_none_for_unknown_id(repository):
 
 
 @pytest.mark.asyncio
+async def test_cancel_pending_for_customer_changes_only_owned_pending_request(
+    repository,
+    sample_request,
+):
+    request_id = await repository.create(sample_request)
+
+    cancelled = await repository.cancel_pending_for_customer(request_id, 123456789)
+
+    assert cancelled is not None
+    assert cancelled.status is DeliveryRequestStatus.CANCELLED
+    assert await repository.get_pending_for_customer(request_id, 123456789) is None
+    assert await repository.cancel_pending_for_customer(request_id, 123456789) is None
+
+
+@pytest.mark.asyncio
+async def test_cancel_pending_for_customer_rejects_another_customer(
+    repository,
+    sample_request,
+):
+    request_id = await repository.create(sample_request)
+
+    assert await repository.cancel_pending_for_customer(request_id, 999999) is None
+    assert (await repository.get(request_id)).status is DeliveryRequestStatus.PENDING_PAYMENT
+
+
+@pytest.mark.asyncio
 async def test_multiple_requests_receive_distinct_ids(repository, sample_request):
     first_id = await repository.create(sample_request)
     second_id = await repository.create(sample_request)

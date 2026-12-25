@@ -6,8 +6,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from bot.handlers.payment import collect_payment_email_handler
+from bot.handlers.payment import (
+    cancel_pending_delivery_request_handler,
+    collect_payment_email_handler,
+    start_payment_email_handler,
+)
 from bot.messages import INVALID_PAYMENT_EMAIL_MESSAGE
+from bot.states.delivery import DeliveryRequestStates
 from models.delivery import PaymentAttempt
 
 
@@ -75,3 +80,123 @@ async def test_payment_unavailable_message_clears_pending_email_state() -> None:
     assert "temporarily unavailable" in message.answer.await_args.args[0]
     service.start_checkout.assert_not_awaited()
     state.clear.assert_awaited_once()
+
+
+def make_callback(data: str) -> SimpleNamespace:
+    from unittest.mock import MagicMock
+
+    from aiogram.types import Message
+
+    message = MagicMock(spec=Message)
+    message.answer = AsyncMock()
+    message.edit_reply_markup = AsyncMock()
+    return SimpleNamespace(
+        data=data,
+        from_user=SimpleNamespace(id=123456789),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+
+@pytest.mark.asyncio
+async def test_pay_now_starts_email_collection_with_cancel_button() -> None:
+    callback = make_callback("payment:pay:delivery-123")
+    state = SimpleNamespace(
+        get_state=AsyncMock(return_value=DeliveryRequestStates.awaiting_payment_choice.state),
+        get_data=AsyncMock(return_value={"delivery_request_id": "delivery-123"}),
+        set_state=AsyncMock(),
+    )
+    repository = SimpleNamespace(
+        get_pending_for_customer=AsyncMock(return_value=object())
+    )
+
+    await start_payment_email_handler(callback, state, repository)
+
+    repository.get_pending_for_customer.assert_awaited_once_with(
+        "delivery-123", 123456789
+    )
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_payment_email)
+    callback.message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
+    callback.message.answer.assert_awaited_once()
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    button = keyboard.inline_keyboard[0][0]
+    assert button.text == "Cancel request"
+    assert button.callback_data == "payment:cancel:delivery-123"
+
+
+@pytest.mark.asyncio
+async def test_pay_now_rejects_a_stale_or_mismatched_choice() -> None:
+    callback = make_callback("payment:pay:delivery-123")
+    state = SimpleNamespace(
+        get_state=AsyncMock(return_value=DeliveryRequestStates.awaiting_payment_email.state),
+        get_data=AsyncMock(return_value={"delivery_request_id": "another-request"}),
+        set_state=AsyncMock(),
+    )
+    repository = SimpleNamespace(get_pending_for_customer=AsyncMock())
+
+    await start_payment_email_handler(callback, state, repository)
+
+    repository.get_pending_for_customer.assert_not_awaited()
+    callback.answer.assert_awaited_once()
+    assert callback.answer.await_args.kwargs["show_alert"] is True
+    callback.message.answer.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_cancel_request_persists_cancelled_status_and_stops_matching_flow() -> None:
+    callback = make_callback("payment:cancel:delivery-123")
+    state = SimpleNamespace(
+        get_state=AsyncMock(return_value=DeliveryRequestStates.awaiting_payment_email.state),
+        get_data=AsyncMock(return_value={"delivery_request_id": "delivery-123"}),
+        clear=AsyncMock(),
+    )
+    repository = SimpleNamespace(
+        cancel_pending_for_customer=AsyncMock(return_value=object())
+    )
+
+    await cancel_pending_delivery_request_handler(callback, state, repository)
+
+    repository.cancel_pending_for_customer.assert_awaited_once_with(
+        "delivery-123", 123456789
+    )
+    state.clear.assert_awaited_once()
+    callback.message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
+    assert "delivery-123" in callback.message.answer.await_args.args[0]
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_cancel_request_rejects_non_pending_or_other_customer_requests() -> None:
+    callback = make_callback("payment:cancel:delivery-123")
+    state = SimpleNamespace(
+        get_state=AsyncMock(return_value=DeliveryRequestStates.awaiting_payment_choice.state),
+        get_data=AsyncMock(return_value={"delivery_request_id": "delivery-123"}),
+        clear=AsyncMock(),
+    )
+    repository = SimpleNamespace(
+        cancel_pending_for_customer=AsyncMock(return_value=None)
+    )
+
+    await cancel_pending_delivery_request_handler(callback, state, repository)
+
+    callback.answer.assert_awaited_once()
+    assert callback.answer.await_args.kwargs["show_alert"] is True
+    callback.message.answer.assert_not_awaited()
+    state.clear.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_cancel_request_rejects_a_stale_payment_prompt() -> None:
+    callback = make_callback("payment:cancel:delivery-123")
+    state = SimpleNamespace(
+        get_state=AsyncMock(return_value=None),
+        get_data=AsyncMock(return_value={"delivery_request_id": "delivery-123"}),
+        clear=AsyncMock(),
+    )
+    repository = SimpleNamespace(cancel_pending_for_customer=AsyncMock())
+
+    await cancel_pending_delivery_request_handler(callback, state, repository)
+
+    repository.cancel_pending_for_customer.assert_not_awaited()
+    callback.answer.assert_awaited_once()
+    assert callback.answer.await_args.kwargs["show_alert"] is True

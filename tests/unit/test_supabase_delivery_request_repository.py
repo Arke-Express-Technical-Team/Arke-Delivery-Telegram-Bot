@@ -214,6 +214,48 @@ async def test_get_wraps_supabase_errors(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_cancel_pending_for_customer_uses_owner_and_pending_status_filters(
+    monkeypatch,
+):
+    session = FakeSession(FakeResponse(200, [response_record("cancelled")]))
+    repository = fake_repository(monkeypatch, session)
+
+    cancelled = await repository.cancel_pending_for_customer(
+        response_record()["id"],
+        123456789,
+    )
+
+    assert cancelled is not None
+    assert cancelled.status is DeliveryRequestStatus.CANCELLED
+    assert session.request_data["method"] == "PATCH"
+    assert session.request_data["params"] == {
+        "id": f"eq.{response_record()['id']}",
+        "customer_telegram_id": "eq.123456789",
+        "status": "eq.pending_payment",
+        "select": "*",
+    }
+    assert session.request_data["json"]["status"] == "cancelled"
+    assert "updated_at" in session.request_data["json"]
+
+
+@pytest.mark.asyncio
+async def test_cancel_pending_for_customer_returns_none_when_not_pending_or_not_owned(
+    monkeypatch,
+):
+    session = FakeSession(FakeResponse(200, []))
+    repository = fake_repository(monkeypatch, session)
+
+    cancelled = await repository.cancel_pending_for_customer(
+        response_record()["id"],
+        999999,
+    )
+
+    assert cancelled is None
+    assert session.request_data["params"]["customer_telegram_id"] == "eq.999999"
+    assert session.request_data["params"]["status"] == "eq.pending_payment"
+
+
+@pytest.mark.asyncio
 async def test_update_status_patches_and_returns_updated_request(monkeypatch):
     session = FakeSession(FakeResponse(200, [response_record("accepted")]))
     repository = fake_repository(monkeypatch, session)
