@@ -78,7 +78,8 @@ async def test_worker_verifies_payment_completes_event_and_delivers_outbox():
                     "status": "success",
                     "reference": "arke-reference",
                 }
-            )
+            ),
+            "get_delivery_reference_code": AsyncMock(return_value="ARK-7K3F")
         },
     )()
     repository = FakeWebhookRepository()
@@ -105,7 +106,8 @@ async def test_worker_verifies_payment_completes_event_and_delivers_outbox():
     ]
     bot.send_message.assert_awaited_once()
     assert bot.send_message.await_args.args[0] == 123456789
-    assert "delivery-123" in bot.send_message.await_args.args[1]
+    assert "ARK-7K3F" in bot.send_message.await_args.args[1]
+    assert "delivery-123" not in bot.send_message.await_args.args[1]
     assert repository.sent_notifications == ["notification-123"]
 
 
@@ -114,7 +116,12 @@ async def test_worker_persists_retry_for_verification_and_telegram_failures():
     payment_service = type(
         "FakePaymentService",
         (),
-        {"_verify_successful_transaction": AsyncMock(side_effect=RuntimeError("Paystack timeout"))},
+        {
+            "_verify_successful_transaction": AsyncMock(
+                side_effect=RuntimeError("Paystack timeout")
+            ),
+            "get_delivery_reference_code": AsyncMock(return_value="ARK-7K3F"),
+        },
     )()
     repository = FakeWebhookRepository()
     bot = type(

@@ -4,7 +4,11 @@ from bot.messages import (
     DROPOFF_BUTTON_LABEL_TEMPLATE,
     DROPOFF_PROMPT,
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
+    PAYMENT_CANCELLED_MESSAGE,
+    PAYMENT_CHECKOUT_MESSAGE,
+    PAYMENT_EMAIL_PROMPT_MESSAGE,
     PAYMENT_PAY_NOW_BUTTON_LABEL,
+    PAYMENT_SUCCESS_MESSAGE,
     REVIEW_PROMPT,
     REVIEW_SUMMARY_TEMPLATE,
     SAVE_SUCCESS_MESSAGE,
@@ -52,10 +56,23 @@ def test_review_copy_formats_request_details() -> None:
 
 
 def test_success_copy_offers_payment_or_cancellation_before_email_collection() -> None:
-    message = SAVE_SUCCESS_MESSAGE.format(request_id="request-123")
+    message = SAVE_SUCCESS_MESSAGE.format(request_code="ARK-7K3F")
 
-    assert "Reference: request-123" in message
+    assert "Reference: ARK-7K3F" in message
     assert "\nReference:" in message
     assert PAYMENT_PAY_NOW_BUTTON_LABEL == "Pay now"
     assert PAYMENT_CANCEL_REQUEST_BUTTON_LABEL == "Cancel request"
     assert "email address" not in message
+
+
+def test_payment_messages_use_human_readable_request_reference() -> None:
+    checkout = PAYMENT_CHECKOUT_MESSAGE.format(
+        request_code="ARK-7K3F", amount=700
+    )
+    success = PAYMENT_SUCCESS_MESSAGE.format(request_code="ARK-7K3F")
+    email_prompt = PAYMENT_EMAIL_PROMPT_MESSAGE.format(request_code="ARK-7K3F")
+    cancelled = PAYMENT_CANCELLED_MESSAGE.format(request_code="ARK-7K3F")
+
+    for message in (checkout, success, email_prompt, cancelled):
+        assert "ARK-7K3F" in message
+        assert "request-uuid" not in message

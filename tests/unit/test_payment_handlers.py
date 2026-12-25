@@ -104,10 +104,13 @@ async def test_pay_now_starts_email_collection_with_cancel_button() -> None:
     state = SimpleNamespace(
         get_state=AsyncMock(return_value=DeliveryRequestStates.awaiting_payment_choice.state),
         get_data=AsyncMock(return_value={"delivery_request_id": "delivery-123"}),
+        update_data=AsyncMock(),
         set_state=AsyncMock(),
     )
     repository = SimpleNamespace(
-        get_pending_for_customer=AsyncMock(return_value=object())
+        get_pending_for_customer=AsyncMock(
+            return_value=SimpleNamespace(reference_code="ARK-7K3F")
+        )
     )
 
     await start_payment_email_handler(callback, state, repository)
@@ -151,7 +154,9 @@ async def test_cancel_request_persists_cancelled_status_and_stops_matching_flow(
         clear=AsyncMock(),
     )
     repository = SimpleNamespace(
-        cancel_pending_for_customer=AsyncMock(return_value=object())
+        cancel_pending_for_customer=AsyncMock(
+            return_value=SimpleNamespace(reference_code="ARK-7K3F")
+        )
     )
 
     await cancel_pending_delivery_request_handler(callback, state, repository)
@@ -161,7 +166,8 @@ async def test_cancel_request_persists_cancelled_status_and_stops_matching_flow(
     )
     state.clear.assert_awaited_once()
     callback.message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
-    assert "delivery-123" in callback.message.answer.await_args.args[0]
+    assert "ARK-7K3F" in callback.message.answer.await_args.args[0]
+    assert "delivery-123" not in callback.message.answer.await_args.args[0]
     callback.answer.assert_awaited_once()
 
 

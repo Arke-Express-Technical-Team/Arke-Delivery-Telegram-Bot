@@ -12,6 +12,7 @@ from models.delivery import (
     PaymentMethod,
     PaymentStatus,
     PricingResult,
+    SavedDeliveryRequest,
 )
 
 
@@ -81,8 +82,8 @@ class DeliveryRequestRepository(Protocol):
         request: DeliveryRequest,
         *,
         idempotency_key: str | None = None,
-    ) -> str:
-        """Persist a request once for a confirmation message and return its ID."""
+    ) -> SavedDeliveryRequest:
+        """Persist a request and return its internal UUID plus human-readable code."""
         ...
 
     async def get(self, request_id: str) -> DeliveryRequest | None:

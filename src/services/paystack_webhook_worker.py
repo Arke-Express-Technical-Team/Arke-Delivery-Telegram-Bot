@@ -107,9 +107,12 @@ class PaystackWebhookWorker:
         try:
             chat_id = int(notification["telegram_chat_id"])
             request_id = str(notification["delivery_request_id"])
+            request_code = await self._payment_service.get_delivery_reference_code(
+                request_id
+            )
             await self._bot.send_message(
                 chat_id,
-                PAYMENT_SUCCESS_MESSAGE.format(request_id=request_id),
+                PAYMENT_SUCCESS_MESSAGE.format(request_code=request_code),
             )
             await self._webhooks.mark_notification_sent(notification_id)
         except Exception as exc:

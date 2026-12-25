@@ -37,6 +37,7 @@ def sample_request() -> DeliveryRequest:
 def response_record(status: str = "pending_payment") -> dict[str, Any]:
     return {
         "id": "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1",
+        "reference_code": "ARK-AB12",
         "customer_telegram_id": 123456789,
         "customer_telegram_username": "sample_customer",
         "pickup_location_id": "chapel",
@@ -112,12 +113,16 @@ async def test_create_posts_customer_location_category_and_decimal_amount(
     monkeypatch,
     sample_request,
 ):
-    session = FakeSession(FakeResponse(201, [{"id": response_record()["id"]}]))
+    session = FakeSession(FakeResponse(201, [{
+        "id": response_record()["id"],
+        "reference_code": response_record()["reference_code"],
+    }]))
     repository = fake_repository(monkeypatch, session)
 
-    request_id = await repository.create(sample_request)
+    saved_request = await repository.create(sample_request)
 
-    assert request_id == response_record()["id"]
+    assert saved_request.id == response_record()["id"]
+    assert saved_request.reference_code == response_record()["reference_code"]
     assert session.request_data["method"] == "POST"
     assert session.request_data["url"] == (
         "http://127.0.0.1:65431/rest/v1/delivery_requests"
@@ -143,7 +148,10 @@ async def test_create_posts_customer_location_category_and_decimal_amount(
 
 @pytest.mark.asyncio
 async def test_create_requires_telegram_customer_id(monkeypatch):
-    session = FakeSession(FakeResponse(201, [{"id": response_record()["id"]}]))
+    session = FakeSession(FakeResponse(201, [{
+        "id": response_record()["id"],
+        "reference_code": response_record()["reference_code"],
+    }]))
     repository = fake_repository(monkeypatch, session)
     request = DeliveryRequest(
         pickup=Location("chapel", "Chapel"),

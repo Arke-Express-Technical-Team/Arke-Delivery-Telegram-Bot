@@ -52,6 +52,7 @@ class FakeGateway(PaystackGateway):
         amount_kobo: int,
         reference: str,
         delivery_request_id: str,
+        delivery_request_reference: str,
     ) -> dict[str, Any]:
         if self.fail_initialization:
             raise PaystackServiceError("provider unavailable")
@@ -60,6 +61,7 @@ class FakeGateway(PaystackGateway):
             "amount_kobo": amount_kobo,
             "reference": reference,
             "delivery_request_id": delivery_request_id,
+            "delivery_request_reference": delivery_request_reference,
         }
         return {
             "authorization_url": "https://checkout.paystack.com/example-session",
@@ -109,7 +111,8 @@ async def make_service(
     payments = InMemoryPaymentRepository()
     deliveries = InMemoryDeliveryRequestRepository()
     webhook_queue = FakeWebhookQueue()
-    delivery_id = await deliveries.create(make_delivery())
+    saved_request = await deliveries.create(make_delivery())
+    delivery_id = saved_request.id
     service = PaystackPaymentService(
         provider,
         payments,
@@ -150,6 +153,15 @@ def test_webhook_intake_requires_paystack_verification_credentials() -> None:
 
 
 @pytest.mark.asyncio
+async def test_delivery_reference_lookup_returns_customer_facing_code() -> None:
+    service, _, _, _, delivery_id = await make_service()
+
+    reference_code = await service.get_delivery_reference_code(delivery_id)
+
+    assert re.fullmatch(r"ARK-[A-Z0-9]{4}", reference_code)
+
+
+@pytest.mark.asyncio
 async def test_start_checkout_converts_ngn_to_kobo_and_persists_pending_attempt() -> None:
     service, gateway, payments, _, delivery_id = await make_service()
 
@@ -163,6 +175,13 @@ async def test_start_checkout_converts_ngn_to_kobo_and_persists_pending_attempt(
     assert gateway.initialization["email"] == "customer@example.com"
     assert gateway.initialization["amount_kobo"] == 70750
     assert gateway.initialization["delivery_request_id"] == delivery_id
+    assert re.fullmatch(
+        r"ARK-[A-Z0-9]{4}",
+        gateway.initialization["delivery_request_reference"],
+    )
+    assert attempt.provider_metadata["delivery_request_reference"] == (
+        gateway.initialization["delivery_request_reference"]
+    )
     assert re.fullmatch(r"arke-[0-9a-f]{32}", gateway.initialization["reference"])
     stored = await payments.get_by_reference(attempt.provider_reference)
     assert stored == attempt
@@ -348,6 +367,7 @@ async def test_gateway_initialization_sends_required_checkout_parameters(
         amount_kobo=70750,
         reference="arke-ref",
         delivery_request_id=DELIVERY_ID,
+        delivery_request_reference="ARK-7K3F",
     )
 
     request = session.request_args
@@ -360,4 +380,7 @@ async def test_gateway_initialization_sends_required_checkout_parameters(
     assert payload["channels"] == ["card", "bank_transfer"]
     assert payload["currency"] == "NGN"
     assert payload["reference"] == "arke-ref"
-    assert json.loads(payload["metadata"]) == {"delivery_request_id": DELIVERY_ID}
+    assert json.loads(payload["metadata"]) == {
+        "delivery_request_id": DELIVERY_ID,
+        "delivery_request_reference": "ARK-7K3F",
+    }

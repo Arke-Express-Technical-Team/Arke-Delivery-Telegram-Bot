@@ -62,11 +62,21 @@ async def start_payment_email_handler(
         await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
         return
 
+    request_code = request.reference_code
+    if not request_code:
+        logger.error(
+            "Pending delivery request %s has no human-readable reference",
+            delivery_request_id,
+        )
+        await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
+        return
+
+    await state.update_data(request_code=request_code)
     await state.set_state(DeliveryRequestStates.awaiting_payment_email)
     if isinstance(callback.message, Message):
         await callback.message.edit_reply_markup(reply_markup=None)
         await callback.message.answer(
-            PAYMENT_EMAIL_PROMPT_MESSAGE,
+            PAYMENT_EMAIL_PROMPT_MESSAGE.format(request_code=request_code),
             reply_markup=build_payment_email_keyboard(delivery_request_id),
         )
     await callback.answer()
@@ -113,7 +123,9 @@ async def cancel_pending_delivery_request_handler(
     if isinstance(callback.message, Message):
         await callback.message.edit_reply_markup(reply_markup=None)
         await callback.message.answer(
-            PAYMENT_CANCELLED_MESSAGE.format(request_id=delivery_request_id)
+            PAYMENT_CANCELLED_MESSAGE.format(
+                request_code=cancelled_request.reference_code or "your request"
+            )
         )
     await callback.answer()
 
@@ -137,12 +149,20 @@ async def retry_or_resume_payment_handler(
         await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
         return
 
+    request_code = request.reference_code
+    if not request_code:
+        await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
+        return
+
     await state.clear()
-    await state.update_data(delivery_request_id=delivery_request_id)
+    await state.update_data(
+        delivery_request_id=delivery_request_id,
+        request_code=request_code,
+    )
     await state.set_state(DeliveryRequestStates.awaiting_payment_email)
     if isinstance(callback.message, Message):
         await callback.message.answer(
-            PAYMENT_EMAIL_PROMPT_MESSAGE,
+            PAYMENT_EMAIL_PROMPT_MESSAGE.format(request_code=request_code),
             reply_markup=build_payment_email_keyboard(delivery_request_id),
         )
     await callback.answer()
@@ -159,14 +179,22 @@ async def collect_payment_email_handler(
     delivery_request_id = data.get("delivery_request_id")
     if not isinstance(delivery_request_id, str) or not delivery_request_id:
         await state.clear()
-        await message.answer(PAYMENT_INITIALIZATION_FAILED_MESSAGE)
+        await message.answer(
+            PAYMENT_INITIALIZATION_FAILED_MESSAGE.format(
+                request_code="your delivery request"
+            )
+        )
         return
+
+    request_code = data.get("request_code")
+    if not isinstance(request_code, str) or not request_code:
+        request_code = "your delivery request"
 
     retry_keyboard = build_retry_payment_keyboard(delivery_request_id)
     if not payment_service.is_configured:
         await state.clear()
         await message.answer(
-            PAYMENT_UNAVAILABLE_MESSAGE,
+            PAYMENT_UNAVAILABLE_MESSAGE.format(request_code=request_code),
             reply_markup=retry_keyboard,
         )
         return
@@ -181,26 +209,29 @@ async def collect_payment_email_handler(
     except PaystackNotConfiguredError:
         await state.clear()
         await message.answer(
-            PAYMENT_UNAVAILABLE_MESSAGE,
+            PAYMENT_UNAVAILABLE_MESSAGE.format(request_code=request_code),
             reply_markup=retry_keyboard,
         )
         return
     except PaystackInitializationError:
         await message.answer(
-            PAYMENT_INITIALIZATION_FAILED_MESSAGE,
+            PAYMENT_INITIALIZATION_FAILED_MESSAGE.format(request_code=request_code),
             reply_markup=retry_keyboard,
         )
         return
 
     if not attempt.checkout_url:
         await message.answer(
-            PAYMENT_INITIALIZATION_FAILED_MESSAGE,
+            PAYMENT_INITIALIZATION_FAILED_MESSAGE.format(request_code=request_code),
             reply_markup=retry_keyboard,
         )
         return
 
     await state.clear()
     await message.answer(
-        PAYMENT_CHECKOUT_MESSAGE.format(amount=attempt.amount),
+        PAYMENT_CHECKOUT_MESSAGE.format(
+            amount=attempt.amount,
+            request_code=request_code,
+        ),
         reply_markup=build_paystack_checkout_keyboard(attempt.checkout_url),
     )

@@ -1,6 +1,6 @@
 # Arke-Delivery-Telegram-Bot
 
-A Telegram-based delivery bot for selecting pickup and drop-off locations, retrieving the approved delivery price, and submitting delivery requests.
+A Telegram-based delivery bot for selecting pickup and drop-off locations, retrieving the approved delivery price, and submitting delivery requests. Each saved request receives a customer-facing reference such as `ARK-7K3F`; its UUID remains the internal primary key used for payment and webhook relationships.
 
 ## Getting started
 
@@ -70,7 +70,7 @@ Run `uv run ruff check .`, `uv run python -m compileall -q src tests`, `MYPYPATH
 
 After the customer confirms a priced delivery request, the bot saves it with status pending_payment and asks for the customer's email address. The application creates a separate pending payment attempt and initializes Paystack on the server. The customer receives a Paystack-hosted authorization URL in Telegram; the hosted page offers card and bank transfer.
 
-The approved amount is loaded from the saved delivery request and converted from NGN to kobo only at the Paystack API boundary. Each attempt gets a unique application-generated reference, and the delivery request ID is included in Paystack metadata. The customer's email is saved against the payment attempt.
+The approved amount is loaded from the saved delivery request and converted from NGN to kobo only at the Paystack API boundary. Each attempt gets a unique application-generated reference, and both the delivery request UUID and human-readable `ARK-XXXX` reference are included in Paystack metadata. The customer's email is saved against the payment attempt.
 
 A signed Paystack webhook is received by the same aiohttp server that receives Telegram updates. The endpoint verifies the signature and durably queues the event before acknowledging it. A background worker verifies charge.success transactions with Paystack and checks the reference, NGN currency, and exact amount. A single PostgreSQL RPC transaction then updates the payment, moves the delivery request to paid, marks the event processed, and inserts a Telegram notification into the durable outbox. Notifications are sent and retried independently. The bot does not accept or complete the delivery automatically.
 

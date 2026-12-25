@@ -21,6 +21,7 @@ from models.delivery import (
     Location,
     LocationCategory,
     PricingResult,
+    SavedDeliveryRequest,
 )
 from repositories.delivery_request_repository import (
     InMemoryDeliveryRequestRepository,
@@ -45,6 +46,7 @@ def make_request(
         price=PricingResult(Decimal("700.00"), "NGN"),
         customer_telegram_id=customer_id,
         customer_telegram_username="test_customer",
+        reference_code="ARK-7K3F",
     )
 
 
@@ -63,32 +65,36 @@ async def test_confirmation_idempotency_key_returns_one_request_for_concurrent_s
     repository = InMemoryDeliveryRequestRepository()
     request = make_request()
 
-    first_id, second_id = await asyncio.gather(
+    first, second = await asyncio.gather(
         repository.create(request, idempotency_key="telegram:123456789:700"),
         repository.create(request, idempotency_key="telegram:123456789:700"),
     )
 
-    assert first_id == second_id
-    assert await repository.get(first_id) == request
+    assert first.id == second.id
+    assert first.reference_code == second.reference_code
+    stored = await repository.get(first.id)
+    assert stored is not None
+    assert stored.reference_code == first.reference_code
 
 
 @pytest.mark.asyncio
 async def test_confirmation_replay_still_returns_id_after_request_lifecycle_changes():
     repository = InMemoryDeliveryRequestRepository()
     request = make_request()
-    request_id = await repository.create(
+    saved = await repository.create(
         request,
         idempotency_key="telegram:123456789:700",
     )
-    await repository.update_status(request_id, DeliveryRequestStatus.PAID)
+    await repository.update_status(saved.id, DeliveryRequestStatus.PAID)
 
-    replayed_id = await repository.create(
+    replayed = await repository.create(
         request,
         idempotency_key="telegram:123456789:700",
     )
 
-    assert replayed_id == request_id
-    stored = await repository.get(request_id)
+    assert replayed.id == saved.id
+    assert replayed.reference_code == saved.reference_code
+    stored = await repository.get(saved.id)
     assert stored is not None
     assert stored.status is DeliveryRequestStatus.PAID
 
@@ -111,21 +117,21 @@ async def test_confirmation_idempotency_key_cannot_be_reused_for_another_request
 @pytest.mark.asyncio
 async def test_latest_pending_request_is_scoped_to_customer_and_excludes_paid_requests():
     repository = InMemoryDeliveryRequestRepository()
-    first_id = await repository.create(make_request())
-    second_id = await repository.create(make_request(dropoff_id="joshua"))
+    first = await repository.create(make_request())
+    second = await repository.create(make_request(dropoff_id="joshua"))
 
     latest = await repository.get_latest_pending_for_customer(123456789)
     other_customer = await repository.get_latest_pending_for_customer(999999)
-    paid = await repository.update_status(first_id, DeliveryRequestStatus.PAID)
+    paid = await repository.update_status(first.id, DeliveryRequestStatus.PAID)
 
     assert latest is not None
-    assert latest[0] == second_id
+    assert latest[0] == second.id
     assert latest[1].dropoff.id == "joshua"
     assert other_customer is None
     assert paid is not None
-    assert await repository.get_pending_for_customer(first_id, 123456789) is None
+    assert await repository.get_pending_for_customer(first.id, 123456789) is None
     assert (
-        await repository.get_pending_for_customer(second_id, 999999)
+        await repository.get_pending_for_customer(second.id, 999999)
         is None
     )
 
@@ -175,7 +181,8 @@ async def test_resume_payment_reloads_only_the_calling_customers_pending_request
     )
     state.clear.assert_awaited_once()
     state.update_data.assert_awaited_once_with(
-        delivery_request_id="pending-request-123"
+        delivery_request_id="pending-request-123",
+        request_code="ARK-7K3F",
     )
     state.set_state.assert_awaited_once_with(
         DeliveryRequestStates.awaiting_payment_email
@@ -263,7 +270,11 @@ async def test_confirmation_passes_stable_telegram_message_id_as_idempotency_key
         answer=AsyncMock(),
     )
     state = make_state({"pickup_id": "chapel", "dropoff_id": "deborah"})
-    repository = SimpleNamespace(create=AsyncMock(return_value="delivery-123"))
+    repository = SimpleNamespace(
+        create=AsyncMock(
+            return_value=SavedDeliveryRequest("delivery-123", "ARK-7K3F")
+        )
+    )
 
     await confirm_delivery_handler(
         callback,
@@ -290,6 +301,7 @@ async def test_supabase_duplicate_confirmation_uses_upsert_then_reads_existing_i
             [
                 {
                     "id": "existing-delivery-id",
+                    "reference_code": "ARK-7K3F",
                     "customer_telegram_id": 123456789,
                     "customer_telegram_username": "test_customer",
                     "pickup_location_id": "chapel",
@@ -353,12 +365,13 @@ async def test_supabase_duplicate_confirmation_uses_upsert_then_reads_existing_i
         "service-role-secret",
     )
 
-    request_id = await repository.create(
+    saved_request = await repository.create(
         request,
         idempotency_key="telegram:123456789:700",
     )
 
-    assert request_id == "existing-delivery-id"
+    assert saved_request.id == "existing-delivery-id"
+    assert saved_request.reference_code == "ARK-7K3F"
     assert len(session.calls) == 2
     insert_call, lookup_call = session.calls
     assert insert_call["method"] == "POST"
@@ -388,6 +401,7 @@ async def test_supabase_rejects_confirmation_key_reuse_with_different_request(mo
             [
                 {
                     "id": "existing-delivery-id",
+                    "reference_code": "ARK-7K3F",
                     "customer_telegram_id": 123456789,
                     "customer_telegram_username": "test_customer",
                     "pickup_location_id": "chapel",
