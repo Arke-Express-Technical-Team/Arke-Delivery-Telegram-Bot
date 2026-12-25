@@ -301,7 +301,11 @@ async def collect_payment_email_handler(
         )
     except DeliveryRequestRepositoryError:
         logger.exception("Could not verify request status after checkout initialization")
-        current_request = None
+        await message.answer(
+            PAYMENT_INITIALIZATION_FAILED_MESSAGE.format(request_code=request_code),
+            reply_markup=retry_keyboard,
+        )
+        return
 
     if current_request is None:
         await state.clear()
