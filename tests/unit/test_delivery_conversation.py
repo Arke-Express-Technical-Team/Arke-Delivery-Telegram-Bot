@@ -7,8 +7,6 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from aiogram.types import Message
 
-from models.delivery import SavedDeliveryRequest
-
 from bot.handlers.delivery import (
     change_dropoff_handler,
     change_pickup_handler,
@@ -33,6 +31,7 @@ from bot.messages import (
     STALE_SELECTION_MESSAGE,
 )
 from bot.states.delivery import DeliveryRequestStates
+from models.delivery import SavedDeliveryRequest
 from services.contracts import DeliveryRequestSaveError
 from services.delivery_service import DeliveryService
 from services.location_service import LocationService
