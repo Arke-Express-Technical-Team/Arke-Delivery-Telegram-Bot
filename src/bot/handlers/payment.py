@@ -22,8 +22,10 @@ from bot.messages import (
     PAYMENT_UNAVAILABLE_MESSAGE,
 )
 from bot.states.delivery import DeliveryRequestStates
+from models.delivery import DeliveryRequest, DeliveryRequestStatus
 from services.contracts import (
     DeliveryRequestRepository,
+    DeliveryRequestRepositoryError,
     DeliveryRequestStatusUpdateError,
 )
 from services.paystack_service import (
@@ -35,6 +37,33 @@ from services.paystack_service import (
 
 router = Router(name="payment")
 logger = logging.getLogger(__name__)
+
+
+def _payment_request_message_values(
+    request: DeliveryRequest,
+    *,
+    payment_status: str | None = None,
+) -> dict[str, str]:
+    """Format customer-facing details from the persisted delivery request."""
+    try:
+        delivery_fee = f"{request.price.currency} {request.price.amount:,.2f}"
+    except (AttributeError, TypeError, ValueError):
+        delivery_fee = "Unavailable"
+
+    if payment_status is None:
+        payment_status = (
+            "Awaiting payment"
+            if request.status is DeliveryRequestStatus.PENDING_PAYMENT
+            else request.status.value.replace("_", " ").title()
+        )
+
+    return {
+        "request_code": request.reference_code or "your delivery request",
+        "pickup_name": request.pickup.name,
+        "dropoff_name": request.dropoff.name,
+        "delivery_fee": delivery_fee,
+        "payment_status": payment_status,
+    }
 
 
 @router.callback_query(F.data.startswith("payment:pay:"))
@@ -76,7 +105,9 @@ async def start_payment_email_handler(
     if isinstance(callback.message, Message):
         await callback.message.edit_reply_markup(reply_markup=None)
         await callback.message.answer(
-            PAYMENT_EMAIL_PROMPT_MESSAGE.format(request_code=request_code),
+            PAYMENT_EMAIL_PROMPT_MESSAGE.format(
+                **_payment_request_message_values(request)
+            ),
             reply_markup=build_payment_email_keyboard(delivery_request_id),
         )
     await callback.answer()
@@ -94,6 +125,7 @@ async def cancel_pending_delivery_request_handler(
     active_states = {
         DeliveryRequestStates.awaiting_payment_choice.state,
         DeliveryRequestStates.awaiting_payment_email.state,
+        DeliveryRequestStates.awaiting_payment_checkout.state,
     }
     if (
         await state.get_state() not in active_states
@@ -162,7 +194,9 @@ async def retry_or_resume_payment_handler(
     await state.set_state(DeliveryRequestStates.awaiting_payment_email)
     if isinstance(callback.message, Message):
         await callback.message.answer(
-            PAYMENT_EMAIL_PROMPT_MESSAGE.format(request_code=request_code),
+            PAYMENT_EMAIL_PROMPT_MESSAGE.format(
+                **_payment_request_message_values(request)
+            ),
             reply_markup=build_payment_email_keyboard(delivery_request_id),
         )
     await callback.answer()
@@ -173,23 +207,41 @@ async def collect_payment_email_handler(
     message: Message,
     state: FSMContext,
     payment_service: PaystackPaymentService,
+    delivery_request_repository: DeliveryRequestRepository,
 ) -> None:
     """Collect the payer email and send a Paystack-hosted checkout link."""
     data = await state.get_data()
     delivery_request_id = data.get("delivery_request_id")
-    if not isinstance(delivery_request_id, str) or not delivery_request_id:
+    if (
+        not isinstance(delivery_request_id, str)
+        or not delivery_request_id
+        or message.from_user is None
+    ):
         await state.clear()
+        await message.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE)
+        return
+
+    try:
+        request = await delivery_request_repository.get_pending_for_customer(
+            delivery_request_id,
+            message.from_user.id,
+        )
+    except DeliveryRequestRepositoryError:
+        logger.exception("Could not reload pending delivery request before checkout")
         await message.answer(
             PAYMENT_INITIALIZATION_FAILED_MESSAGE.format(
-                request_code="your delivery request"
-            )
+                request_code=data.get("request_code", "your delivery request")
+            ),
+            reply_markup=build_retry_payment_keyboard(delivery_request_id),
         )
         return
 
-    request_code = data.get("request_code")
-    if not isinstance(request_code, str) or not request_code:
-        request_code = "your delivery request"
+    if request is None or not request.reference_code:
+        await state.clear()
+        await message.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE)
+        return
 
+    request_code = request.reference_code
     retry_keyboard = build_retry_payment_keyboard(delivery_request_id)
     if not payment_service.is_configured:
         await state.clear()
@@ -214,6 +266,18 @@ async def collect_payment_email_handler(
         )
         return
     except PaystackInitializationError:
+        # Cancellation may have won the race after the initial ownership check.
+        try:
+            still_pending = await delivery_request_repository.get_pending_for_customer(
+                delivery_request_id,
+                message.from_user.id,
+            )
+        except DeliveryRequestRepositoryError:
+            still_pending = request
+        if still_pending is None:
+            await state.clear()
+            await message.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE)
+            return
         await message.answer(
             PAYMENT_INITIALIZATION_FAILED_MESSAGE.format(request_code=request_code),
             reply_markup=retry_keyboard,
@@ -227,11 +291,33 @@ async def collect_payment_email_handler(
         )
         return
 
-    await state.clear()
+    # Do not expose a checkout link if the request was cancelled while Paystack
+    # initialization was in flight. The repository's conditional cancellation
+    # remains the authority for whether the request can proceed.
+    try:
+        current_request = await delivery_request_repository.get_pending_for_customer(
+            delivery_request_id,
+            message.from_user.id,
+        )
+    except DeliveryRequestRepositoryError:
+        logger.exception("Could not verify request status after checkout initialization")
+        current_request = None
+
+    if current_request is None:
+        await state.clear()
+        await message.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE)
+        return
+
+    await state.set_state(DeliveryRequestStates.awaiting_payment_checkout)
     await message.answer(
         PAYMENT_CHECKOUT_MESSAGE.format(
-            amount=attempt.amount,
-            request_code=request_code,
+            **_payment_request_message_values(
+                current_request,
+                payment_status=attempt.status.value.replace("_", " ").title(),
+            )
         ),
-        reply_markup=build_paystack_checkout_keyboard(attempt.checkout_url),
+        reply_markup=build_paystack_checkout_keyboard(
+            attempt.checkout_url,
+            delivery_request_id,
+        ),
     )
