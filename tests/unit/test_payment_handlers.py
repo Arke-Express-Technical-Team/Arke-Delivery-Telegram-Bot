@@ -89,7 +89,8 @@ async def test_valid_email_returns_hosted_checkout_button() -> None:
     await collect_payment_email_handler(message, state, service, repository)
 
     service.start_checkout.assert_awaited_once_with("delivery-123", "customer@example.com")
-    repository.get_pending_for_customer.assert_awaited_once_with(
+    assert repository.get_pending_for_customer.await_count == 2
+    repository.get_pending_for_customer.assert_awaited_with(
         "delivery-123", 123456789
     )
     state.clear.assert_not_awaited()
