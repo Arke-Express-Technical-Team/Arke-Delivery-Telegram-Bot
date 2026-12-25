@@ -82,6 +82,20 @@ The hall-category scenarios validate reuse of the four existing confirmed group 
 | Repository create returns an ID | The bot displays success and the returned reference. |
 | Repository create raises DeliveryRequestSaveError | The bot displays a safe failure response and does not claim success. |
 
+## 5.1 Payment choice and request cancellation
+
+| Scenario | Expected outcome |
+|---|---|
+| Confirm a reviewed delivery request | The request is persisted as `pending_payment`; the bot shows **Pay now** and **Cancel request** buttons instead of immediately asking for an email. |
+| Select Pay now | The bot verifies request ownership and pending status, then prompts for the Paystack email with a Cancel request button. |
+| Cancel from the payment-choice buttons | The owned request changes from `pending_payment` to `cancelled`; the payment-choice buttons are removed and the payment flow stops. |
+| Cancel from the email-entry prompt | The same cancellation is persisted and the email-entry state is cleared before checkout can be initialized. |
+| A cancellation callback belongs to a stale or different FSM request | The callback is rejected without changing a delivery request. |
+| The request is no longer pending, does not exist, or belongs to another Telegram user | The conditional update affects no rows; paid or otherwise changed requests are not overwritten. |
+| Supabase cancellation | One conditional PATCH filters by request ID, customer Telegram ID, and `status=pending_payment`; no read-then-write status race is introduced. |
+
+The database already permits the `cancelled` lifecycle value, so this feature requires no schema migration.
+
 ## 6. Error handling and user communication
 
 | Scenario | Expected outcome |

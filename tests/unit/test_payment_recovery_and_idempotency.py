@@ -181,6 +181,10 @@ async def test_resume_payment_reloads_only_the_calling_customers_pending_request
         DeliveryRequestStates.awaiting_payment_email
     )
     callback_message.answer.assert_awaited_once()
+    email_keyboard = callback_message.answer.await_args.kwargs["reply_markup"]
+    cancel_button = email_keyboard.inline_keyboard[0][0]
+    assert cancel_button.text == "Cancel request"
+    assert cancel_button.callback_data == "payment:cancel:pending-request-123"
     callback.answer.assert_awaited_once()
 
 

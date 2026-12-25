@@ -11,6 +11,8 @@ from bot.messages import (
     CONTACT_OWNER_BUTTON_LABEL_TEMPLATE,
     DROPOFF_BUTTON_LABEL_TEMPLATE,
     OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
+    PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
+    PAYMENT_PAY_NOW_BUTTON_LABEL,
     PAYMENT_RESUME_BUTTON_LABEL,
     PAYMENT_RETRY_BUTTON_LABEL,
     START_DELIVERY_BUTTON_LABEL,
@@ -109,6 +111,40 @@ def build_review_keyboard() -> InlineKeyboardMarkup:
                     callback_data="delivery:change_dropoff",
                 ),
             ],
+        ]
+    )
+
+
+def build_payment_choice_keyboard(delivery_request_id: str) -> InlineKeyboardMarkup:
+    """Offer the customer explicit payment or cancellation choices."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_PAY_NOW_BUTTON_LABEL,
+                    callback_data=f"payment:pay:{delivery_request_id}",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
+                    callback_data=f"payment:cancel:{delivery_request_id}",
+                )
+            ],
+        ]
+    )
+
+
+def build_payment_email_keyboard(delivery_request_id: str) -> InlineKeyboardMarkup:
+    """Keep cancellation available while the customer is entering a payment email."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
+                    callback_data=f"payment:cancel:{delivery_request_id}",
+                )
+            ]
         ]
     )
 

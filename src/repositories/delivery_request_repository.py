@@ -91,6 +91,19 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             return None
         return request
 
+    async def cancel_pending_for_customer(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+    ) -> DeliveryRequest | None:
+        """Cancel an owned request only while it is awaiting payment."""
+        request = await self.get_pending_for_customer(request_id, customer_telegram_id)
+        if request is None:
+            return None
+        cancelled = replace(request, status=DeliveryRequestStatus.CANCELLED)
+        self._storage[request_id] = cancelled
+        return cancelled
+
     async def get_latest_pending_for_customer(
         self,
         customer_telegram_id: int,
@@ -319,6 +332,37 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             return self._from_record(rows[0])
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestRetrievalError(str(exc)) from exc
+
+    async def cancel_pending_for_customer(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+    ) -> DeliveryRequest | None:
+        """Atomically cancel one customer's request if it is still pending payment."""
+        payload = {
+            "status": DeliveryRequestStatus.CANCELLED.value,
+            "updated_at": datetime.now(UTC).isoformat(),
+        }
+        try:
+            rows = await self._request_rows(
+                "PATCH",
+                params={
+                    "id": f"eq.{request_id}",
+                    "customer_telegram_id": f"eq.{customer_telegram_id}",
+                    "status": f"eq.{DeliveryRequestStatus.PENDING_PAYMENT.value}",
+                    "select": "*",
+                },
+                payload=payload,
+            )
+            if not rows:
+                return None
+            if len(rows) != 1:
+                raise DeliveryRequestRepositoryError(
+                    "Supabase cancelled more than one request for a unique identifier."
+                )
+            return self._from_record(rows[0])
+        except DeliveryRequestRepositoryError as exc:
+            raise DeliveryRequestStatusUpdateError(str(exc)) from exc
 
     async def get_latest_pending_for_customer(
         self,
