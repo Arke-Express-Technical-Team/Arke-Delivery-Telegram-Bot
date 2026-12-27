@@ -66,13 +66,24 @@ def test_success_copy_offers_payment_or_cancellation_before_email_collection() -
 
 
 def test_payment_messages_use_human_readable_request_reference() -> None:
-    checkout = PAYMENT_CHECKOUT_MESSAGE.format(
-        request_code="ARK-7K3F", amount=700
-    )
+    delivery_details = {
+        "request_code": "ARK-7K3F",
+        "pickup_name": "Chapel",
+        "dropoff_name": "Deborah",
+        "delivery_fee": "NGN 700.00",
+        "payment_status": "Pending",
+    }
+    checkout = PAYMENT_CHECKOUT_MESSAGE.format(**delivery_details)
     success = PAYMENT_SUCCESS_MESSAGE.format(request_code="ARK-7K3F")
-    email_prompt = PAYMENT_EMAIL_PROMPT_MESSAGE.format(request_code="ARK-7K3F")
+    email_prompt = PAYMENT_EMAIL_PROMPT_MESSAGE.format(**delivery_details)
     cancelled = PAYMENT_CANCELLED_MESSAGE.format(request_code="ARK-7K3F")
 
     for message in (checkout, success, email_prompt, cancelled):
         assert "ARK-7K3F" in message
         assert "request-uuid" not in message
+
+    for message in (checkout, email_prompt):
+        assert "Pickup location: Chapel" in message
+        assert "Drop-off location: Deborah" in message
+        assert "Delivery fee: NGN 700.00" in message
+        assert "Payment status: Pending" in message

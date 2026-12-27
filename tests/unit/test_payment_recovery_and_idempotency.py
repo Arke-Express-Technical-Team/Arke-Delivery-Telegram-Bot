@@ -188,6 +188,12 @@ async def test_resume_payment_reloads_only_the_calling_customers_pending_request
         DeliveryRequestStates.awaiting_payment_email
     )
     callback_message.answer.assert_awaited_once()
+    email_prompt = callback_message.answer.await_args.args[0]
+    assert "ARK-7K3F" in email_prompt
+    assert "Chapel" in email_prompt
+    assert "Deborah" in email_prompt
+    assert "NGN 700.00" in email_prompt
+    assert "Payment status: Awaiting payment" in email_prompt
     email_keyboard = callback_message.answer.await_args.kwargs["reply_markup"]
     cancel_button = email_keyboard.inline_keyboard[0][0]
     assert cancel_button.text == "Cancel request"
@@ -218,6 +224,7 @@ async def test_resume_payment_rejects_a_request_owned_by_another_customer():
 async def test_checkout_initialization_failure_shows_retry_button_and_keeps_request_state():
     message = SimpleNamespace(
         text="customer@example.com",
+        from_user=SimpleNamespace(id=123456789),
         answer=AsyncMock(),
     )
     state = make_state({"delivery_request_id": "delivery-123"})
@@ -228,7 +235,12 @@ async def test_checkout_initialization_failure_shows_retry_button_and_keeps_requ
         ),
     )
 
-    await collect_payment_email_handler(message, state, payment_service)
+    await collect_payment_email_handler(
+        message,
+        state,
+        payment_service,
+        SimpleNamespace(get_pending_for_customer=AsyncMock(return_value=make_request())),
+    )
 
     keyboard = message.answer.await_args.kwargs["reply_markup"]
     button = keyboard.inline_keyboard[0][0]
@@ -241,6 +253,7 @@ async def test_checkout_initialization_failure_shows_retry_button_and_keeps_requ
 async def test_missing_payment_configuration_keeps_a_retry_path_for_saved_request():
     message = SimpleNamespace(
         text="customer@example.com",
+        from_user=SimpleNamespace(id=123456789),
         answer=AsyncMock(),
     )
     state = make_state({"delivery_request_id": "delivery-456"})
@@ -249,7 +262,12 @@ async def test_missing_payment_configuration_keeps_a_retry_path_for_saved_reques
         start_checkout=AsyncMock(),
     )
 
-    await collect_payment_email_handler(message, state, payment_service)
+    await collect_payment_email_handler(
+        message,
+        state,
+        payment_service,
+        SimpleNamespace(get_pending_for_customer=AsyncMock(return_value=make_request())),
+    )
 
     keyboard = message.answer.await_args.kwargs["reply_markup"]
     assert keyboard.inline_keyboard[0][0].callback_data == "payment:retry:delivery-456"
