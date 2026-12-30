@@ -12,6 +12,7 @@ from bot.messages import (
     DROPOFF_BUTTON_LABEL_TEMPLATE,
     OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
+    PAYMENT_CONTACT_OWNER_BUTTON_LABEL,
     PAYMENT_PAY_NOW_BUTTON_LABEL,
     PAYMENT_RESUME_BUTTON_LABEL,
     PAYMENT_RETRY_BUTTON_LABEL,
@@ -182,6 +183,30 @@ def build_retry_payment_keyboard(delivery_request_id: str) -> InlineKeyboardMark
                     callback_data=f"payment:retry:{delivery_request_id}",
                 )
             ]
+        ]
+    )
+
+
+def build_payment_unavailable_keyboard(
+    delivery_request_id: str,
+    owner_telegram_username: str,
+) -> InlineKeyboardMarkup:
+    """Offer payment retry and a direct link to the configured Arke Express owner."""
+    username = owner_telegram_username.strip().removeprefix("@")
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_RETRY_BUTTON_LABEL,
+                    callback_data=f"payment:retry:{delivery_request_id}",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_CONTACT_OWNER_BUTTON_LABEL,
+                    url=f"https://t.me/{username}",
+                )
+            ],
         ]
     )
 

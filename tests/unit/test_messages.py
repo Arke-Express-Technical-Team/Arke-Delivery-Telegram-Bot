@@ -6,9 +6,11 @@ from bot.messages import (
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
     PAYMENT_CANCELLED_MESSAGE,
     PAYMENT_CHECKOUT_MESSAGE,
+    PAYMENT_CONTACT_OWNER_BUTTON_LABEL,
     PAYMENT_EMAIL_PROMPT_MESSAGE,
     PAYMENT_PAY_NOW_BUTTON_LABEL,
     PAYMENT_SUCCESS_MESSAGE,
+    PAYMENT_UNAVAILABLE_MESSAGE,
     REVIEW_PROMPT,
     REVIEW_SUMMARY_TEMPLATE,
     SAVE_SUCCESS_MESSAGE,
@@ -87,3 +89,15 @@ def test_payment_messages_use_human_readable_request_reference() -> None:
         assert "Drop-off location: Deborah" in message
         assert "Delivery fee: NGN 700.00" in message
         assert "Payment status: Pending" in message
+
+
+
+def test_payment_unavailable_copy_uses_a_separate_owner_contact_action() -> None:
+    message = PAYMENT_UNAVAILABLE_MESSAGE.format(request_code="ARK-7K3F")
+
+    assert "ARK-7K3F" in message
+    assert "pending payment" in message
+    assert "contact the Arke Express owner" in message
+    assert "tr_ea_su_re" not in message
+    assert "@" not in message
+    assert PAYMENT_CONTACT_OWNER_BUTTON_LABEL == "Contact Arke Express owner"

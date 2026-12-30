@@ -240,6 +240,7 @@ async def test_checkout_initialization_failure_shows_retry_button_and_keeps_requ
         state,
         payment_service,
         SimpleNamespace(get_pending_for_customer=AsyncMock(return_value=make_request())),
+        owner_telegram_username="tr_ea_su_re",
     )
 
     keyboard = message.answer.await_args.kwargs["reply_markup"]
@@ -267,10 +268,14 @@ async def test_missing_payment_configuration_keeps_a_retry_path_for_saved_reques
         state,
         payment_service,
         SimpleNamespace(get_pending_for_customer=AsyncMock(return_value=make_request())),
+        owner_telegram_username="tr_ea_su_re",
     )
 
     keyboard = message.answer.await_args.kwargs["reply_markup"]
-    assert keyboard.inline_keyboard[0][0].callback_data == "payment:retry:delivery-456"
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+    assert buttons[0].callback_data == "payment:retry:delivery-456"
+    assert buttons[1].text == "Contact Arke Express owner"
+    assert buttons[1].url == "https://t.me/tr_ea_su_re"
     state.clear.assert_awaited_once()
     payment_service.start_checkout.assert_not_awaited()
 
