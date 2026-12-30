@@ -203,11 +203,11 @@ async def test_pickup_selection_shows_only_priced_dropoff_destinations(
 
 
 @pytest.mark.asyncio
-async def test_unpriced_pickup_has_no_dropoff_options(
+async def test_cmss_pickup_has_no_priced_dropoff_options(
     location_provider: LocationService,
     delivery_service: DeliveryService,
 ) -> None:
-    callback = make_callback("pickup:cafe_1")
+    callback = make_callback("pickup:cmss")
     state = make_state(DeliveryRequestStates.awaiting_pickup.state)
 
     await select_pickup_handler(
@@ -222,12 +222,49 @@ async def test_unpriced_pickup_has_no_dropoff_options(
     state.clear.assert_awaited_once()
 
 
+@pytest.mark.parametrize(
+    ("pickup_id", "expected_buttons"),
+    [
+        (
+            "cafe_1",
+            {
+                "dropoff:chapel": "Chapel — NGN 900.00",
+                "dropoff:deborah": "Deborah — NGN 850.00",
+                "dropoff:lydia": "Lydia — NGN 850.00",
+                "dropoff:dorcas": "Dorcas — NGN 850.00",
+                "dropoff:mary": "Mary — NGN 850.00",
+                "dropoff:joshua": "Joshua — NGN 800.00",
+                "dropoff:peter": "Peter — NGN 800.00",
+                "dropoff:daniel": "Daniel — NGN 800.00",
+                "dropoff:paul": "Paul — NGN 800.00",
+                "dropoff:joseph": "Joseph — NGN 800.00",
+            },
+        ),
+        (
+            "cafe_2",
+            {
+                "dropoff:chapel": "Chapel — NGN 900.00",
+                "dropoff:deborah": "Deborah — NGN 900.00",
+                "dropoff:lydia": "Lydia — NGN 900.00",
+                "dropoff:dorcas": "Dorcas — NGN 900.00",
+                "dropoff:mary": "Mary — NGN 900.00",
+                "dropoff:joshua": "Joshua — NGN 900.00",
+                "dropoff:peter": "Peter — NGN 1,000.00",
+                "dropoff:daniel": "Daniel — NGN 1,050.00",
+                "dropoff:paul": "Paul — NGN 1,000.00",
+                "dropoff:joseph": "Joseph — NGN 1,000.00",
+            },
+        ),
+    ],
+)
 @pytest.mark.asyncio
-async def test_cafe_2_is_a_separate_unpriced_pickup_location(
+async def test_cafe_pickup_displays_its_confirmed_dropoff_prices(
     location_provider: LocationService,
     delivery_service: DeliveryService,
+    pickup_id: str,
+    expected_buttons: dict[str, str],
 ) -> None:
-    callback = make_callback("pickup:cafe_2")
+    callback = make_callback(f"pickup:{pickup_id}")
     state = make_state(DeliveryRequestStates.awaiting_pickup.state)
 
     await select_pickup_handler(
@@ -238,8 +275,21 @@ async def test_cafe_2_is_a_separate_unpriced_pickup_location(
         "tr_ea_su_re",
     )
 
-    callback.message.answer.assert_awaited_once_with(NO_PRICED_DROPOFFS_MESSAGE)
-    state.clear.assert_awaited_once()
+    state.update_data.assert_awaited_once_with(pickup_id=pickup_id, dropoff_id=None)
+    state.set_state.assert_awaited_once_with(DeliveryRequestStates.awaiting_dropoff)
+    state.clear.assert_not_awaited()
+    callback.message.answer.assert_awaited_once()
+    assert callback.message.answer.await_args.args[0] == (
+        f"{DROPOFF_PROMPT}\n\nPickup location: "
+        f"{'Cafe 1' if pickup_id == 'cafe_1' else 'Cafe 2'}"
+    )
+
+    keyboard = callback.message.answer.await_args.kwargs["reply_markup"]
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+    assert len(buttons) == 10
+    assert {
+        button.callback_data: button.text for button in buttons
+    } == expected_buttons
 
 
 @pytest.mark.asyncio
