@@ -3,6 +3,7 @@
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -12,7 +13,11 @@ from bot.handlers.payment import (
     collect_payment_email_handler,
     start_payment_email_handler,
 )
-from bot.messages import INVALID_PAYMENT_EMAIL_MESSAGE
+from bot.messages import (
+    INVALID_PAYMENT_EMAIL_MESSAGE,
+    PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE,
+    PAYMENT_UNAVAILABLE_MESSAGE,
+)
 from bot.states.delivery import DeliveryRequestStates
 from models.delivery import (
     DeliveryRequestStatus,
@@ -58,7 +63,9 @@ async def test_invalid_email_is_rejected_without_starting_checkout() -> None:
     )
     repository = make_repository()
 
-    await collect_payment_email_handler(message, state, service, repository)
+    await collect_payment_email_handler(
+        message, state, service, repository, owner_telegram_username="tr_ea_su_re"
+    )
 
     message.answer.assert_awaited_once_with(INVALID_PAYMENT_EMAIL_MESSAGE)
     service.start_checkout.assert_not_awaited()
@@ -86,7 +93,9 @@ async def test_valid_email_returns_hosted_checkout_button() -> None:
         start_checkout=AsyncMock(return_value=attempt),
     )
 
-    await collect_payment_email_handler(message, state, service, repository)
+    await collect_payment_email_handler(
+        message, state, service, repository, owner_telegram_username="tr_ea_su_re"
+    )
 
     service.start_checkout.assert_awaited_once_with("delivery-123", "customer@example.com")
     assert repository.get_pending_for_customer.await_count == 2
@@ -125,9 +134,32 @@ async def test_payment_unavailable_message_clears_pending_email_state() -> None:
     )
     repository = make_repository()
 
-    await collect_payment_email_handler(message, state, service, repository)
+    await collect_payment_email_handler(
+        message, state, service, repository, owner_telegram_username="tr_ea_su_re"
+    )
 
-    assert "temporarily unavailable" in message.answer.await_args.args[0]
+    unavailable_message = message.answer.await_args.args[0]
+    assert "temporarily unavailable" in unavailable_message
+    assert "ARK-7K3F" in unavailable_message
+    assert "tr_ea_su_re" not in unavailable_message
+    assert "@" not in unavailable_message
+    assert unavailable_message == PAYMENT_UNAVAILABLE_MESSAGE.format(
+        request_code="ARK-7K3F"
+    )
+
+    keyboard = message.answer.await_args.kwargs["reply_markup"]
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+    assert buttons[0].text == "Retry payment"
+    assert buttons[0].callback_data == "payment:retry:delivery-123"
+    assert buttons[1].text == "Contact Arke Express owner"
+    contact_url = urlsplit(buttons[1].url)
+    assert contact_url.scheme == "https"
+    assert contact_url.netloc == "t.me"
+    assert contact_url.path == "/tr_ea_su_re"
+    assert parse_qs(contact_url.query)["text"] == [
+        PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE.format(request_code="ARK-7K3F")
+    ]
+
     service.start_checkout.assert_not_awaited()
     state.clear.assert_awaited_once()
 
@@ -296,7 +328,9 @@ async def test_cancelled_request_cannot_proceed_to_checkout() -> None:
         start_checkout=AsyncMock(),
     )
 
-    await collect_payment_email_handler(message, state, service, repository)
+    await collect_payment_email_handler(
+        message, state, service, repository, owner_telegram_username="tr_ea_su_re"
+    )
 
     repository.get_pending_for_customer.assert_awaited_once_with(
         "delivery-123", 123456789

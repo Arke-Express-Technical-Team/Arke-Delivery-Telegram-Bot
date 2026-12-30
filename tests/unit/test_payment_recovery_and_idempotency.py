@@ -4,6 +4,7 @@ import asyncio
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from aiogram.types import Message
@@ -240,6 +241,7 @@ async def test_checkout_initialization_failure_shows_retry_button_and_keeps_requ
         state,
         payment_service,
         SimpleNamespace(get_pending_for_customer=AsyncMock(return_value=make_request())),
+        owner_telegram_username="tr_ea_su_re",
     )
 
     keyboard = message.answer.await_args.kwargs["reply_markup"]
@@ -267,10 +269,19 @@ async def test_missing_payment_configuration_keeps_a_retry_path_for_saved_reques
         state,
         payment_service,
         SimpleNamespace(get_pending_for_customer=AsyncMock(return_value=make_request())),
+        owner_telegram_username="tr_ea_su_re",
     )
 
     keyboard = message.answer.await_args.kwargs["reply_markup"]
-    assert keyboard.inline_keyboard[0][0].callback_data == "payment:retry:delivery-456"
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+    assert buttons[0].callback_data == "payment:retry:delivery-456"
+    assert buttons[1].text == "Contact Arke Express owner"
+    contact_url = urlsplit(buttons[1].url)
+    assert contact_url.path == "/tr_ea_su_re"
+    prefilled_message = parse_qs(contact_url.query)["text"][0]
+    assert "Delivery Request: ARK-7K3F" in prefilled_message
+    assert "online checkout" in prefilled_message
+    assert prefilled_message.endswith("Thank you.")
     state.clear.assert_awaited_once()
     payment_service.start_checkout.assert_not_awaited()
 

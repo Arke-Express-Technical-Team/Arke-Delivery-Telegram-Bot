@@ -8,6 +8,7 @@ from aiogram.types import CallbackQuery, Message
 
 from bot.keyboards.delivery import (
     build_payment_email_keyboard,
+    build_payment_unavailable_keyboard,
     build_paystack_checkout_keyboard,
     build_retry_payment_keyboard,
 )
@@ -208,6 +209,7 @@ async def collect_payment_email_handler(
     state: FSMContext,
     payment_service: PaystackPaymentService,
     delivery_request_repository: DeliveryRequestRepository,
+    owner_telegram_username: str,
 ) -> None:
     """Collect the payer email and send a Paystack-hosted checkout link."""
     data = await state.get_data()
@@ -243,11 +245,16 @@ async def collect_payment_email_handler(
 
     request_code = request.reference_code
     retry_keyboard = build_retry_payment_keyboard(delivery_request_id)
+    payment_unavailable_keyboard = build_payment_unavailable_keyboard(
+        delivery_request_id,
+        owner_telegram_username,
+        request_code,
+    )
     if not payment_service.is_configured:
         await state.clear()
         await message.answer(
             PAYMENT_UNAVAILABLE_MESSAGE.format(request_code=request_code),
-            reply_markup=retry_keyboard,
+            reply_markup=payment_unavailable_keyboard,
         )
         return
 
@@ -262,7 +269,7 @@ async def collect_payment_email_handler(
         await state.clear()
         await message.answer(
             PAYMENT_UNAVAILABLE_MESSAGE.format(request_code=request_code),
-            reply_markup=retry_keyboard,
+            reply_markup=payment_unavailable_keyboard,
         )
         return
     except PaystackInitializationError:

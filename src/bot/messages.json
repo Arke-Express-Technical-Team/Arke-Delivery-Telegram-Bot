@@ -21,9 +21,10 @@
   "delivery_request_save_failure_message": "We could not submit your delivery request just now. Your request has not been saved. Please try again shortly.",
   "save_success_message": "Your delivery request has been saved and is awaiting payment.\nReference: {request_code}\n\nChoose Pay now to continue to checkout, or Cancel request to cancel it.",
   "contact_owner_button_label": "Message @{owner_telegram_username}",
+  "payment_contact_owner_button_label": "Contact Arke Express owner",
   "other_pickup_contact_draft_message": "Hello Arke Express! I selected “Other” as my pickup location in the Arke Express delivery bot. I’d like to arrange a custom delivery. Please let me know the next steps.",
   "invalid_payment_email_message": "That does not look like a valid email address. Please send a valid email address for your Paystack receipt.",
-  "payment_unavailable_message": "Online payment is temporarily unavailable for delivery request {request_code}. Your request is saved and remains pending. Use Retry payment when checkout is available, or contact the Arke Express owner for assistance.",
+  "payment_unavailable_message": "Online payment is temporarily unavailable for delivery request {request_code}. Your request has been saved and is still pending payment. Use Retry payment when checkout is available, or contact the Arke Express owner for assistance.",
   "payment_initialization_failed_message": "We could not start checkout for delivery request {request_code} just now. Your request is still awaiting payment. Use the button below to retry checkout.",
   "payment_retry_button_label": "Retry payment",
   "payment_resume_button_label": "Resume latest payment",
@@ -35,5 +36,6 @@
   "payment_cancel_request_button_label": "Cancel request",
   "payment_email_prompt_message": "Send the email address you want to use for your Paystack checkout.\\n\\nDelivery request: {request_code}\\nPickup location: {pickup_name}\\nDrop-off location: {dropoff_name}\\nDelivery fee: {delivery_fee}\\nPayment status: {payment_status}\\n\\nYou can cancel the request using the button below.",
   "payment_cancelled_message": "Your delivery request {request_code} has been cancelled.",
-  "payment_cancellation_failed_message": "We could not cancel your delivery request just now. It may still be awaiting payment. Please try again."
+  "payment_cancellation_failed_message": "We could not cancel your delivery request just now. It may still be awaiting payment. Please try again.",
+  "payment_unavailable_contact_draft_message": "Hello Arke Express! I need assistance with a payment issue.\n\nDelivery Request: {request_code}\n\nI attempted to make a payment for this delivery request, but encountered an issue with the online checkout and couldn't complete it.\n\nPlease, how do I resolve this so I can proceed with my delivery request?\n\nThank you."
 }

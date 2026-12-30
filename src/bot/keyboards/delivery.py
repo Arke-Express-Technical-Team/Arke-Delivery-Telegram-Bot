@@ -12,9 +12,11 @@ from bot.messages import (
     DROPOFF_BUTTON_LABEL_TEMPLATE,
     OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
+    PAYMENT_CONTACT_OWNER_BUTTON_LABEL,
     PAYMENT_PAY_NOW_BUTTON_LABEL,
     PAYMENT_RESUME_BUTTON_LABEL,
     PAYMENT_RETRY_BUTTON_LABEL,
+    PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE,
     START_DELIVERY_BUTTON_LABEL,
     format_message,
 )
@@ -182,6 +184,39 @@ def build_retry_payment_keyboard(delivery_request_id: str) -> InlineKeyboardMark
                     callback_data=f"payment:retry:{delivery_request_id}",
                 )
             ]
+        ]
+    )
+
+
+def build_payment_unavailable_keyboard(
+    delivery_request_id: str,
+    owner_telegram_username: str,
+    request_code: str,
+) -> InlineKeyboardMarkup:
+    """Offer payment retry and a pre-filled support message to the configured owner."""
+    username = owner_telegram_username.strip().removeprefix("@")
+    contact_message = format_message(
+        PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE,
+        request_code=request_code,
+    )
+    contact_url = (
+        f"https://t.me/{username}?"
+        f"{urlencode({'text': contact_message})}"
+    )
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_RETRY_BUTTON_LABEL,
+                    callback_data=f"payment:retry:{delivery_request_id}",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_CONTACT_OWNER_BUTTON_LABEL,
+                    url=contact_url,
+                )
+            ],
         ]
     )
 
