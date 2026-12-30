@@ -27,6 +27,42 @@ def test_settings_use_the_configured_owner_telegram_username_by_default() -> Non
     assert settings.owner_telegram_username == "tr_ea_su_re"
 
 
+def test_settings_have_no_admins_when_the_allowlist_is_empty() -> None:
+    settings = Settings(bot_token=SecretStr("test-token"))
+
+    assert settings.authorized_admin_telegram_user_ids == frozenset()
+
+
+def test_settings_parse_multiple_admin_telegram_user_ids() -> None:
+    settings = Settings(
+        bot_token=SecretStr("test-token"),
+        admin_telegram_user_ids="123456789, 987654321, 123456789",
+    )
+
+    assert settings.admin_telegram_user_ids == "123456789,987654321"
+    assert settings.authorized_admin_telegram_user_ids == frozenset(
+        {123456789, 987654321}
+    )
+
+
+@pytest.mark.parametrize(
+    "admin_ids",
+    [
+        "123456789,not-a-number",
+        "123456789,,987654321",
+        "0",
+        "-123456789",
+        "123 456",
+    ],
+)
+def test_settings_reject_invalid_admin_telegram_user_ids(admin_ids: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            bot_token=SecretStr("test-token"),
+            admin_telegram_user_ids=admin_ids,
+        )
+
+
 def test_settings_normalize_owner_telegram_username() -> None:
     settings = Settings(
         bot_token=SecretStr("test-token"),

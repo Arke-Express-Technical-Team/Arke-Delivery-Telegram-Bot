@@ -8,8 +8,8 @@ from pydantic import SecretStr
 
 import main as application
 from bot.commands import BOT_COMMANDS, START_COMMAND, register_bot_commands
-from bot.handlers.start import start_handler
-from bot.messages import WELCOME_MESSAGE
+from bot.handlers.start import admin_start_handler, start_handler
+from bot.messages import ADMIN_WELCOME_MESSAGE, WELCOME_MESSAGE
 
 
 def test_command_registry_contains_only_the_supported_start_command() -> None:
@@ -25,6 +25,15 @@ async def test_register_bot_commands_publishes_the_central_command_list() -> Non
     await register_bot_commands(bot)  # type: ignore[arg-type]
 
     bot.set_my_commands.assert_awaited_once_with(list(BOT_COMMANDS))
+
+
+@pytest.mark.asyncio
+async def test_admin_start_handler_shows_only_the_admin_welcome_message() -> None:
+    message = SimpleNamespace(answer=AsyncMock())
+
+    await admin_start_handler(message)  # type: ignore[arg-type]
+
+    message.answer.assert_awaited_once_with(ADMIN_WELCOME_MESSAGE)
 
 
 @pytest.mark.asyncio
@@ -81,6 +90,7 @@ async def test_main_registers_telegram_webhook_and_keeps_http_server_running(
             bot_token=SecretStr("test-token"),
             log_level="INFO",
             owner_telegram_username="tr_ea_su_re",
+            authorized_admin_telegram_user_ids=frozenset({123456789, 987654321}),
             supabase_url="http://localhost:54321",
             supabase_service_role_key=SecretStr("test-service-role-key"),
             paystack_secret_key=None,
@@ -95,9 +105,19 @@ async def test_main_registers_telegram_webhook_and_keeps_http_server_running(
     monkeypatch.setattr(application, "Bot", lambda token: bot)
     monkeypatch.setattr(application, "Dispatcher", lambda storage: dispatcher)
     monkeypatch.setattr(application, "register_bot_commands", register_commands)
+    captured_workflow_data: dict[str, object] = {}
+
+    def create_http_app(*_args: object, **kwargs: object) -> object:
+        captured_workflow_data.update(kwargs["workflow_data"])  # type: ignore[arg-type]
+        return object()
+
+    monkeypatch.setattr(application, "create_http_app", create_http_app)
 
     await application.main()
 
+    assert captured_workflow_data["admin_telegram_user_ids"] == frozenset(
+        {123456789, 987654321}
+    )
     assert events == [
         "http_setup",
         "http_start",

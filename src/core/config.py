@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     bot_token: SecretStr
     log_level: str = "INFO"
     owner_telegram_username: str = "tr_ea_su_re"
+    admin_telegram_user_ids: str = ""
     supabase_url: str | None = None
     supabase_service_role_key: SecretStr | None = None
     paystack_secret_key: SecretStr | None = None
@@ -47,6 +48,35 @@ class Settings(BaseSettings):
                 "OWNER_TELEGRAM_USERNAME must contain only letters, numbers, and underscores."
             )
         return username
+
+    @field_validator("admin_telegram_user_ids")
+    @classmethod
+    def validate_admin_telegram_user_ids(cls, value: str) -> str:
+        """Validate a comma-separated allowlist of positive Telegram user IDs."""
+        normalized = value.strip()
+        if not normalized:
+            return ""
+
+        user_ids = [user_id.strip() for user_id in normalized.split(",")]
+        if any(
+            not re.fullmatch(r"[0-9]+", user_id) or int(user_id) <= 0
+            for user_id in user_ids
+        ):
+            raise ValueError(
+                "ADMIN_TELEGRAM_USER_IDS must be a comma-separated list of positive numeric IDs."
+            )
+
+        # Normalize IDs and remove duplicates while preserving configuration order.
+        return ",".join(dict.fromkeys(str(int(user_id)) for user_id in user_ids))
+
+    @property
+    def authorized_admin_telegram_user_ids(self) -> frozenset[int]:
+        """Return the configured admin allowlist as immutable numeric IDs."""
+        return frozenset(
+            int(user_id)
+            for user_id in self.admin_telegram_user_ids.split(",")
+            if user_id
+        )
 
     @field_validator("supabase_url")
     @classmethod

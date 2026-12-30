@@ -1,5 +1,6 @@
 {
   "welcome_message": "Welcome to Arke Express! We help you arrange deliveries between approved campus locations. Tap the button below to get started.",
+  "admin_welcome_message": "Welcome to the Arke Express Admin Area!\n\nYou’re signed in as an authorized admin. Admin tools will be available here as they’re added.",
   "start_delivery_button_label": "Start a delivery",
   "pickup_prompt": "Where should we pick up your item? Choose one of the available locations below.",
   "dropoff_prompt": "Where should we deliver your item? Choose a destination below. The delivery fee is shown beside each available location.",
