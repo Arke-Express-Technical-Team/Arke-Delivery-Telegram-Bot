@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from aiogram.enums import ParseMode
 from aiogram.types import Message
 
 from bot.handlers.delivery import confirm_delivery_handler
@@ -190,6 +191,7 @@ async def test_resume_payment_reloads_only_the_calling_customers_pending_request
     )
     callback_message.answer.assert_awaited_once()
     email_prompt = callback_message.answer.await_args.args[0]
+    assert callback_message.answer.await_args.kwargs["parse_mode"] is ParseMode.HTML
     assert "ARK-7K3F" in email_prompt
     assert "Chapel" in email_prompt
     assert "Deborah" in email_prompt
