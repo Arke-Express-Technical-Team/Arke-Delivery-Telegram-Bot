@@ -91,7 +91,6 @@ def test_payment_messages_use_human_readable_request_reference() -> None:
         assert "Payment status: Pending" in message
 
 
-
 def test_payment_unavailable_copy_uses_a_separate_owner_contact_action() -> None:
     message = PAYMENT_UNAVAILABLE_MESSAGE.format(request_code="ARK-7K3F")
 
