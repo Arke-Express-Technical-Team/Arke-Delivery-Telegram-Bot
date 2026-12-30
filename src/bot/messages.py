@@ -37,6 +37,7 @@ def format_message(template: str, **values: object) -> str:
 
 
 WELCOME_MESSAGE = _MESSAGES["welcome_message"]
+ADMIN_WELCOME_MESSAGE = _MESSAGES["admin_welcome_message"]
 START_DELIVERY_BUTTON_LABEL = _MESSAGES["start_delivery_button_label"]
 PICKUP_PROMPT = _MESSAGES["pickup_prompt"]
 DROPOFF_PROMPT = _MESSAGES["dropoff_prompt"]

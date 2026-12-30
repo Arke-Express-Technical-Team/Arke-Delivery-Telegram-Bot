@@ -110,11 +110,23 @@ def test_payment_messages_use_human_readable_request_reference() -> None:
         "To start a new delivery request, send /start."
     )
 
-    for message in (checkout, email_prompt):
-        assert "Pickup location: Chapel" in message
-        assert "Drop-off location: Deborah" in message
-        assert "Delivery fee: NGN 700.00" in message
-        assert "Payment status: Pending" in message
+    # The checkout summary is plain text, while the email prompt deliberately
+    # bolds each field label and is sent with Telegram's HTML parse mode.
+    for line in (
+        "Pickup location: Chapel",
+        "Drop-off location: Deborah",
+        "Delivery fee: NGN 700.00",
+        "Payment status: Pending",
+    ):
+        assert line in checkout
+
+    for line in (
+        "<b>Pickup location:</b> Chapel",
+        "<b>Drop-off location:</b> Deborah",
+        "<b>Delivery fee:</b> NGN 700.00",
+        "<b>Payment status:</b> Pending",
+    ):
+        assert line in email_prompt
 
 
 def test_payment_unavailable_copy_uses_a_separate_owner_contact_action() -> None:

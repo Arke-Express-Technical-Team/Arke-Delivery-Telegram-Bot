@@ -122,6 +122,7 @@ async def main() -> None:
         "delivery_request_repository": delivery_request_repository,
         "payment_service": payment_service,
         "owner_telegram_username": settings.owner_telegram_username,
+        "admin_telegram_user_ids": settings.authorized_admin_telegram_user_ids,
     }
 
     http_app = create_http_app(
