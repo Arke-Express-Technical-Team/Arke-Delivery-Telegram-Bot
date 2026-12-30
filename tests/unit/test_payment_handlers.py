@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from aiogram.enums import ParseMode
 
 from bot.handlers.payment import (
     _payment_request_message_values,
@@ -206,6 +207,7 @@ async def test_pay_now_starts_email_collection_with_cancel_button() -> None:
     assert button.text == "Cancel request"
     assert button.callback_data == "payment:cancel:delivery-123"
     prompt = callback.message.answer.await_args.args[0]
+    assert callback.message.answer.await_args.kwargs["parse_mode"] is ParseMode.HTML
     assert "ARK-7K3F" in prompt
     assert "Chapel" in prompt
     assert "Deborah" in prompt
