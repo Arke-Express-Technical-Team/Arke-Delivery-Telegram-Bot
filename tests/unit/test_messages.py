@@ -85,6 +85,11 @@ def test_payment_messages_use_human_readable_request_reference() -> None:
         assert "ARK-7K3F" in message
         assert "request-uuid" not in message
 
+    assert cancelled == (
+        "Your delivery request ARK-7K3F has been cancelled.\n\n"
+        "To start a new delivery request, send /start."
+    )
+
     for message in (checkout, email_prompt):
         assert "Pickup location: Chapel" in message
         assert "Drop-off location: Deborah" in message
