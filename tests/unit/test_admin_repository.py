@@ -130,7 +130,10 @@ async def test_accept_paid_request_uses_conditional_database_rpc(
     session = FakeSession(FakeResponse(200, admin_record(status="accepted")))
     repository = make_repository(monkeypatch, session)
 
-    accepted = await repository.accept_paid_request("5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1", 987654321)
+    accepted = await repository.accept_paid_request(
+        "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1",
+        987654321,
+    )
 
     assert accepted is not None
     assert accepted.status is DeliveryRequestStatus.ACCEPTED
@@ -149,7 +152,13 @@ async def test_accept_paid_request_returns_none_when_database_rejects_transition
     session = FakeSession(FakeResponse(200, None))
     repository = make_repository(monkeypatch, session)
 
-    assert await repository.accept_paid_request("5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1", 987654321) is None
+    assert (
+        await repository.accept_paid_request(
+            "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1",
+            987654321,
+        )
+        is None
+    )
 
 
 @pytest.mark.asyncio
