@@ -94,12 +94,11 @@ def test_payment_messages_use_human_readable_request_reference() -> None:
 
     assert email_prompt == (
         "Send the email address you want to use for your Paystack checkout.\n\n"
-        "Delivery request: ARK-7K3F\n"
-        "Pickup location: Chapel\n"
-        "Drop-off location: Deborah\n"
-        "Delivery fee: NGN 700.00\n"
-        "Payment status: Pending\n\n"
-        "You can cancel the request using the button below."
+        "<b>Delivery request:</b> ARK-7K3F\n"
+        "<b>Pickup location:</b> Chapel\n"
+        "<b>Drop-off location:</b> Deborah\n"
+        "<b>Delivery fee:</b> NGN 700.00\n"
+        "<b>Payment status:</b> Pending"
     )
 
     for message in (checkout, success, email_prompt, cancelled):
