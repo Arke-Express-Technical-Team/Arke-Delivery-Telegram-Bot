@@ -5,7 +5,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from models.delivery import PaymentAttempt
+from models.delivery import (
+    DeliveryRequest,
+    Location,
+    PaymentAttempt,
+    PricingResult,
+)
 from services.paystack_webhook_worker import PaystackWebhookWorker
 
 
@@ -79,6 +84,15 @@ def fake_payment_service():
                 }
             ),
             "get_delivery_reference_code": AsyncMock(return_value="ARK-7K3F"),
+            "get_delivery_request_for_notification": AsyncMock(
+                return_value=DeliveryRequest(
+                    pickup=Location("peter", "Peter"),
+                    dropoff=Location("lydia", "Lydia"),
+                    price=PricingResult(Decimal("850.00"), "NGN"),
+                    customer_telegram_id=123456789,
+                    reference_code="ARK-7K3F",
+                )
+            ),
         },
     )()
 
@@ -145,7 +159,14 @@ async def test_worker_enqueues_admin_recipient_ids_and_sends_review_button():
     )
     bot.send_message.assert_awaited_once()
     assert bot.send_message.await_args.args[0] == 987654321
-    assert "paid" in bot.send_message.await_args.args[1]
+    admin_message = bot.send_message.await_args.args[1]
+    assert "paid" in admin_message
+    assert "Peter" in admin_message
+    assert "Lydia" in admin_message
+    assert "NGN 850.00" in admin_message
+    payment_service.get_delivery_request_for_notification.assert_awaited_once_with(
+        "delivery-123"
+    )
     markup = bot.send_message.await_args.kwargs["reply_markup"]
     assert markup.inline_keyboard[0][0].callback_data == "admin:view:delivery-123"
     assert repository.sent_notifications == ["admin-notification-123"]

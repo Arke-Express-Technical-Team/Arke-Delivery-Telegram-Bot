@@ -114,25 +114,36 @@ class PaystackWebhookWorker:
         try:
             chat_id = int(notification["telegram_chat_id"])
             request_id = str(notification["delivery_request_id"])
-            request_code = await self._payment_service.get_delivery_reference_code(
-                request_id
-            )
             notification_type = notification.get("notification_type", "payment_success")
+
             if notification_type == "admin_paid_request":
+                delivery = await self._payment_service.get_delivery_request_for_notification(
+                    request_id
+                )
+                delivery_fee = (
+                    f"{delivery.price.currency} {delivery.price.amount:,.2f}"
+                )
                 await self._bot.send_message(
                     chat_id,
                     ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE.format(
-                        request_code=request_code
+                        request_code=delivery.reference_code,
+                        pickup_name=delivery.pickup.name,
+                        dropoff_name=delivery.dropoff.name,
+                        delivery_fee=delivery_fee,
                     ),
                     reply_markup=build_admin_notification_keyboard(request_id),
                 )
             elif notification_type == "payment_success":
+                request_code = await self._payment_service.get_delivery_reference_code(
+                    request_id
+                )
                 await self._bot.send_message(
                     chat_id,
                     PAYMENT_SUCCESS_MESSAGE.format(request_code=request_code),
                 )
             else:
                 raise ValueError("The notification type is not supported.")
+
             await self._webhooks.mark_notification_sent(notification_id)
         except Exception as exc:
             logger.exception("Could not deliver payment notification %s", notification_id)
