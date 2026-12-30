@@ -192,11 +192,11 @@ async def test_resume_payment_reloads_only_the_calling_customers_pending_request
     callback_message.answer.assert_awaited_once()
     email_prompt = callback_message.answer.await_args.args[0]
     assert callback_message.answer.await_args.kwargs["parse_mode"] is ParseMode.HTML
-    assert "ARK-7K3F" in email_prompt
-    assert "Chapel" in email_prompt
-    assert "Deborah" in email_prompt
-    assert "NGN 700.00" in email_prompt
-    assert "Payment status: Awaiting payment" in email_prompt
+    assert "<b>Delivery request:</b> ARK-7K3F" in email_prompt
+    assert "<b>Pickup location:</b> Chapel" in email_prompt
+    assert "<b>Drop-off location:</b> Deborah" in email_prompt
+    assert "<b>Delivery fee:</b> NGN 700.00" in email_prompt
+    assert "<b>Payment status:</b> Awaiting payment" in email_prompt
     email_keyboard = callback_message.answer.await_args.kwargs["reply_markup"]
     cancel_button = email_keyboard.inline_keyboard[0][0]
     assert cancel_button.text == "Cancel request"

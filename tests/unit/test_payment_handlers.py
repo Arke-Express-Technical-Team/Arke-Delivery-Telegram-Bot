@@ -208,11 +208,11 @@ async def test_pay_now_starts_email_collection_with_cancel_button() -> None:
     assert button.callback_data == "payment:cancel:delivery-123"
     prompt = callback.message.answer.await_args.args[0]
     assert callback.message.answer.await_args.kwargs["parse_mode"] is ParseMode.HTML
-    assert "ARK-7K3F" in prompt
-    assert "Chapel" in prompt
-    assert "Deborah" in prompt
-    assert "NGN 700.00" in prompt
-    assert "Payment status: Awaiting payment" in prompt
+    assert "<b>Delivery request:</b> ARK-7K3F" in prompt
+    assert "<b>Pickup location:</b> Chapel" in prompt
+    assert "<b>Drop-off location:</b> Deborah" in prompt
+    assert "<b>Delivery fee:</b> NGN 700.00" in prompt
+    assert "<b>Payment status:</b> Awaiting payment" in prompt
 
 
 @pytest.mark.asyncio
