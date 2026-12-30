@@ -12,12 +12,9 @@ from services.contracts import (
 )
 
 
-REQUEST_ID = "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1"
-
-
 def admin_record(status: str = "paid") -> dict[str, Any]:
     return {
-        "id": REQUEST_ID,
+        "id": "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1",
         "reference_code": "ARK-AB12",
         "customer_telegram_id": 123456789,
         "customer_telegram_username": "sample_customer",
@@ -98,7 +95,7 @@ async def test_paid_request_page_uses_database_query_and_maps_admin_read_model(
     assert page.total == 1
     assert len(page.requests) == 1
     request = page.requests[0]
-    assert request.id == REQUEST_ID
+    assert request.id == "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1"
     assert request.reference_code == "ARK-AB12"
     assert request.customer_telegram_id == 123456789
     assert request.pickup.name == "Peter"
@@ -119,11 +116,11 @@ async def test_paid_request_detail_returns_none_when_database_says_not_reviewabl
     session = FakeSession(FakeResponse(200, None))
     repository = make_repository(monkeypatch, session)
 
-    request = await repository.get_paid_for_review(REQUEST_ID)
+    request = await repository.get_paid_for_review("5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1")
 
     assert request is None
     assert session.call["url"].endswith("/rpc/get_paid_delivery_request")
-    assert session.call["json"] == {"p_request_id": REQUEST_ID}
+    assert session.call["json"] == {"p_request_id": "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1"}
 
 
 @pytest.mark.asyncio
@@ -133,14 +130,14 @@ async def test_accept_paid_request_uses_conditional_database_rpc(
     session = FakeSession(FakeResponse(200, admin_record(status="accepted")))
     repository = make_repository(monkeypatch, session)
 
-    accepted = await repository.accept_paid_request(REQUEST_ID, 987654321)
+    accepted = await repository.accept_paid_request("5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1", 987654321)
 
     assert accepted is not None
     assert accepted.status is DeliveryRequestStatus.ACCEPTED
     assert accepted.payment_status is PaymentStatus.SUCCESS
     assert session.call["url"].endswith("/rpc/accept_paid_delivery_request")
     assert session.call["json"] == {
-        "p_request_id": REQUEST_ID,
+        "p_request_id": "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1",
         "p_admin_telegram_user_id": 987654321,
     }
 
@@ -152,7 +149,7 @@ async def test_accept_paid_request_returns_none_when_database_rejects_transition
     session = FakeSession(FakeResponse(200, None))
     repository = make_repository(monkeypatch, session)
 
-    assert await repository.accept_paid_request(REQUEST_ID, 987654321) is None
+    assert await repository.accept_paid_request("5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1", 987654321) is None
 
 
 @pytest.mark.asyncio
@@ -172,4 +169,4 @@ async def test_paid_request_acceptance_errors_are_reported(
     repository = make_repository(monkeypatch, session)
 
     with pytest.raises(DeliveryRequestStatusUpdateError, match="HTTP 503"):
-        await repository.accept_paid_request(REQUEST_ID, 987654321)
+        await repository.accept_paid_request("5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1", 987654321)
