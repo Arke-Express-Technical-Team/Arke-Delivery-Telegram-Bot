@@ -43,13 +43,19 @@ def make_paid_request() -> AdminDeliveryRequest:
 
 def test_dashboard_renders_paid_requests_and_pagination_controls() -> None:
     first = make_paid_request()
-    second = replace(first, id="another-id", reference_code="ARK-CD34")
-    page = PaidDeliveryRequestPage(requests=(first, second), total=7)
+    page_requests = (
+        first,
+        replace(first, id="another-1", reference_code="ARK-CD34"),
+        replace(first, id="another-2", reference_code="ARK-EF56"),
+        replace(first, id="another-3", reference_code="ARK-GH78"),
+        replace(first, id="another-4", reference_code="ARK-JK90"),
+    )
+    page = PaidDeliveryRequestPage(requests=page_requests, total=12)
 
     message, keyboard = build_admin_dashboard(page, offset=5)
 
     assert "Arke Express Admin" in message
-    assert "7 pending" in message
+    assert "12 pending" in message
     assert "ARK-AB12" in message
     assert "Peter → Lydia" in message
     assert "NGN 850.00" in message
@@ -63,7 +69,7 @@ def test_request_details_include_customer_payment_and_creation_information() -> 
     message = format_admin_request_details(make_paid_request())
 
     assert "Delivery request: ARK-AB12" in message
-    assert "Paid · Awaiting review" in message
+    assert "<b>Paid</b> · Awaiting review" in message
     assert "@sample_customer" in message
     assert "123456789" in message
     assert "Peter" in message
