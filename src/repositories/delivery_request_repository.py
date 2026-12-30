@@ -1,4 +1,5 @@
 """In-memory and Supabase-backed delivery request repositories."""
+
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -8,10 +9,13 @@ from typing import Any
 import aiohttp
 
 from models.delivery import (
+    AdminDeliveryRequest,
     DeliveryRequest,
     DeliveryRequestStatus,
     Location,
     LocationCategory,
+    PaidDeliveryRequestPage,
+    PaymentStatus,
     PricingResult,
     SavedDeliveryRequest,
 )
@@ -39,11 +43,21 @@ def _validate_idempotency_key(idempotency_key: str | None) -> None:
         raise DeliveryRequestSaveError("A valid delivery confirmation key is required.")
 
 
+def _parse_datetime(value: Any) -> datetime:
+    if isinstance(value, datetime):
+        return value
+    if not isinstance(value, str):
+        raise ValueError("A request creation timestamp is required.")
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
 class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
-    """In-memory implementation for unit tests; data is not durable."""
+    """In-memory implementation for isolated tests; data is not durable."""
 
     def __init__(self) -> None:
         self._storage: dict[str, DeliveryRequest] = {}
+        self._created_at: dict[str, datetime] = {}
+        self._accepted_by: dict[str, int] = {}
         self._idempotency_keys: dict[str, str] = {}
 
     async def create(
@@ -57,8 +71,6 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         if idempotency_key is not None:
             existing_id = self._idempotency_keys.get(idempotency_key)
             if existing_id is not None:
-                # Lifecycle status can change after payment; compare the immutable
-                # confirmation payload, not the request's current lifecycle state.
                 existing_request = replace(
                     self._storage[existing_id],
                     status=request.status,
@@ -76,21 +88,81 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
                     )
                 return SavedDeliveryRequest(existing_id, reference_code)
 
-        used_codes = {
-            stored.reference_code for stored in self._storage.values()
-        }
+        used_codes = {stored.reference_code for stored in self._storage.values()}
         reference_code = generate_request_reference()
         while reference_code in used_codes:
             reference_code = generate_request_reference()
 
         request_id = str(uuid.uuid4())
         self._storage[request_id] = replace(request, reference_code=reference_code)
+        self._created_at[request_id] = datetime.now(UTC)
         if idempotency_key is not None:
             self._idempotency_keys[idempotency_key] = request_id
         return SavedDeliveryRequest(request_id, reference_code)
 
     async def get(self, request_id: str) -> DeliveryRequest | None:
         return self._storage.get(request_id)
+
+    def _admin_request(self, request_id: str, request: DeliveryRequest) -> AdminDeliveryRequest:
+        if request.customer_telegram_id is None or request.reference_code is None:
+            raise DeliveryRequestRetrievalError(
+                "The stored delivery request is missing administrator details."
+            )
+        return AdminDeliveryRequest(
+            id=request_id,
+            reference_code=request.reference_code,
+            customer_telegram_id=request.customer_telegram_id,
+            customer_telegram_username=request.customer_telegram_username,
+            pickup=request.pickup,
+            dropoff=request.dropoff,
+            price=request.price,
+            status=request.status,
+            payment_status=PaymentStatus.SUCCESS,
+            created_at=self._created_at[request_id],
+        )
+
+    async def list_paid_for_review(
+        self,
+        *,
+        limit: int,
+        offset: int,
+    ) -> PaidDeliveryRequestPage:
+        """List only paid requests; paid is the in-memory test double's success marker."""
+        bounded_limit = max(1, min(limit, 20))
+        paid_requests = [
+            (request_id, request)
+            for request_id, request in self._storage.items()
+            if request.status is DeliveryRequestStatus.PAID
+        ]
+        paid_requests.sort(key=lambda item: (self._created_at[item[0]], item[0]))
+        total = len(paid_requests)
+        selected = paid_requests[max(0, offset) : max(0, offset) + bounded_limit]
+        return PaidDeliveryRequestPage(
+            requests=tuple(self._admin_request(request_id, request) for request_id, request in selected),
+            total=total,
+        )
+
+    async def get_paid_for_review(self, request_id: str) -> AdminDeliveryRequest | None:
+        request = await self.get(request_id)
+        if request is None or request.status is not DeliveryRequestStatus.PAID:
+            return None
+        return self._admin_request(request_id, request)
+
+    async def accept_paid_request(
+        self,
+        request_id: str,
+        admin_telegram_user_id: int,
+    ) -> AdminDeliveryRequest | None:
+        """Perform the same paid-only transition as the production database RPC."""
+        if admin_telegram_user_id <= 0:
+            raise DeliveryRequestStatusUpdateError("A valid administrator ID is required.")
+        request = await self.get(request_id)
+        if request is None or request.status is not DeliveryRequestStatus.PAID:
+            return None
+        accepted = replace(request, status=DeliveryRequestStatus.ACCEPTED)
+        self._storage[request_id] = accepted
+        self._accepted_by[request_id] = admin_telegram_user_id
+        return self._admin_request(request_id, accepted)
 
     async def get_pending_for_customer(
         self,
@@ -111,7 +183,6 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         request_id: str,
         customer_telegram_id: int,
     ) -> DeliveryRequest | None:
-        """Cancel an owned request only while it is awaiting payment."""
         request = await self.get_pending_for_customer(request_id, customer_telegram_id)
         if request is None:
             return None
@@ -145,14 +216,12 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
 
 
 class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
-    """Persist delivery requests through Supabase's server-side REST API.
-
-    The service-role credential is accepted only by this backend repository and must
-    never be exposed to Telegram clients or committed to source control.
-    """
+    """Persist delivery requests through Supabase's trusted server-side API."""
 
     def __init__(self, supabase_url: str, service_role_key: str) -> None:
-        self._rest_url = f"{supabase_url.rstrip('/')}/rest/v1/delivery_requests"
+        rest_root = f"{supabase_url.rstrip('/')}/rest/v1"
+        self._rest_url = f"{rest_root}/delivery_requests"
+        self._rpc_url = f"{rest_root}/rpc"
         self._service_role_key = service_role_key
 
     def _headers(self, prefer: str = "return=representation") -> dict[str, str]:
@@ -199,6 +268,28 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError) as exc:
             raise DeliveryRequestRepositoryError(
                 "Unable to communicate with Supabase."
+            ) from exc
+
+    async def _request_rpc(self, function: str, payload: dict[str, Any]) -> Any:
+        """Call a restricted database RPC using the server-only service-role key."""
+        try:
+            timeout = aiohttp.ClientTimeout(total=15)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(
+                    f"{self._rpc_url}/{function}",
+                    json=payload,
+                    headers=self._headers(""),
+                ) as response:
+                    if response.status != 200:
+                        raise DeliveryRequestRepositoryError(
+                            f"Supabase RPC {function} failed (HTTP {response.status})."
+                        )
+                    return await response.json()
+        except DeliveryRequestRepositoryError:
+            raise
+        except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError) as exc:
+            raise DeliveryRequestRepositoryError(
+                f"Unable to execute Supabase RPC {function}."
             ) from exc
 
     @staticmethod
@@ -253,6 +344,29 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                 "Supabase returned an incomplete or invalid delivery request."
             ) from exc
 
+    @classmethod
+    def _from_admin_record(cls, row: dict[str, Any]) -> AdminDeliveryRequest:
+        try:
+            request = cls._from_record(row)
+            if request.customer_telegram_id is None or request.reference_code is None:
+                raise ValueError("Administrator identity fields are missing.")
+            return AdminDeliveryRequest(
+                id=str(row["id"]),
+                reference_code=request.reference_code,
+                customer_telegram_id=request.customer_telegram_id,
+                customer_telegram_username=request.customer_telegram_username,
+                pickup=request.pickup,
+                dropoff=request.dropoff,
+                price=request.price,
+                status=request.status,
+                payment_status=PaymentStatus(row["payment_status"]),
+                created_at=_parse_datetime(row["created_at"]),
+            )
+        except (KeyError, ValueError, TypeError, InvalidOperation) as exc:
+            raise DeliveryRequestRepositoryError(
+                "Supabase returned incomplete paid-request details."
+            ) from exc
+
     async def create(
         self,
         request: DeliveryRequest,
@@ -287,8 +401,6 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                         "Supabase did not return the existing confirmation request."
                     )
                 stored_request = self._from_record(rows[0])
-                # Lifecycle status may have changed after payment, but the original
-                # confirmation key must still identify the same immutable request.
                 stored_payload = replace(
                     stored_request,
                     status=request.status,
@@ -311,7 +423,6 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             raise DeliveryRequestSaveError(str(exc)) from exc
 
     async def get(self, request_id: str) -> DeliveryRequest | None:
-        """Retrieve one delivery request by its UUID."""
         try:
             rows = await self._request_rows(
                 "GET",
@@ -332,7 +443,6 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         request_id: str,
         customer_telegram_id: int,
     ) -> DeliveryRequest | None:
-        """Retrieve a pending request only for the Telegram user who created it."""
         try:
             rows = await self._request_rows(
                 "GET",
@@ -358,7 +468,6 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         request_id: str,
         customer_telegram_id: int,
     ) -> DeliveryRequest | None:
-        """Atomically cancel one customer's request if it is still pending payment."""
         payload = {
             "status": DeliveryRequestStatus.CANCELLED.value,
             "updated_at": datetime.now(UTC).isoformat(),
@@ -388,7 +497,6 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         self,
         customer_telegram_id: int,
     ) -> tuple[str, DeliveryRequest] | None:
-        """Find the latest unpaid request so a customer can resume after a restart."""
         try:
             rows = await self._request_rows(
                 "GET",
@@ -410,12 +518,89 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestRetrievalError(str(exc)) from exc
 
+    async def list_paid_for_review(
+        self,
+        *,
+        limit: int,
+        offset: int,
+    ) -> PaidDeliveryRequestPage:
+        try:
+            result = await self._request_rpc(
+                "list_paid_delivery_requests",
+                {
+                    "p_limit": max(1, min(limit, 20)),
+                    "p_offset": max(0, offset),
+                },
+            )
+            if not isinstance(result, dict):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned an invalid paid-request page."
+                )
+            requests = result.get("requests")
+            total = result.get("total")
+            if (
+                not isinstance(requests, list)
+                or any(not isinstance(row, dict) for row in requests)
+                or isinstance(total, bool)
+                or not isinstance(total, int)
+                or total < 0
+            ):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned incomplete paid-request pagination data."
+                )
+            return PaidDeliveryRequestPage(
+                requests=tuple(self._from_admin_record(row) for row in requests),
+                total=total,
+            )
+        except DeliveryRequestRepositoryError as exc:
+            raise DeliveryRequestRetrievalError(str(exc)) from exc
+
+    async def get_paid_for_review(self, request_id: str) -> AdminDeliveryRequest | None:
+        try:
+            result = await self._request_rpc(
+                "get_paid_delivery_request",
+                {"p_request_id": request_id},
+            )
+            if result is None:
+                return None
+            if not isinstance(result, dict):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned invalid paid-request details."
+                )
+            return self._from_admin_record(result)
+        except DeliveryRequestRepositoryError as exc:
+            raise DeliveryRequestRetrievalError(str(exc)) from exc
+
+    async def accept_paid_request(
+        self,
+        request_id: str,
+        admin_telegram_user_id: int,
+    ) -> AdminDeliveryRequest | None:
+        if admin_telegram_user_id <= 0:
+            raise DeliveryRequestStatusUpdateError("A valid administrator ID is required.")
+        try:
+            result = await self._request_rpc(
+                "accept_paid_delivery_request",
+                {
+                    "p_request_id": request_id,
+                    "p_admin_telegram_user_id": admin_telegram_user_id,
+                },
+            )
+            if result is None:
+                return None
+            if not isinstance(result, dict):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned invalid request-acceptance details."
+                )
+            return self._from_admin_record(result)
+        except DeliveryRequestRepositoryError as exc:
+            raise DeliveryRequestStatusUpdateError(str(exc)) from exc
+
     async def update_status(
         self,
         request_id: str,
         status: DeliveryRequestStatus,
     ) -> DeliveryRequest | None:
-        """Update one delivery request's lifecycle status."""
         payload = {
             "status": status.value,
             "updated_at": datetime.now(UTC).isoformat(),

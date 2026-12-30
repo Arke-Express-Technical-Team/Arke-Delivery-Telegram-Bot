@@ -6,7 +6,11 @@ from typing import Any
 
 from aiogram import Bot
 
-from bot.messages import PAYMENT_SUCCESS_MESSAGE
+from bot.keyboards.admin import build_admin_notification_keyboard
+from bot.messages import (
+    ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE,
+    PAYMENT_SUCCESS_MESSAGE,
+)
 from models.delivery import PaymentMethod
 from repositories.webhook_repository import SupabaseWebhookRepository
 from services.contracts import PaymentRepository
@@ -16,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 
 class PaystackWebhookWorker:
-    """Processes queued provider events and notification outbox rows independently."""
+    """Processes provider events and durable Telegram notifications independently."""
 
     def __init__(
         self,
@@ -25,16 +29,18 @@ class PaystackWebhookWorker:
         webhook_repository: SupabaseWebhookRepository,
         bot: Bot,
         *,
+        admin_telegram_user_ids: frozenset[int] = frozenset(),
         poll_interval: float = 1.0,
     ) -> None:
         self._payment_service = payment_service
         self._payments = payment_repository
         self._webhooks = webhook_repository
         self._bot = bot
+        self._admin_telegram_user_ids = admin_telegram_user_ids
         self._poll_interval = poll_interval
 
     async def run_once(self) -> None:
-        """Process one bounded batch; database leases allow safe multi-worker operation."""
+        """Process one bounded batch; database leases coordinate multiple workers."""
         events = await self._webhooks.claim_events()
         for event in events:
             await self._process_event(event)
@@ -97,6 +103,7 @@ class PaystackWebhookWorker:
                 provider_transaction_id=transaction_id,
                 payment_method=payment_method,
                 provider_metadata=metadata,
+                admin_telegram_user_ids=tuple(sorted(self._admin_telegram_user_ids)),
             )
         except Exception as exc:
             logger.exception("Could not process Paystack event %s", event_id)
@@ -110,10 +117,22 @@ class PaystackWebhookWorker:
             request_code = await self._payment_service.get_delivery_reference_code(
                 request_id
             )
-            await self._bot.send_message(
-                chat_id,
-                PAYMENT_SUCCESS_MESSAGE.format(request_code=request_code),
-            )
+            notification_type = notification.get("notification_type", "payment_success")
+            if notification_type == "admin_paid_request":
+                await self._bot.send_message(
+                    chat_id,
+                    ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE.format(
+                        request_code=request_code
+                    ),
+                    reply_markup=build_admin_notification_keyboard(request_id),
+                )
+            elif notification_type == "payment_success":
+                await self._bot.send_message(
+                    chat_id,
+                    PAYMENT_SUCCESS_MESSAGE.format(request_code=request_code),
+                )
+            else:
+                raise ValueError("The notification type is not supported.")
             await self._webhooks.mark_notification_sent(notification_id)
         except Exception as exc:
             logger.exception("Could not deliver payment notification %s", notification_id)

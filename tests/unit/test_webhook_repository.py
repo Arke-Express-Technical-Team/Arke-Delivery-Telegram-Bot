@@ -71,6 +71,24 @@ async def test_enqueue_event_uses_idempotent_database_rpc(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_complete_event_passes_configured_admin_recipient_ids(monkeypatch):
+    session = FakeSession([FakeResponse(200, {"duplicate": False})])
+    repository = make_repository(monkeypatch, session)
+
+    await repository.complete_event(
+        event_id="event-123",
+        payment_reference="arke-reference",
+        successful=True,
+        admin_telegram_user_ids=(123456789, 987654321),
+    )
+
+    request = session.requests[0]
+    assert request["url"].endswith("/rpc/complete_paystack_webhook_event")
+    assert request["json"]["p_admin_telegram_user_ids"] == [123456789, 987654321]
+    assert request["json"]["p_successful"] is True
+
+
+@pytest.mark.asyncio
 async def test_claim_events_returns_database_leased_rows(monkeypatch):
     rows = [{"id": "event-123", "processing_status": "processing", "attempts": 1}]
     session = FakeSession([FakeResponse(200, rows)])

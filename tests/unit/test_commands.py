@@ -9,7 +9,8 @@ from pydantic import SecretStr
 import main as application
 from bot.commands import BOT_COMMANDS, START_COMMAND, register_bot_commands
 from bot.handlers.start import admin_start_handler, start_handler
-from bot.messages import ADMIN_WELCOME_MESSAGE, WELCOME_MESSAGE
+from bot.messages import WELCOME_MESSAGE
+from models.delivery import PaidDeliveryRequestPage
 
 
 def test_command_registry_contains_only_the_supported_start_command() -> None:
@@ -21,27 +22,32 @@ def test_command_registry_contains_only_the_supported_start_command() -> None:
 @pytest.mark.asyncio
 async def test_register_bot_commands_publishes_the_central_command_list() -> None:
     bot = SimpleNamespace(set_my_commands=AsyncMock())
-
     await register_bot_commands(bot)  # type: ignore[arg-type]
-
     bot.set_my_commands.assert_awaited_once_with(list(BOT_COMMANDS))
 
 
 @pytest.mark.asyncio
-async def test_admin_start_handler_shows_only_the_admin_welcome_message() -> None:
+async def test_admin_start_handler_opens_the_paid_request_dashboard() -> None:
     message = SimpleNamespace(answer=AsyncMock())
+    repository = SimpleNamespace(
+        list_paid_for_review=AsyncMock(
+            return_value=PaidDeliveryRequestPage(requests=(), total=0)
+        )
+    )
 
-    await admin_start_handler(message)  # type: ignore[arg-type]
+    await admin_start_handler(message, repository)  # type: ignore[arg-type]
 
-    message.answer.assert_awaited_once_with(ADMIN_WELCOME_MESSAGE)
+    repository.list_paid_for_review.assert_awaited_once_with(limit=5, offset=0)
+    message.answer.assert_awaited_once()
+    assert "Arke Express Admin" in message.answer.await_args.args[0]
+    assert "0 pending" in message.answer.await_args.args[0]
+    assert message.answer.await_args.kwargs["parse_mode"] == "HTML"
 
 
 @pytest.mark.asyncio
 async def test_start_handler_replies_with_welcome_and_delivery_button() -> None:
     message = SimpleNamespace(answer=AsyncMock())
-
     await start_handler(message)  # type: ignore[arg-type]
-
     message.answer.assert_awaited_once()
     assert message.answer.await_args.args == (WELCOME_MESSAGE,)
     keyboard = message.answer.await_args.kwargs["reply_markup"]

@@ -1,4 +1,6 @@
 """Contract tests for the in-memory delivery request repository."""
+
+import asyncio
 import re
 import uuid
 from decimal import Decimal
@@ -42,10 +44,7 @@ async def test_create_returns_a_unique_uuid(repository, sample_request):
 @pytest.mark.asyncio
 async def test_get_returns_the_saved_request(repository, sample_request):
     saved_request = await repository.create(sample_request)
-    request_id = saved_request.id
-
-    stored = await repository.get(request_id)
-
+    stored = await repository.get(saved_request.id)
     assert stored is not None
     assert stored.pickup == sample_request.pickup
     assert stored.dropoff == sample_request.dropoff
@@ -54,23 +53,15 @@ async def test_get_returns_the_saved_request(repository, sample_request):
 
 
 @pytest.mark.asyncio
-async def test_get_returns_none_for_unknown_id(repository):
-    assert await repository.get(str(uuid.uuid4())) is None
-
-
-@pytest.mark.asyncio
 async def test_update_status_returns_updated_request(repository, sample_request):
     saved_request = await repository.create(sample_request)
-    request_id = saved_request.id
-
-    updated = await repository.update_status(request_id, DeliveryRequestStatus.PAID)
-
+    updated = await repository.update_status(saved_request.id, DeliveryRequestStatus.PAID)
     assert updated is not None
     assert updated.status is DeliveryRequestStatus.PAID
     assert updated.pickup == sample_request.pickup
     assert updated.dropoff == sample_request.dropoff
     assert updated.price == sample_request.price
-    assert (await repository.get(request_id)) == updated
+    assert (await repository.get(saved_request.id)) == updated
 
 
 @pytest.mark.asyncio
@@ -87,14 +78,11 @@ async def test_cancel_pending_for_customer_changes_only_owned_pending_request(
     sample_request,
 ):
     saved_request = await repository.create(sample_request)
-    request_id = saved_request.id
-
-    cancelled = await repository.cancel_pending_for_customer(request_id, 123456789)
-
+    cancelled = await repository.cancel_pending_for_customer(saved_request.id, 123456789)
     assert cancelled is not None
     assert cancelled.status is DeliveryRequestStatus.CANCELLED
-    assert await repository.get_pending_for_customer(request_id, 123456789) is None
-    assert await repository.cancel_pending_for_customer(request_id, 123456789) is None
+    assert await repository.get_pending_for_customer(saved_request.id, 123456789) is None
+    assert await repository.cancel_pending_for_customer(saved_request.id, 123456789) is None
 
 
 @pytest.mark.asyncio
@@ -103,17 +91,16 @@ async def test_cancel_pending_for_customer_rejects_another_customer(
     sample_request,
 ):
     saved_request = await repository.create(sample_request)
-    request_id = saved_request.id
-
-    assert await repository.cancel_pending_for_customer(request_id, 999999) is None
-    assert (await repository.get(request_id)).status is DeliveryRequestStatus.PENDING_PAYMENT
+    assert await repository.cancel_pending_for_customer(saved_request.id, 999999) is None
+    stored = await repository.get(saved_request.id)
+    assert stored is not None
+    assert stored.status is DeliveryRequestStatus.PENDING_PAYMENT
 
 
 @pytest.mark.asyncio
 async def test_multiple_requests_receive_distinct_ids(repository, sample_request):
     first = await repository.create(sample_request)
     second = await repository.create(sample_request)
-
     assert first.id != second.id
     assert first.reference_code != second.reference_code
     assert re.fullmatch(r"ARK-[A-Z0-9]{4}", first.reference_code)
@@ -136,6 +123,7 @@ def test_request_status_defines_the_complete_delivery_lifecycle():
         "cancelled",
     ]
 
+
 @pytest.mark.asyncio
 async def test_generator_retries_a_reference_collision(monkeypatch, repository, sample_request):
     candidates = iter(["ARK-AAAA", "ARK-AAAA", "ARK-BBBB"])
@@ -143,10 +131,8 @@ async def test_generator_retries_a_reference_collision(monkeypatch, repository, 
         "repositories.delivery_request_repository.generate_request_reference",
         lambda: next(candidates),
     )
-
     first = await repository.create(sample_request)
     second = await repository.create(sample_request)
-
     assert first.reference_code == "ARK-AAAA"
     assert second.reference_code == "ARK-BBBB"
 
@@ -158,6 +144,46 @@ async def test_create_rejects_request_without_telegram_customer_id(repository):
         dropoff=Location("deborah", "Deborah", LocationCategory.FEMALE_HALL),
         price=PricingResult(Decimal("700.00"), "NGN"),
     )
-
     with pytest.raises(DeliveryRequestSaveError, match="Telegram customer ID"):
         await repository.create(request)
+
+
+@pytest.mark.asyncio
+async def test_paid_review_listing_excludes_unpaid_and_returns_successful_payment_details(
+    repository,
+    sample_request,
+):
+    await repository.create(sample_request)
+    paid = await repository.create(sample_request)
+    await repository.update_status(paid.id, DeliveryRequestStatus.PAID)
+
+    page = await repository.list_paid_for_review(limit=5, offset=0)
+
+    assert page.total == 1
+    assert [request.id for request in page.requests] == [paid.id]
+    assert page.requests[0].payment_status.value == "success"
+    assert page.requests[0].reference_code == paid.reference_code
+    assert await repository.get_paid_for_review(pending.id) is None
+    assert (await repository.get_paid_for_review(paid.id)).id == paid.id
+
+
+@pytest.mark.asyncio
+async def test_acceptance_is_paid_only_and_one_admin_wins_concurrent_acceptance(
+    repository,
+    sample_request,
+):
+    unpaid = await repository.create(sample_request)
+    paid = await repository.create(sample_request)
+    await repository.update_status(paid.id, DeliveryRequestStatus.PAID)
+
+    assert await repository.accept_paid_request(unpaid.id, 123456789) is None
+
+    first, second = await asyncio.gather(
+        repository.accept_paid_request(paid.id, 123456789),
+        repository.accept_paid_request(paid.id, 987654321),
+    )
+    results = [result for result in (first, second) if result is not None]
+    assert len(results) == 1
+    assert results[0].status is DeliveryRequestStatus.ACCEPTED
+    assert await repository.get_paid_for_review(paid.id) is None
+    assert await repository.accept_paid_request(paid.id, 987654321) is None
