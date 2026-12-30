@@ -77,6 +77,17 @@ def test_payment_messages_use_human_readable_request_reference() -> None:
         "payment_status": "Pending",
     }
     checkout = PAYMENT_CHECKOUT_MESSAGE.format(**delivery_details)
+    assert checkout == (
+        "Your Paystack checkout is ready.\n\n"
+        "Delivery request: ARK-7K3F\n"
+        "Pickup location: Chapel\n"
+        "Drop-off location: Deborah\n"
+        "Delivery fee: NGN 700.00\n"
+        "Payment status: Pending\n\n"
+        "Tap Pay Securely with Paystack to continue. Choose card or bank transfer "
+        "on the secure checkout page. Return to this Telegram chat after payment; "
+        "we will confirm it here."
+    )
     success = PAYMENT_SUCCESS_MESSAGE.format(request_code="ARK-7K3F")
     email_prompt = PAYMENT_EMAIL_PROMPT_MESSAGE.format(**delivery_details)
     cancelled = PAYMENT_CANCELLED_MESSAGE.format(request_code="ARK-7K3F")
