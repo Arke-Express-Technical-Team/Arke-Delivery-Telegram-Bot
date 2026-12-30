@@ -61,6 +61,9 @@ ADMIN_NEXT_PAGE_BUTTON_LABEL = _MESSAGES["admin_next_page_button_label"]
 ADMIN_PREVIOUS_PAGE_BUTTON_LABEL = _MESSAGES["admin_previous_page_button_label"]
 ADMIN_REFRESH_BUTTON_LABEL = _MESSAGES["admin_refresh_button_label"]
 ADMIN_VIEW_REQUEST_BUTTON_LABEL = _MESSAGES["admin_view_request_button_label"]
+ADMIN_VIEW_REQUEST_NOTIFICATION_BUTTON_LABEL = _MESSAGES[
+    "admin_view_request_notification_button_label"
+]
 
 START_DELIVERY_BUTTON_LABEL = _MESSAGES["start_delivery_button_label"]
 PICKUP_PROMPT = _MESSAGES["pickup_prompt"]

@@ -9,6 +9,7 @@ from bot.messages import (
     ADMIN_PREVIOUS_PAGE_BUTTON_LABEL,
     ADMIN_REFRESH_BUTTON_LABEL,
     ADMIN_VIEW_REQUEST_BUTTON_LABEL,
+    ADMIN_VIEW_REQUEST_NOTIFICATION_BUTTON_LABEL,
 )
 from models.delivery import AdminDeliveryRequest
 
@@ -104,9 +105,7 @@ def build_admin_notification_keyboard(request_id: str) -> InlineKeyboardMarkup:
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=ADMIN_VIEW_REQUEST_BUTTON_LABEL.format(
-                        request_code="request"
-                    ),
+                    text=ADMIN_VIEW_REQUEST_NOTIFICATION_BUTTON_LABEL,
                     callback_data=f"admin:view:{request_id}",
                 )
             ]

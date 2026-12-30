@@ -168,6 +168,7 @@ async def test_worker_enqueues_admin_recipient_ids_and_sends_review_button():
         "delivery-123"
     )
     markup = bot.send_message.await_args.kwargs["reply_markup"]
+    assert markup.inline_keyboard[0][0].text == "View request"
     assert markup.inline_keyboard[0][0].callback_data == "admin:view:delivery-123"
     assert repository.sent_notifications == ["admin-notification-123"]
 

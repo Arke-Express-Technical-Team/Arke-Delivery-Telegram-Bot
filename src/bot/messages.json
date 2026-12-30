@@ -56,5 +56,6 @@
   "payment_email_prompt_message": "Send the email address you want to use for your Paystack checkout.\n\n<b>Delivery request:</b> {request_code}\n<b>Pickup location:</b> {pickup_name}\n<b>Drop-off location:</b> {dropoff_name}\n<b>Delivery fee:</b> {delivery_fee}\n<b>Payment status:</b> {payment_status}",
   "payment_cancelled_message": "Your delivery request {request_code} has been cancelled.\n\nTo start a new delivery request, send /start.",
   "payment_cancellation_failed_message": "We could not cancel your delivery request just now. It may still be awaiting payment. Please try again.",
-  "payment_unavailable_contact_draft_message": "Hello Arke Express! I need assistance with a payment issue.\n\nDelivery Request: {request_code}\n\nI attempted to make a payment for this delivery request, but encountered an issue with the online checkout and couldn't complete it.\n\nPlease, how do I resolve this so I can proceed with my delivery request?\n\nThank you."
+  "payment_unavailable_contact_draft_message": "Hello Arke Express! I need assistance with a payment issue.\n\nDelivery Request: {request_code}\n\nI attempted to make a payment for this delivery request, but encountered an issue with the online checkout and couldn't complete it.\n\nPlease, how do I resolve this so I can proceed with my delivery request?\n\nThank you.",
+  "admin_view_request_notification_button_label": "View request"
 }
