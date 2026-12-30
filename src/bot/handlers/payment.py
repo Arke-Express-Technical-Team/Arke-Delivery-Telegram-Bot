@@ -248,6 +248,7 @@ async def collect_payment_email_handler(
     payment_unavailable_keyboard = build_payment_unavailable_keyboard(
         delivery_request_id,
         owner_telegram_username,
+        request_code,
     )
     if not payment_service.is_configured:
         await state.clear()

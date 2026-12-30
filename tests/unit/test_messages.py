@@ -10,6 +10,7 @@ from bot.messages import (
     PAYMENT_EMAIL_PROMPT_MESSAGE,
     PAYMENT_PAY_NOW_BUTTON_LABEL,
     PAYMENT_SUCCESS_MESSAGE,
+    PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE,
     PAYMENT_UNAVAILABLE_MESSAGE,
     REVIEW_PROMPT,
     REVIEW_SUMMARY_TEMPLATE,
@@ -100,3 +101,19 @@ def test_payment_unavailable_copy_uses_a_separate_owner_contact_action() -> None
     assert "tr_ea_su_re" not in message
     assert "@" not in message
     assert PAYMENT_CONTACT_OWNER_BUTTON_LABEL == "Contact Arke Express owner"
+
+
+
+def test_payment_unavailable_contact_draft_is_well_formatted_and_includes_request_code() -> None:
+    message = PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE.format(
+        request_code="ARK-7K3F"
+    )
+
+    assert message == (
+        "Hello Arke Express! I need assistance with a payment issue.\n\n"
+        "Delivery Request: ARK-7K3F\n\n"
+        "I attempted to make a payment for this delivery request, but encountered "
+        "an issue with the online checkout and couldn't complete it.\n\n"
+        "Please, how do I resolve this so I can proceed with my delivery request?\n\n"
+        "Thank you."
+    )

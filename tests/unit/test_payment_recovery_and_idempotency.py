@@ -2,6 +2,7 @@
 
 import asyncio
 from decimal import Decimal
+from urllib.parse import parse_qs, urlsplit
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -275,7 +276,12 @@ async def test_missing_payment_configuration_keeps_a_retry_path_for_saved_reques
     buttons = [button for row in keyboard.inline_keyboard for button in row]
     assert buttons[0].callback_data == "payment:retry:delivery-456"
     assert buttons[1].text == "Contact Arke Express owner"
-    assert buttons[1].url == "https://t.me/tr_ea_su_re"
+    contact_url = urlsplit(buttons[1].url)
+    assert contact_url.path == "/tr_ea_su_re"
+    prefilled_message = parse_qs(contact_url.query)["text"][0]
+    assert "Delivery Request: ARK-7K3F" in prefilled_message
+    assert "online checkout" in prefilled_message
+    assert prefilled_message.endswith("Thank you.")
     state.clear.assert_awaited_once()
     payment_service.start_checkout.assert_not_awaited()
 

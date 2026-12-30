@@ -77,6 +77,9 @@ PAYMENT_RETRY_BUTTON_LABEL = _MESSAGES["payment_retry_button_label"]
 PAYMENT_CONTACT_OWNER_BUTTON_LABEL = _MESSAGES[
     "payment_contact_owner_button_label"
 ]
+PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE = _MESSAGES[
+    "payment_unavailable_contact_draft_message"
+]
 PAYMENT_RESUME_BUTTON_LABEL = _MESSAGES["payment_resume_button_label"]
 PAYMENT_RETRY_PROMPT_MESSAGE = _MESSAGES["payment_retry_prompt_message"]
 PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE = _MESSAGES[

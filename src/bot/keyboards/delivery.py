@@ -16,6 +16,7 @@ from bot.messages import (
     PAYMENT_PAY_NOW_BUTTON_LABEL,
     PAYMENT_RESUME_BUTTON_LABEL,
     PAYMENT_RETRY_BUTTON_LABEL,
+    PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE,
     START_DELIVERY_BUTTON_LABEL,
     format_message,
 )
@@ -190,9 +191,18 @@ def build_retry_payment_keyboard(delivery_request_id: str) -> InlineKeyboardMark
 def build_payment_unavailable_keyboard(
     delivery_request_id: str,
     owner_telegram_username: str,
+    request_code: str,
 ) -> InlineKeyboardMarkup:
-    """Offer payment retry and a direct link to the configured Arke Express owner."""
+    """Offer payment retry and a pre-filled support message to the configured owner."""
     username = owner_telegram_username.strip().removeprefix("@")
+    contact_message = format_message(
+        PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE,
+        request_code=request_code,
+    )
+    contact_url = (
+        f"https://t.me/{username}?"
+        f"{urlencode({'text': contact_message})}"
+    )
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -204,7 +214,7 @@ def build_payment_unavailable_keyboard(
             [
                 InlineKeyboardButton(
                     text=PAYMENT_CONTACT_OWNER_BUTTON_LABEL,
-                    url=f"https://t.me/{username}",
+                    url=contact_url,
                 )
             ],
         ]
