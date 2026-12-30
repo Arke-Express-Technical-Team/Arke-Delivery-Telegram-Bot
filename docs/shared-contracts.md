@@ -39,6 +39,9 @@ In data/pricing/delivery_prices.py:
 
 - DELIVERY_PRICES is the single source of truth for confirmed delivery fees.
 - Chapel-to-hall fees are keyed by individual destination IDs.
+- Cafe 1 pickup fees are exact pairs: Chapel (900); Deborah, Lydia, Dorcas, and Mary (850); Joshua, Peter, Daniel, Paul, and Joseph (800).
+- Cafe 2 pickup fees are exact pairs: Chapel, Deborah, Lydia, Dorcas, Mary, and Joshua (900); Peter, Paul, and Joseph (1,000); Daniel (1,050).
+- Cafe 1 and Cafe 2 prices apply only when that cafe is the pickup. No reverse price, John route, or other unlisted route is inferred.
 - Hall-to-hall fees remain keyed by the four confirmed category pairs: female_halls -> female_halls (700), male_halls -> male_halls (800), female_halls -> male_halls (850), and male_halls -> female_halls (850).
 - PricingService first checks an exact ID pair. If that is absent and both locations are halls, it maps their categories to the existing hall-group pricing keys.
 - This category mapping applies the already confirmed group prices to individual halls. It does not create additional price amounts or infer a reverse route.

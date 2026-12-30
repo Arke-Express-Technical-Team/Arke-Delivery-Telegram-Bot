@@ -41,9 +41,11 @@ Other is marked as requiring manual arrangement. Selecting it stops the normal d
 
 ## Delivery pricing
 
-Confirmed delivery fees are maintained separately in src/data/pricing/delivery_prices.py. Chapel-to-hall prices remain associated with the named destination IDs. Hall-to-hall prices use the confirmed female-hall/male-hall category combinations, so any individual halls in the same categories resolve against those existing group prices. No new price amounts are introduced.
+Confirmed delivery fees are maintained separately in src/data/pricing/delivery_prices.py. Chapel-to-hall prices remain associated with the named destination IDs. Hall-to-hall prices use the confirmed female-hall/male-hall category combinations, so individual halls resolve against those existing group prices.
 
-A route without a confirmed price remains unpriced, and pickup and drop-off must be different locations. The Telegram flow derives destination choices from DeliveryService outcomes: Chapel pickup exposes the ten individual halls; an individual hall pickup exposes the nine other halls. Cafe 1 and Cafe 2, CMSS, and Other are not priced drop-off choices. Do not assign an estimated or default amount.
+Cafe 1 and Cafe 2 also have owner-confirmed, pickup-specific prices. Cafe 1 to Chapel costs NGN 900; to Deborah, Lydia, Dorcas, or Mary costs NGN 850; and to Joshua, Peter, Daniel, Paul, or Joseph costs NGN 800. Cafe 2 to Chapel, Deborah, Lydia, Dorcas, Mary, or Joshua costs NGN 900; to Peter, Paul, or Joseph costs NGN 1,000; and to Daniel costs NGN 1,050. These are exact routes: no price is inferred for John, CMSS, any other unlisted destination, or a reverse route with Cafe 1 or Cafe 2 as drop-off.
+
+A route without a confirmed price remains unpriced, and pickup and drop-off must be different locations. The Telegram flow derives destination choices from DeliveryService outcomes and displays only configured routes. Do not assign an estimated or default amount.
 
 ## Testing
 

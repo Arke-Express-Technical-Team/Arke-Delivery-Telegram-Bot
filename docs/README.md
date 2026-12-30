@@ -65,7 +65,7 @@ Follow [Stack and Tooling](stack-and-tooling.md). Follow [Supabase Persistence](
 
 ## Important project rule
 
-The pickup options listed in the central location file and the price combinations listed in the central pricing file are confirmed by the owner. Do not duplicate them elsewhere. The currently approved priced destinations are derived from the central pricing data: Chapel and individual halls, with hall-to-hall fees resolved through the existing category mapping. Cafe 1 and 2, CMSS, and Other are not priced destinations. Additional routes, required customer details, and the handoff after a normal request remain pending unless separately confirmed.
+The pickup options listed in the central location file and the price combinations listed in the central pricing file are confirmed by the owner. Do not duplicate them elsewhere. The currently approved prices include Chapel-to-hall routes, the four hall-to-hall category combinations, and the explicit pickup routes from Cafe 1 and Cafe 2 to their listed destinations. Cafe 1 and Cafe 2 prices are pickup-specific; do not infer reverse routes or fees for unlisted destinations. CMSS remains unpriced, and Other requires manual arrangement. Additional routes, required customer details, and the handoff after a normal request remain pending unless separately confirmed.
 
 Do not invent these details or treat examples and scaffold code as approved production behavior. Raise questions in the relevant GitHub Issue before implementing dependent functionality.
 
