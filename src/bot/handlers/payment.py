@@ -3,6 +3,7 @@
 import logging
 
 from aiogram import F, Router
+from aiogram.enums import ParseMode
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
@@ -110,6 +111,7 @@ async def start_payment_email_handler(
                 **_payment_request_message_values(request)
             ),
             reply_markup=build_payment_email_keyboard(delivery_request_id),
+            parse_mode=ParseMode.HTML,
         )
     await callback.answer()
 
@@ -199,6 +201,7 @@ async def retry_or_resume_payment_handler(
                 **_payment_request_message_values(request)
             ),
             reply_markup=build_payment_email_keyboard(delivery_request_id),
+            parse_mode=ParseMode.HTML,
         )
     await callback.answer()
 

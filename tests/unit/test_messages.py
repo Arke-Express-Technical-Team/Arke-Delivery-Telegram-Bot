@@ -77,13 +77,38 @@ def test_payment_messages_use_human_readable_request_reference() -> None:
         "payment_status": "Pending",
     }
     checkout = PAYMENT_CHECKOUT_MESSAGE.format(**delivery_details)
+    assert checkout == (
+        "Your Paystack checkout is ready.\n\n"
+        "Delivery request: ARK-7K3F\n"
+        "Pickup location: Chapel\n"
+        "Drop-off location: Deborah\n"
+        "Delivery fee: NGN 700.00\n"
+        "Payment status: Pending\n\n"
+        "Tap Pay Securely with Paystack to continue. Choose card or bank transfer "
+        "on the secure checkout page. Return to this Telegram chat after payment; "
+        "we will confirm it here."
+    )
     success = PAYMENT_SUCCESS_MESSAGE.format(request_code="ARK-7K3F")
     email_prompt = PAYMENT_EMAIL_PROMPT_MESSAGE.format(**delivery_details)
     cancelled = PAYMENT_CANCELLED_MESSAGE.format(request_code="ARK-7K3F")
 
+    assert email_prompt == (
+        "Send the email address you want to use for your Paystack checkout.\n\n"
+        "<b>Delivery request:</b> ARK-7K3F\n"
+        "<b>Pickup location:</b> Chapel\n"
+        "<b>Drop-off location:</b> Deborah\n"
+        "<b>Delivery fee:</b> NGN 700.00\n"
+        "<b>Payment status:</b> Pending"
+    )
+
     for message in (checkout, success, email_prompt, cancelled):
         assert "ARK-7K3F" in message
         assert "request-uuid" not in message
+
+    assert cancelled == (
+        "Your delivery request ARK-7K3F has been cancelled.\n\n"
+        "To start a new delivery request, send /start."
+    )
 
     for message in (checkout, email_prompt):
         assert "Pickup location: Chapel" in message
