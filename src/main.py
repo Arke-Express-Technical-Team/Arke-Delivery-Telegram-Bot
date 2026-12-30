@@ -52,9 +52,13 @@ async def wait_for_shutdown() -> None:
 async def main() -> None:
     try:
         settings = get_settings()
-    except ValidationError:
+    except ValidationError as error:
         logging.basicConfig(level=logging.ERROR)
-        logger.error("Application configuration is invalid; check required settings.")
+        fields = ", ".join(
+            f"{'.'.join(map(str, item['loc']))}: {item['type']}"
+            for item in error.errors(include_input=False, include_url=False)
+        )
+        logger.error("Application configuration is invalid (%s).", fields)
         raise SystemExit(2) from None
 
     if not settings.supabase_url or not settings.supabase_service_role_key:
