@@ -153,7 +153,7 @@ async def test_paid_review_listing_excludes_unpaid_and_returns_successful_paymen
     repository,
     sample_request,
 ):
-    await repository.create(sample_request)
+    unpaid = await repository.create(sample_request)
     paid = await repository.create(sample_request)
     await repository.update_status(paid.id, DeliveryRequestStatus.PAID)
 
@@ -163,7 +163,7 @@ async def test_paid_review_listing_excludes_unpaid_and_returns_successful_paymen
     assert [request.id for request in page.requests] == [paid.id]
     assert page.requests[0].payment_status.value == "success"
     assert page.requests[0].reference_code == paid.reference_code
-    assert await repository.get_paid_for_review(pending.id) is None
+    assert await repository.get_paid_for_review(unpaid.id) is None
     assert (await repository.get_paid_for_review(paid.id)).id == paid.id
 
 

@@ -138,7 +138,10 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         total = len(paid_requests)
         selected = paid_requests[max(0, offset) : max(0, offset) + bounded_limit]
         return PaidDeliveryRequestPage(
-            requests=tuple(self._admin_request(request_id, request) for request_id, request in selected),
+            requests=tuple(
+                self._admin_request(request_id, request)
+                for request_id, request in selected
+            ),
             total=total,
         )
 
