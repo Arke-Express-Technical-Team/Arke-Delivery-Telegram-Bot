@@ -2,8 +2,8 @@
 
 from decimal import Decimal
 from types import SimpleNamespace
-from urllib.parse import parse_qs, urlsplit
 from unittest.mock import AsyncMock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 

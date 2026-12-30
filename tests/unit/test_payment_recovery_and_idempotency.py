@@ -2,9 +2,9 @@
 
 import asyncio
 from decimal import Decimal
-from urllib.parse import parse_qs, urlsplit
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from aiogram.types import Message

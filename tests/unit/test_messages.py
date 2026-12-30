@@ -103,7 +103,6 @@ def test_payment_unavailable_copy_uses_a_separate_owner_contact_action() -> None
     assert PAYMENT_CONTACT_OWNER_BUTTON_LABEL == "Contact Arke Express owner"
 
 
-
 def test_payment_unavailable_contact_draft_is_well_formatted_and_includes_request_code() -> None:
     message = PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE.format(
         request_code="ARK-7K3F"
