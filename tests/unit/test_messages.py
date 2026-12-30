@@ -81,6 +81,16 @@ def test_payment_messages_use_human_readable_request_reference() -> None:
     email_prompt = PAYMENT_EMAIL_PROMPT_MESSAGE.format(**delivery_details)
     cancelled = PAYMENT_CANCELLED_MESSAGE.format(request_code="ARK-7K3F")
 
+    assert email_prompt == (
+        "Send the email address you want to use for your Paystack checkout.\n\n"
+        "Delivery request: ARK-7K3F\n"
+        "Pickup location: Chapel\n"
+        "Drop-off location: Deborah\n"
+        "Delivery fee: NGN 700.00\n"
+        "Payment status: Pending\n\n"
+        "You can cancel the request using the button below."
+    )
+
     for message in (checkout, success, email_prompt, cancelled):
         assert "ARK-7K3F" in message
         assert "request-uuid" not in message
