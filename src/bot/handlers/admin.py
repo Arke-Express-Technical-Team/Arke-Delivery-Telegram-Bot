@@ -6,6 +6,7 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from bot.filters.admin import AdminFilter
@@ -120,7 +121,9 @@ async def _show_dashboard(
         limit=ADMIN_DASHBOARD_PAGE_SIZE,
         offset=safe_offset,
     )
-    if page.total and safe_offset >= page.total:
+    if not page.total:
+        safe_offset = 0
+    elif safe_offset >= page.total:
         safe_offset = ((page.total - 1) // ADMIN_DASHBOARD_PAGE_SIZE) * ADMIN_DASHBOARD_PAGE_SIZE
         page = await repository.list_paid_for_review(
             limit=ADMIN_DASHBOARD_PAGE_SIZE,
@@ -128,11 +131,16 @@ async def _show_dashboard(
         )
     text, keyboard = build_admin_dashboard(page, offset=safe_offset)
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(
-            text,
-            reply_markup=keyboard,
-            parse_mode="HTML",
-        )
+        try:
+            await callback.message.edit_text(
+                text,
+                reply_markup=keyboard,
+                parse_mode="HTML",
+            )
+        except TelegramBadRequest as exc:
+            # Telegram reports an unchanged message as a bad request.
+            if "message is not modified" not in exc.message.lower():
+                raise
     await callback.answer()
 
 

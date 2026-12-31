@@ -7,6 +7,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import EditMessageText
 from aiogram.types import Message
 
 from bot.handlers.admin import (
@@ -44,6 +46,54 @@ def make_paid_request() -> AdminDeliveryRequest:
         payment_status=PaymentStatus.SUCCESS,
         created_at=datetime(2026, 12, 30, 10, 30, tzinfo=UTC),
     )
+
+
+@pytest.mark.asyncio
+async def test_refresh_ignores_unchanged_telegram_message() -> None:
+    message = MagicMock(spec=Message)
+    message.edit_text = AsyncMock(
+        side_effect=TelegramBadRequest(
+            method=EditMessageText(text="dashboard"),
+            message="Bad Request: message is not modified",
+        )
+    )
+    callback = SimpleNamespace(data="admin:page:0", message=message, answer=AsyncMock())
+    repository = SimpleNamespace(
+        list_paid_for_review=AsyncMock(
+            return_value=PaidDeliveryRequestPage(requests=(make_paid_request(),), total=1)
+        )
+    )
+
+    await admin_action_handler(callback, repository)
+
+    repository.list_paid_for_review.assert_awaited_once_with(limit=5, offset=0)
+    callback.answer.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_refresh_renders_latest_requests_and_repositions_empty_page() -> None:
+    first = make_paid_request()
+    second = replace(first, id="second", reference_code="ARK-CD34")
+    message = MagicMock(spec=Message)
+    message.edit_text = AsyncMock()
+    callback = SimpleNamespace(data="admin:page:5", message=message, answer=AsyncMock())
+    repository = SimpleNamespace(
+        list_paid_for_review=AsyncMock(side_effect=[
+            PaidDeliveryRequestPage(requests=(), total=2),
+            PaidDeliveryRequestPage(requests=(first, second), total=2),
+            PaidDeliveryRequestPage(requests=(), total=0),
+        ])
+    )
+
+    await admin_action_handler(callback, repository)
+    assert "2 pending" in message.edit_text.await_args.args[0]
+    assert "ARK-CD34" in message.edit_text.await_args.args[0]
+    repository.list_paid_for_review.assert_awaited_with(limit=5, offset=0)
+
+    await admin_action_handler(callback, repository)
+    assert "0 pending" in message.edit_text.await_args.args[0]
+    keyboard = message.edit_text.await_args.kwargs["reply_markup"]
+    assert keyboard.inline_keyboard[-1][0].callback_data == "admin:page:0"
 
 
 def test_dashboard_renders_paid_requests_and_pagination_controls() -> None:
