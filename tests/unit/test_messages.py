@@ -1,6 +1,7 @@
 """Tests for the editable Telegram message configuration."""
 
 from bot.messages import (
+    ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE,
     DROPOFF_BUTTON_LABEL_TEMPLATE,
     DROPOFF_PROMPT,
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
@@ -153,3 +154,22 @@ def test_payment_unavailable_contact_draft_is_well_formatted_and_includes_reques
         "Please, how do I resolve this so I can proceed with my delivery request?\n\n"
         "Thank you."
     )
+
+def test_admin_paid_request_notification_uses_real_line_breaks() -> None:
+    message = format_message(
+        ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE,
+        request_code="ARK-JTRJ",
+        pickup_name="John",
+        dropoff_name="Peter",
+        delivery_fee="NGN 800.00",
+    )
+
+    assert message == (
+        "A delivery request has been paid and is awaiting review.\\n\\n"
+        "Delivery request: ARK-JTRJ\\n"
+        "Pickup location: John\\n"
+        "Drop-off location: Peter\\n"
+        "Delivery fee: NGN 800.00"
+    )
+    assert "\\\\n" not in message
+
