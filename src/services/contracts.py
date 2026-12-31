@@ -107,7 +107,11 @@ class DeliveryRequestRepository(Protocol):
     async def accept_paid_request(
         self, request_id: str, admin_telegram_user_id: int
     ) -> AdminDeliveryRequest | None:
-        """Atomically accept a request only when it is paid and payment-successful."""
+        """Atomically accept a paid request.
+
+        A retry from the same winning admin returns the existing acceptance;
+        a different admin receives None and cannot replace the original actor.
+        """
         ...
     async def update_status(
         self, request_id: str, status: DeliveryRequestStatus

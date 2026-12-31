@@ -1,6 +1,8 @@
 begin;
 
-select plan(26);
+select plan(29);
+
+-- Verify repeated acceptance and competing-admin attempts are non-destructive.
 
 select has_column('public', 'delivery_requests', 'accepted_by_telegram_id', 'acceptance records the administrator numeric Telegram ID');
 select has_column('public', 'delivery_requests', 'accepted_at', 'acceptance records its timestamp');
@@ -177,13 +179,40 @@ select ok(
      where id = 'd3100000-0000-4000-8000-000000000031'),
     'accepted request records the acceptance timestamp'
 );
+create temporary table admin_acceptance_snapshot as
+select accepted_at
+from public.delivery_requests
+where id = 'd3100000-0000-4000-8000-000000000031';
+
+select is(
+    (public.accept_paid_delivery_request(
+        'd3100000-0000-4000-8000-000000000031',
+        900001
+    )->>'status'),
+    'accepted',
+    'the winning administrator can retry acceptance idempotently'
+);
 select is(
     public.accept_paid_delivery_request(
         'd3100000-0000-4000-8000-000000000031',
         900002
     ),
     null::jsonb,
-    'a second administrator cannot accept an already accepted request'
+    'a different administrator cannot accept an already accepted request'
+);
+select is(
+    (select accepted_by_telegram_id
+     from public.delivery_requests
+     where id = 'd3100000-0000-4000-8000-000000000031'),
+    900001::bigint,
+    'a competing administrator cannot overwrite the winning administrator'
+);
+select is(
+    (select accepted_at
+     from public.delivery_requests
+     where id = 'd3100000-0000-4000-8000-000000000031'),
+    (select accepted_at from admin_acceptance_snapshot),
+    'retries and competing attempts do not change the original acceptance timestamp'
 );
 select is(
     public.get_paid_delivery_request('d3100000-0000-4000-8000-000000000031'),

@@ -278,6 +278,9 @@ begin
         raise exception 'A valid administrator Telegram ID is required';
     end if;
 
+    -- A single conditional UPDATE is the concurrency boundary. PostgreSQL locks
+    -- the target row; competing updates wait, then re-evaluate status = 'paid'
+    -- against the committed row. Only one different administrator can win.
     update public.delivery_requests as request
        set status = 'accepted',
            accepted_by_telegram_id = p_admin_telegram_user_id,
@@ -294,7 +297,19 @@ begin
     returning request.* into v_request;
 
     if not found then
-        return null;
+        -- If this exact administrator already won, return the committed result.
+        -- This makes retries after a lost HTTP response idempotent without allowing
+        -- another administrator to overwrite the original acceptance.
+        select request.*
+          into v_request
+          from public.delivery_requests as request
+         where request.id = p_request_id
+           and request.status = 'accepted'
+           and request.accepted_by_telegram_id = p_admin_telegram_user_id;
+
+        if not found then
+            return null;
+        end if;
     end if;
 
     select jsonb_build_object(

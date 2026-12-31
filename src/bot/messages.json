@@ -57,5 +57,7 @@
   "payment_cancelled_message": "Your delivery request {request_code} has been cancelled.\n\nTo start a new delivery request, send /start.",
   "payment_cancellation_failed_message": "We could not cancel your delivery request just now. It may still be awaiting payment. Please try again.",
   "payment_unavailable_contact_draft_message": "Hello Arke Express! I need assistance with a payment issue.\n\nDelivery Request: {request_code}\n\nI attempted to make a payment for this delivery request, but encountered an issue with the online checkout and couldn't complete it.\n\nPlease, how do I resolve this so I can proceed with my delivery request?\n\nThank you.",
-  "admin_view_request_notification_button_label": "View request"
+  "admin_view_request_notification_button_label": "View request",
+  "admin_request_already_handled_message": "This delivery request has already been accepted or is no longer available for review. No further action was taken. Return to the dashboard to see the latest requests.",
+  "admin_request_already_handled_alert": "This request has already been accepted or is no longer awaiting review."
 }

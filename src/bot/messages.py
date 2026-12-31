@@ -43,6 +43,12 @@ ADMIN_REQUEST_CARD_TEMPLATE = _MESSAGES["admin_request_card"]
 ADMIN_REQUEST_DETAILS_TEMPLATE = _MESSAGES["admin_request_details"]
 ADMIN_DASHBOARD_UNAVAILABLE_MESSAGE = _MESSAGES["admin_dashboard_unavailable_message"]
 ADMIN_REQUEST_NOT_REVIEWABLE_MESSAGE = _MESSAGES["admin_request_not_reviewable_message"]
+ADMIN_REQUEST_ALREADY_HANDLED_MESSAGE = _MESSAGES[
+    "admin_request_already_handled_message"
+]
+ADMIN_REQUEST_ALREADY_HANDLED_ALERT = _MESSAGES[
+    "admin_request_already_handled_alert"
+]
 ADMIN_ACCESS_DENIED_MESSAGE = _MESSAGES["admin_access_denied_message"]
 ADMIN_UNKNOWN_ACTION_MESSAGE = _MESSAGES["admin_unknown_action_message"]
 ADMIN_ACCEPTED_MESSAGE_TEMPLATE = _MESSAGES["admin_accepted_message"]

@@ -1,5 +1,6 @@
 """In-memory and Supabase-backed delivery request repositories."""
 
+import asyncio
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -58,6 +59,7 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         self._storage: dict[str, DeliveryRequest] = {}
         self._created_at: dict[str, datetime] = {}
         self._accepted_by: dict[str, int] = {}
+        self._acceptance_lock = asyncio.Lock()
         self._idempotency_keys: dict[str, str] = {}
 
     async def create(
@@ -159,13 +161,27 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         """Perform the same paid-only transition as the production database RPC."""
         if admin_telegram_user_id <= 0:
             raise DeliveryRequestStatusUpdateError("A valid administrator ID is required.")
-        request = await self.get(request_id)
-        if request is None or request.status is not DeliveryRequestStatus.PAID:
-            return None
-        accepted = replace(request, status=DeliveryRequestStatus.ACCEPTED)
-        self._storage[request_id] = accepted
-        self._accepted_by[request_id] = admin_telegram_user_id
-        return self._admin_request(request_id, accepted)
+
+        # Mirror the atomic single-row transition used by the Supabase RPC.
+        async with self._acceptance_lock:
+            request = self._storage.get(request_id)
+            if request is None:
+                return None
+
+            accepted_by = self._accepted_by.get(request_id)
+            if request.status is DeliveryRequestStatus.ACCEPTED:
+                if accepted_by == admin_telegram_user_id:
+                    # A retry from the winning admin is idempotent.
+                    return self._admin_request(request_id, request)
+                return None
+
+            if request.status is not DeliveryRequestStatus.PAID:
+                return None
+
+            accepted = replace(request, status=DeliveryRequestStatus.ACCEPTED)
+            self._storage[request_id] = accepted
+            self._accepted_by[request_id] = admin_telegram_user_id
+            return self._admin_request(request_id, accepted)
 
     async def get_pending_for_customer(
         self,

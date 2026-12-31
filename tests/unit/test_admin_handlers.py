@@ -15,6 +15,11 @@ from bot.handlers.admin import (
     format_admin_request_details,
     reject_unauthorized_admin_callback,
 )
+from bot.keyboards.admin import build_admin_back_to_dashboard_keyboard
+from bot.messages import (
+    ADMIN_REQUEST_ALREADY_HANDLED_ALERT,
+    ADMIN_REQUEST_ALREADY_HANDLED_MESSAGE,
+)
 from models.delivery import (
     AdminDeliveryRequest,
     DeliveryRequestStatus,
@@ -163,3 +168,62 @@ async def test_non_admin_callback_receives_an_access_denied_alert() -> None:
     callback.answer.assert_awaited_once()
     assert callback.answer.await_args.kwargs["show_alert"] is True
     assert "not authorized" in callback.answer.await_args.args[0].lower()
+
+
+@pytest.mark.asyncio
+async def test_second_admin_cannot_accept_a_request_already_claimed_by_another_admin(
+) -> None:
+    callback_message = MagicMock(spec=Message)
+    callback_message.edit_text = AsyncMock()
+    callback = SimpleNamespace(
+        data="admin:accept:5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1",
+        from_user=SimpleNamespace(id=987654321),
+        message=callback_message,
+        answer=AsyncMock(),
+    )
+    repository = SimpleNamespace(
+        accept_paid_request=AsyncMock(return_value=None),
+    )
+
+    await admin_action_handler(callback, repository)
+
+    repository.accept_paid_request.assert_awaited_once_with(
+        "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1",
+        987654321,
+    )
+    callback.answer.assert_awaited_once_with(
+        ADMIN_REQUEST_ALREADY_HANDLED_ALERT,
+        show_alert=True,
+    )
+    callback_message.edit_text.assert_awaited_once_with(
+        ADMIN_REQUEST_ALREADY_HANDLED_MESSAGE,
+        reply_markup=build_admin_back_to_dashboard_keyboard(),
+    )
+
+
+@pytest.mark.asyncio
+async def test_same_admin_retry_receives_idempotent_acceptance_success() -> None:
+    accepted = replace(
+        make_paid_request(),
+        status=DeliveryRequestStatus.ACCEPTED,
+    )
+    callback_message = MagicMock(spec=Message)
+    callback_message.edit_text = AsyncMock()
+    callback = SimpleNamespace(
+        data=f"admin:accept:{accepted.id}",
+        from_user=SimpleNamespace(id=987654321),
+        message=callback_message,
+        answer=AsyncMock(),
+    )
+    repository = SimpleNamespace(
+        accept_paid_request=AsyncMock(return_value=accepted),
+    )
+
+    await admin_action_handler(callback, repository)
+
+    repository.accept_paid_request.assert_awaited_once_with(
+        accepted.id,
+        987654321,
+    )
+    assert "ARK-AB12" in callback_message.edit_text.await_args.args[0]
+    callback.answer.assert_awaited_once()

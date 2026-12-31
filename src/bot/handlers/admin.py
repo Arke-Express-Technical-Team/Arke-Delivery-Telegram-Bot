@@ -22,6 +22,8 @@ from bot.messages import (
     ADMIN_DASHBOARD_UNAVAILABLE_MESSAGE,
     ADMIN_EMPTY_DASHBOARD_MESSAGE,
     ADMIN_PAYMENT_SUCCESS_LABEL,
+    ADMIN_REQUEST_ALREADY_HANDLED_ALERT,
+    ADMIN_REQUEST_ALREADY_HANDLED_MESSAGE,
     ADMIN_REQUEST_CARD_TEMPLATE,
     ADMIN_REQUEST_DETAILS_TEMPLATE,
     ADMIN_REQUEST_NOT_REVIEWABLE_MESSAGE,
@@ -189,8 +191,13 @@ async def admin_action_handler(
                 callback.from_user.id,
             )
             if accepted is None:
+                if isinstance(callback.message, Message):
+                    await callback.message.edit_text(
+                        ADMIN_REQUEST_ALREADY_HANDLED_MESSAGE,
+                        reply_markup=build_admin_back_to_dashboard_keyboard(),
+                    )
                 await callback.answer(
-                    ADMIN_REQUEST_NOT_REVIEWABLE_MESSAGE,
+                    ADMIN_REQUEST_ALREADY_HANDLED_ALERT,
                     show_alert=True,
                 )
                 return

@@ -186,4 +186,10 @@ async def test_acceptance_is_paid_only_and_one_admin_wins_concurrent_acceptance(
     assert len(results) == 1
     assert results[0].status is DeliveryRequestStatus.ACCEPTED
     assert await repository.get_paid_for_review(paid.id) is None
-    assert await repository.accept_paid_request(paid.id, 987654321) is None
+
+    winning_admin_id = 123456789 if first is not None else 987654321
+    competing_admin_id = 987654321 if first is not None else 123456789
+    assert (
+        await repository.accept_paid_request(paid.id, winning_admin_id)
+    ) is not None
+    assert await repository.accept_paid_request(paid.id, competing_admin_id) is None
