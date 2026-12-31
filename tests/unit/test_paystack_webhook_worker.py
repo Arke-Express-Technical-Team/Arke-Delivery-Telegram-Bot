@@ -207,3 +207,73 @@ async def test_worker_persists_retry_for_verification_and_telegram_failures():
     assert repository.sent_notifications == []
     assert repository.retried_notifications
     assert repository.retried_notifications[0][0] == "notification-123"
+
+
+@pytest.mark.asyncio
+async def test_worker_delivers_customer_acceptance_notification_from_outbox():
+    payment_service = fake_payment_service()
+    repository = FakeWebhookRepository()
+    repository.events = []
+    repository.notifications = [
+        {
+            "id": "accepted-notification-123",
+            "notification_type": "delivery_accepted",
+            "telegram_chat_id": 123456789,
+            "delivery_request_id": "delivery-123",
+            "payment_event_id": None,
+        }
+    ]
+    bot = type("FakeBot", (), {"send_message": AsyncMock()})()
+    worker = PaystackWebhookWorker(
+        payment_service,  # type: ignore[arg-type]
+        FakePayments(),  # type: ignore[arg-type]
+        repository,  # type: ignore[arg-type]
+        bot,  # type: ignore[arg-type]
+    )
+
+    await worker.run_once()
+
+    payment_service.get_delivery_reference_code.assert_awaited_once_with("delivery-123")
+    bot.send_message.assert_awaited_once_with(
+        123456789,
+        "<b>Delivery request accepted</b>\n\n"
+        "Arke Express has accepted your delivery request <b>ARK-7K3F</b>.\n\n"
+        "Your delivery is now being arranged. We will notify you when it is underway.",
+        parse_mode="HTML",
+    )
+    assert repository.sent_notifications == ["accepted-notification-123"]
+    assert repository.retried_notifications == []
+
+
+@pytest.mark.asyncio
+async def test_worker_retries_customer_acceptance_notification_when_telegram_fails():
+    payment_service = fake_payment_service()
+    repository = FakeWebhookRepository()
+    repository.events = []
+    repository.notifications = [
+        {
+            "id": "accepted-notification-456",
+            "notification_type": "delivery_accepted",
+            "telegram_chat_id": 123456789,
+            "delivery_request_id": "delivery-123",
+            "payment_event_id": None,
+        }
+    ]
+    bot = type(
+        "FakeBot",
+        (),
+        {"send_message": AsyncMock(side_effect=RuntimeError("Telegram unavailable"))},
+    )()
+    worker = PaystackWebhookWorker(
+        payment_service,  # type: ignore[arg-type]
+        FakePayments(),  # type: ignore[arg-type]
+        repository,  # type: ignore[arg-type]
+        bot,  # type: ignore[arg-type]
+    )
+
+    await worker.run_once()
+
+    assert repository.sent_notifications == []
+    assert repository.retried_notifications
+    assert repository.retried_notifications[0][0] == "accepted-notification-456"
+    assert "Telegram unavailable" in repository.retried_notifications[0][1]

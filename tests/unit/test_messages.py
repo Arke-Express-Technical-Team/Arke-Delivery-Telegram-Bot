@@ -2,6 +2,7 @@
 
 from bot.messages import (
     ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE,
+    DELIVERY_ACCEPTED_MESSAGE_TEMPLATE,
     DROPOFF_BUTTON_LABEL_TEMPLATE,
     DROPOFF_PROMPT,
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
@@ -173,3 +174,16 @@ def test_admin_paid_request_notification_uses_real_line_breaks() -> None:
         "Delivery fee: NGN 800.00"
     )
     assert "\\n" not in message
+
+
+def test_delivery_accepted_message_matches_the_customer_notification_copy() -> None:
+    message = format_message(
+        DELIVERY_ACCEPTED_MESSAGE_TEMPLATE,
+        request_code="ARK-N8C8",
+    )
+
+    assert message == (
+        "<b>Delivery request accepted</b>\n\n"
+        "Arke Express has accepted your delivery request <b>ARK-N8C8</b>.\n\n"
+        "Your delivery is now being arranged. We will notify you when it is underway."
+    )
