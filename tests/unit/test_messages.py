@@ -165,11 +165,10 @@ def test_admin_paid_request_notification_uses_real_line_breaks() -> None:
     )
 
     assert message == (
-        "A delivery request has been paid and is awaiting review.\\n\\n"
-        "Delivery request: ARK-JTRJ\\n"
-        "Pickup location: John\\n"
-        "Drop-off location: Peter\\n"
+        "A delivery request has been paid and is awaiting review.\n\n"
+        "Delivery request: ARK-JTRJ\n"
+        "Pickup location: John\n"
+        "Drop-off location: Peter\n"
         "Delivery fee: NGN 800.00"
     )
-    assert "\\\\n" not in message
-
+    assert "\\n" not in message
