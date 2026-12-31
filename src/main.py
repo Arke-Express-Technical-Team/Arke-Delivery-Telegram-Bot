@@ -10,6 +10,7 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from bot.commands import register_bot_commands
+from bot.handlers.admin import router as admin_router
 from bot.handlers.delivery import router as delivery_router
 from bot.handlers.errors import router as error_router
 from bot.handlers.payment import router as payment_router
@@ -79,6 +80,7 @@ async def main() -> None:
     bot = Bot(token=settings.bot_token.get_secret_value())
     dispatcher = Dispatcher(storage=MemoryStorage())
     dispatcher.include_router(start_router)
+    dispatcher.include_router(admin_router)
     dispatcher.include_router(delivery_router)
     dispatcher.include_router(payment_router)
     dispatcher.include_router(error_router)
@@ -115,6 +117,7 @@ async def main() -> None:
         legacy_webhook_secret=paystack_secret_key,
         webhook_repository=webhook_repository,
     )
+    admin_telegram_user_ids = settings.authorized_admin_telegram_user_ids
     telegram_webhook_secret = settings.telegram_webhook_secret.get_secret_value()
     workflow_data = {
         "location_provider": location_provider,
@@ -122,7 +125,7 @@ async def main() -> None:
         "delivery_request_repository": delivery_request_repository,
         "payment_service": payment_service,
         "owner_telegram_username": settings.owner_telegram_username,
-        "admin_telegram_user_ids": settings.authorized_admin_telegram_user_ids,
+        "admin_telegram_user_ids": admin_telegram_user_ids,
     }
 
     http_app = create_http_app(
@@ -138,6 +141,7 @@ async def main() -> None:
         payment_repository,
         webhook_repository,
         bot,
+        admin_telegram_user_ids=admin_telegram_user_ids,
     )
     worker_task: asyncio.Task[None] | None = None
     try:

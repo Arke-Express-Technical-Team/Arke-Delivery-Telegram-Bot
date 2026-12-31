@@ -78,6 +78,7 @@ class SupabaseWebhookRepository:
         provider_transaction_id: str | None = None,
         payment_method: str | None = None,
         provider_metadata: dict[str, Any] | None = None,
+        admin_telegram_user_ids: tuple[int, ...] = (),
     ) -> dict[str, Any]:
         result = await self._rpc(
             "complete_paystack_webhook_event",
@@ -88,6 +89,7 @@ class SupabaseWebhookRepository:
                 "p_provider_transaction_id": provider_transaction_id,
                 "p_payment_method": payment_method,
                 "p_provider_metadata": provider_metadata or {},
+                "p_admin_telegram_user_ids": list(admin_telegram_user_ids),
             },
         )
         if not isinstance(result, dict):

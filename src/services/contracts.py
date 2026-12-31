@@ -1,12 +1,15 @@
 """Public module interfaces for independent feature implementation."""
+
 from datetime import datetime
 from typing import Any, Protocol
 
 from models.delivery import (
+    AdminDeliveryRequest,
     DeliveryRequest,
     DeliveryRequestStatus,
     Location,
     LocationCategory,
+    PaidDeliveryRequestPage,
     PaymentAttempt,
     PaymentEvent,
     PaymentMethod,
@@ -75,64 +78,51 @@ class PricingProvider(Protocol):
 
 
 class DeliveryRequestRepository(Protocol):
-    """Persistence contract used by the bot and future request-management features."""
+    """Persistence contract used by the bot and request-management features."""
 
     async def create(
         self,
         request: DeliveryRequest,
         *,
         idempotency_key: str | None = None,
-    ) -> SavedDeliveryRequest:
-        """Persist a request and return its internal UUID plus human-readable code."""
-        ...
-
-    async def get(self, request_id: str) -> DeliveryRequest | None:
-        """Return one request by ID, or None when it does not exist."""
-        ...
-
+    ) -> SavedDeliveryRequest: ...
+    async def get(self, request_id: str) -> DeliveryRequest | None: ...
     async def get_pending_for_customer(
-        self,
-        request_id: str,
-        customer_telegram_id: int,
-    ) -> DeliveryRequest | None:
-        """Return a pending request only when it belongs to the Telegram customer."""
-        ...
-
+        self, request_id: str, customer_telegram_id: int
+    ) -> DeliveryRequest | None: ...
     async def cancel_pending_for_customer(
-        self,
-        request_id: str,
-        customer_telegram_id: int,
-    ) -> DeliveryRequest | None:
-        """Atomically cancel an owned request only while it is pending payment."""
-        ...
-
+        self, request_id: str, customer_telegram_id: int
+    ) -> DeliveryRequest | None: ...
     async def get_latest_pending_for_customer(
-        self,
-        customer_telegram_id: int,
-    ) -> tuple[str, DeliveryRequest] | None:
-        """Return the latest pending request ID and request for one Telegram customer."""
+        self, customer_telegram_id: int
+    ) -> tuple[str, DeliveryRequest] | None: ...
+    async def list_paid_for_review(
+        self, *, limit: int, offset: int
+    ) -> PaidDeliveryRequestPage:
+        """Return only paid requests that have a successful payment attempt."""
         ...
+    async def get_paid_for_review(self, request_id: str) -> AdminDeliveryRequest | None:
+        """Retrieve one request only while it remains eligible for review."""
+        ...
+    async def accept_paid_request(
+        self, request_id: str, admin_telegram_user_id: int
+    ) -> AdminDeliveryRequest | None:
+        """Atomically accept a paid request.
 
-    async def update_status(
-        self,
-        request_id: str,
-        status: DeliveryRequestStatus,
-    ) -> DeliveryRequest | None:
-        """Update a request's lifecycle status; return None when no row exists."""
+        A retry from the same winning admin returns the existing acceptance;
+        a different admin receives None and cannot replace the original actor.
+        """
         ...
+    async def update_status(
+        self, request_id: str, status: DeliveryRequestStatus
+    ) -> DeliveryRequest | None: ...
 
 
 class PaymentRepository(Protocol):
     """Persistence contract for independent payment attempts and processed events."""
 
-    async def create(self, attempt: PaymentAttempt) -> str:
-        """Persist an attempt and return its database identifier."""
-        ...
-
-    async def get_by_reference(self, provider_reference: str) -> PaymentAttempt | None:
-        """Retrieve an attempt by its unique provider reference."""
-        ...
-
+    async def create(self, attempt: PaymentAttempt) -> str: ...
+    async def get_by_reference(self, provider_reference: str) -> PaymentAttempt | None: ...
     async def update_status(
         self,
         provider_reference: str,
@@ -143,10 +133,5 @@ class PaymentRepository(Protocol):
         provider_metadata: dict[str, Any] | None = None,
         checkout_url: str | None = None,
         paid_at: datetime | None = None,
-    ) -> PaymentAttempt | None:
-        """Update one attempt; return None when its reference does not exist."""
-        ...
-
-    async def record_processed_event(self, event: PaymentEvent) -> str:
-        """Persist a processed provider event and return its database identifier."""
-        ...
+    ) -> PaymentAttempt | None: ...
+    async def record_processed_event(self, event: PaymentEvent) -> str: ...

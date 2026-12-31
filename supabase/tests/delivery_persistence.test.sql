@@ -131,8 +131,8 @@ select has_function(
 select has_function(
     'public',
     'complete_paystack_webhook_event',
-    array['uuid', 'text', 'boolean', 'text', 'text', 'jsonb'],
-    'atomic payment and delivery completion has a database RPC'
+    array['uuid', 'text', 'boolean', 'text', 'text', 'jsonb', 'bigint[]'],
+    'atomic payment, delivery, and admin-notification completion has a database RPC'
 );
 
 insert into public.delivery_requests (

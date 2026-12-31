@@ -1,17 +1,16 @@
 """Authorization filter for Telegram admin-only handlers."""
 
 from aiogram.filters import BaseFilter
-from aiogram.types import Message
+from aiogram.types import CallbackQuery, Message
 
 
 class AdminFilter(BaseFilter):
-    """Match messages sent by Telegram accounts on the configured admin allowlist."""
+    """Match Telegram updates from configured admins, using numeric IDs only."""
 
     async def __call__(
         self,
-        message: Message,
+        event: Message | CallbackQuery,
         admin_telegram_user_ids: frozenset[int] = frozenset(),
     ) -> bool:
-        """Authorize by Telegram's numeric user ID, never by username."""
-        user = message.from_user
+        user = event.from_user
         return user is not None and user.id in admin_telegram_user_ids

@@ -1,4 +1,5 @@
 """Framework-independent shared delivery and payment models."""
+
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -23,7 +24,6 @@ class DeliveryRequestStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
-# Backwards-compatible name retained for existing delivery-domain consumers.
 RequestStatus = DeliveryRequestStatus
 
 
@@ -76,17 +76,37 @@ class DeliveryRequest:
 
 
 @dataclass(frozen=True, slots=True)
-class SavedDeliveryRequest:
-    """Both identifiers returned when a delivery request is first persisted."""
+class AdminDeliveryRequest:
+    """Persisted request details exposed only to authorized operations handlers."""
 
+    id: str
+    reference_code: str
+    customer_telegram_id: int
+    customer_telegram_username: str | None
+    pickup: Location
+    dropoff: Location
+    price: PricingResult
+    status: DeliveryRequestStatus
+    payment_status: PaymentStatus
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class PaidDeliveryRequestPage:
+    """One bounded page and the total number of paid requests awaiting review."""
+
+    requests: tuple[AdminDeliveryRequest, ...]
+    total: int
+
+
+@dataclass(frozen=True, slots=True)
+class SavedDeliveryRequest:
     id: str
     reference_code: str
 
 
 @dataclass(frozen=True, slots=True)
 class PaymentAttempt:
-    """One provider checkout attempt associated with a delivery request."""
-
     delivery_request_id: str
     provider_reference: str
     amount: Decimal
@@ -105,8 +125,6 @@ class PaymentAttempt:
 
 @dataclass(frozen=True, slots=True)
 class PaymentEvent:
-    """A provider event that has been processed and is ready for audit persistence."""
-
     event_type: str
     payload: dict[str, Any]
     provider_event_id: str | None = None

@@ -5,7 +5,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from models.delivery import PaymentAttempt
+from models.delivery import (
+    DeliveryRequest,
+    Location,
+    PaymentAttempt,
+    PricingResult,
+)
 from services.paystack_webhook_worker import PaystackWebhookWorker
 
 
@@ -65,9 +70,8 @@ class FakeWebhookRepository:
         self.retried_notifications.append((notification_id, error))
 
 
-@pytest.mark.asyncio
-async def test_worker_verifies_payment_completes_event_and_delivers_outbox():
-    payment_service = type(
+def fake_payment_service():
+    return type(
         "FakePaymentService",
         (),
         {
@@ -79,9 +83,23 @@ async def test_worker_verifies_payment_completes_event_and_delivers_outbox():
                     "reference": "arke-reference",
                 }
             ),
-            "get_delivery_reference_code": AsyncMock(return_value="ARK-7K3F")
+            "get_delivery_reference_code": AsyncMock(return_value="ARK-7K3F"),
+            "get_delivery_request_for_notification": AsyncMock(
+                return_value=DeliveryRequest(
+                    pickup=Location("peter", "Peter"),
+                    dropoff=Location("lydia", "Lydia"),
+                    price=PricingResult(Decimal("850.00"), "NGN"),
+                    customer_telegram_id=123456789,
+                    reference_code="ARK-7K3F",
+                )
+            ),
         },
     )()
+
+
+@pytest.mark.asyncio
+async def test_worker_verifies_payment_completes_event_and_delivers_customer_outbox():
+    payment_service = fake_payment_service()
     repository = FakeWebhookRepository()
     bot = type("FakeBot", (), {"send_message": AsyncMock()})()
     worker = PaystackWebhookWorker(
@@ -102,6 +120,7 @@ async def test_worker_verifies_payment_completes_event_and_delivers_outbox():
             "provider_transaction_id": "987654",
             "payment_method": "bank_transfer",
             "provider_metadata": {"channel": "bank"},
+            "admin_telegram_user_ids": (),
         }
     ]
     bot.send_message.assert_awaited_once()
@@ -109,6 +128,49 @@ async def test_worker_verifies_payment_completes_event_and_delivers_outbox():
     assert "ARK-7K3F" in bot.send_message.await_args.args[1]
     assert "delivery-123" not in bot.send_message.await_args.args[1]
     assert repository.sent_notifications == ["notification-123"]
+
+
+@pytest.mark.asyncio
+async def test_worker_enqueues_admin_recipient_ids_and_sends_review_button():
+    payment_service = fake_payment_service()
+    repository = FakeWebhookRepository()
+    repository.notifications = [
+        {
+            "id": "admin-notification-123",
+            "notification_type": "admin_paid_request",
+            "telegram_chat_id": 987654321,
+            "delivery_request_id": "delivery-123",
+        }
+    ]
+    bot = type("FakeBot", (), {"send_message": AsyncMock()})()
+    worker = PaystackWebhookWorker(
+        payment_service,  # type: ignore[arg-type]
+        FakePayments(),  # type: ignore[arg-type]
+        repository,  # type: ignore[arg-type]
+        bot,  # type: ignore[arg-type]
+        admin_telegram_user_ids=frozenset({987654321, 123456789}),
+    )
+
+    await worker.run_once()
+
+    assert repository.completed[0]["admin_telegram_user_ids"] == (
+        123456789,
+        987654321,
+    )
+    bot.send_message.assert_awaited_once()
+    assert bot.send_message.await_args.args[0] == 987654321
+    admin_message = bot.send_message.await_args.args[1]
+    assert "paid" in admin_message
+    assert "Peter" in admin_message
+    assert "Lydia" in admin_message
+    assert "NGN 850.00" in admin_message
+    payment_service.get_delivery_request_for_notification.assert_awaited_once_with(
+        "delivery-123"
+    )
+    markup = bot.send_message.await_args.kwargs["reply_markup"]
+    assert markup.inline_keyboard[0][0].text == "View request"
+    assert markup.inline_keyboard[0][0].callback_data == "admin:view:delivery-123"
+    assert repository.sent_notifications == ["admin-notification-123"]
 
 
 @pytest.mark.asyncio
@@ -134,6 +196,7 @@ async def test_worker_persists_retry_for_verification_and_telegram_failures():
         FakePayments(),  # type: ignore[arg-type]
         repository,  # type: ignore[arg-type]
         bot,  # type: ignore[arg-type]
+        admin_telegram_user_ids=frozenset({123456789}),
     )
 
     await worker.run_once()

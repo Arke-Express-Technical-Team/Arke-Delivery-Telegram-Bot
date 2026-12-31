@@ -15,6 +15,7 @@ from urllib.parse import quote, urlsplit
 import aiohttp
 
 from models.delivery import (
+    DeliveryRequest,
     DeliveryRequestStatus,
     PaymentAttempt,
     PaymentStatus,
@@ -192,6 +193,23 @@ class PaystackPaymentService:
                 "The delivery request has no human-readable reference."
             )
         return delivery.reference_code
+
+    async def get_delivery_request_for_notification(
+        self,
+        delivery_request_id: str,
+    ) -> DeliveryRequest:
+        """Load persisted delivery details for a paid-request admin notification."""
+        try:
+            delivery = await self._deliveries.get(delivery_request_id)
+        except DeliveryRequestRepositoryError as exc:
+            raise PaystackServiceError(
+                "The delivery request details could not be loaded for notification."
+            ) from exc
+        if delivery is None or not delivery.reference_code:
+            raise PaystackServiceError(
+                "The delivery request details are unavailable for notification."
+            )
+        return delivery
 
     @property
     def webhook_is_configured(self) -> bool:
