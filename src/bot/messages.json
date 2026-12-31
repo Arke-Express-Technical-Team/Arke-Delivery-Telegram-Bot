@@ -10,7 +10,7 @@
   "admin_access_denied_message": "You are not authorized to access administrator tools.",
   "admin_unknown_action_message": "This administrator action is no longer available. Refresh the dashboard and try again.",
   "admin_accepted_message": "Delivery request {request_code} has been accepted.",
-  "admin_paid_request_notification_message": "A delivery request has been paid and is awaiting review.\\n\\nDelivery request: {request_code}\\nPickup location: {pickup_name}\\nDrop-off location: {dropoff_name}\\nDelivery fee: {delivery_fee}",
+  "admin_paid_request_notification_message": "A delivery request has been paid and is awaiting review.\n\nDelivery request: {request_code}\nPickup location: {pickup_name}\nDrop-off location: {dropoff_name}\nDelivery fee: {delivery_fee}",
   "admin_customer_username_missing_label": "Not provided",
   "admin_payment_success_label": "Successful",
   "admin_accept_request_button_label": "Accept request",
