@@ -63,7 +63,7 @@ Implement public contracts in shared-contracts.md. Do not import another feature
 
 ## Decisions still pending stakeholder confirmation
 
-Routes without a configured price remain unavailable, and pickup and drop-off must always be different locations even where the category pricing fallback would otherwise return a fee. The request lifecycle and repository status-update operation are now defined; the admin workflow, authorization rules, and customer notifications for managing those statuses remain separate work requiring business approval. Automatic owner notification or request handoff after a normal request also remains out of scope.
+Routes without a configured price remain unavailable, and pickup and drop-off must always be different locations even where the category pricing fallback would otherwise return a fee. The request lifecycle is defined. Paid-request review and the conditional `paid → accepted` transition, including administrator authorization and customer acceptance notifications, are implemented and documented in `docs/admin-access.md`. Later delivery transitions such as `accepted → in_progress` remain separate work. Automatic owner notification or request handoff after a normal request also remains out of scope.
 
 ## Delivery Request Persistence
 

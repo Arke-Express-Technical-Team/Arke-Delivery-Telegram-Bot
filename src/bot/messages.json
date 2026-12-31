@@ -51,6 +51,7 @@
   "payment_request_not_resumable_message": "This delivery request is no longer awaiting payment or does not belong to your account. Use /start to check your pending requests.",
   "payment_checkout_message": "Your Paystack checkout is ready.\n\nDelivery request: {request_code}\nPickup location: {pickup_name}\nDrop-off location: {dropoff_name}\nDelivery fee: {delivery_fee}\nPayment status: {payment_status}\n\nTap Pay Securely with Paystack to continue. Choose card or bank transfer on the secure checkout page. Return to this Telegram chat after payment; we will confirm it here.",
   "payment_success_message": "Paystack has confirmed payment for delivery request {request_code}. Your request is now marked as paid and is awaiting Arke Express review.",
+  "delivery_accepted_message": "<b>Delivery request accepted</b>\n\nArke Express has accepted your delivery request <b>{request_code}</b>.\n\nYour delivery is now being arranged. We will notify you when it is underway.",
   "payment_pay_now_button_label": "Pay now",
   "payment_cancel_request_button_label": "Cancel request",
   "payment_email_prompt_message": "Send the email address you want to use for your Paystack checkout.\n\n<b>Delivery request:</b> {request_code}\n<b>Pickup location:</b> {pickup_name}\n<b>Drop-off location:</b> {dropoff_name}\n<b>Delivery fee:</b> {delivery_fee}\n<b>Payment status:</b> {payment_status}",

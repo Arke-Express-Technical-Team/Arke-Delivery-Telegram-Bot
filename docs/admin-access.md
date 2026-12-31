@@ -33,8 +33,14 @@ No administrator notification is queued for request creation, checkout initializ
 
 Both customer and administrator messages use the durable outbox worker, including its retry and lease handling. Telegram delivery is at-least-once: a process crash after Telegram accepts a notification but before the database records it as sent can cause a repeat.
 
+## Customer acceptance notifications
+
+When an administrator accepts a paid request, the database transaction changes the request from `paid` to `accepted`, records `accepted_by_telegram_id` and `accepted_at`, and queues one `delivery_accepted` notification for the customer. The outbox worker sends the configured Telegram message and uses the existing lease, retry, and delivery tracking behavior.
+
+The notification is queued only for the administrator who wins the conditional status update. Repeated clicks by that same administrator are idempotent and do not add another notification; a competing administrator cannot change the accepted request or enqueue a second message. As with the existing outbox, delivery is at-least-once if Telegram accepts a message but the worker crashes before recording it as sent.
+
 ## Migrations and deployment
 
-The new migration is `supabase/migrations/20261231100000_paid_request_admin_review.sql`. Apply it to the local Supabase stack with `supabase db reset`, then run `supabase test db`.
+The admin-review migration is `supabase/migrations/20261231100000_paid_request_admin_review.sql`; the customer-acceptance notification migration is `supabase/migrations/20261231104100_delivery_acceptance_notification.sql`. Apply both by running `supabase db reset` locally, then `supabase test db`.
 
 Production migration application remains a separately approved operation. Apply the migration to the stakeholder-owned Supabase project before deploying the application branch that calls the new RPCs. Keep `SUPABASE_SERVICE_ROLE_KEY`, Paystack secrets, and the admin ID allowlist server-side; do not expose them to Telegram clients or browser code.

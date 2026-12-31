@@ -113,6 +113,7 @@ PAYMENT_RETRY_PROMPT_MESSAGE = _MESSAGES["payment_retry_prompt_message"]
 PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE = _MESSAGES["payment_request_not_resumable_message"]
 PAYMENT_CHECKOUT_MESSAGE = _MESSAGES["payment_checkout_message"]
 PAYMENT_SUCCESS_MESSAGE = _MESSAGES["payment_success_message"]
+DELIVERY_ACCEPTED_MESSAGE_TEMPLATE = _MESSAGES["delivery_accepted_message"]
 
 
 def format_dropoff_prompt(pickup_name: str) -> str:

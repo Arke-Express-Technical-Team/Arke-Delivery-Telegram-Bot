@@ -1,6 +1,6 @@
 begin;
 
-select plan(29);
+select plan(33);
 
 -- Verify repeated acceptance and competing-admin attempts are non-destructive.
 
@@ -167,6 +167,30 @@ select is(
     'paid request can be accepted'
 );
 select is(
+    (select count(*)::integer
+     from public.payment_notification_outbox
+     where delivery_request_id = 'd3100000-0000-4000-8000-000000000031'
+       and notification_type = 'delivery_accepted'),
+    1,
+    'acceptance queues one customer notification in the same transaction'
+);
+select is(
+    (select telegram_chat_id
+     from public.payment_notification_outbox
+     where delivery_request_id = 'd3100000-0000-4000-8000-000000000031'
+       and notification_type = 'delivery_accepted'),
+    778831::bigint,
+    'acceptance notification is addressed to the delivery customer'
+);
+select is(
+    (select payment_event_id
+     from public.payment_notification_outbox
+     where delivery_request_id = 'd3100000-0000-4000-8000-000000000031'
+       and notification_type = 'delivery_accepted'),
+    null::uuid,
+    'acceptance notification is not tied to a Paystack event'
+);
+select is(
     (select accepted_by_telegram_id
      from public.delivery_requests
      where id = 'd3100000-0000-4000-8000-000000000031'),
@@ -191,6 +215,14 @@ select is(
     )->>'status'),
     'accepted',
     'the winning administrator can retry acceptance idempotently'
+);
+select is(
+    (select count(*)::integer
+     from public.payment_notification_outbox
+     where delivery_request_id = 'd3100000-0000-4000-8000-000000000031'
+       and notification_type = 'delivery_accepted'),
+    1,
+    'same-admin retries do not enqueue duplicate customer notifications'
 );
 select is(
     public.accept_paid_delivery_request(

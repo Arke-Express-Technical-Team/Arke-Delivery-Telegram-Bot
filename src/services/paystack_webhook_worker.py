@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from html import escape
 from typing import Any
 
 from aiogram import Bot
@@ -9,6 +10,7 @@ from aiogram import Bot
 from bot.keyboards.admin import build_admin_notification_keyboard
 from bot.messages import (
     ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE,
+    DELIVERY_ACCEPTED_MESSAGE_TEMPLATE,
     PAYMENT_SUCCESS_MESSAGE,
 )
 from models.delivery import PaymentMethod
@@ -133,6 +135,17 @@ class PaystackWebhookWorker:
                     ),
                     reply_markup=build_admin_notification_keyboard(request_id),
                 )
+            elif notification_type == "delivery_accepted":
+                request_code = await self._payment_service.get_delivery_reference_code(
+                    request_id
+                )
+                await self._bot.send_message(
+                    chat_id,
+                    DELIVERY_ACCEPTED_MESSAGE_TEMPLATE.format(
+                        request_code=escape(request_code)
+                    ),
+                    parse_mode="HTML",
+                )
             elif notification_type == "payment_success":
                 request_code = await self._payment_service.get_delivery_reference_code(
                     request_id
@@ -146,5 +159,5 @@ class PaystackWebhookWorker:
 
             await self._webhooks.mark_notification_sent(notification_id)
         except Exception as exc:
-            logger.exception("Could not deliver payment notification %s", notification_id)
+            logger.exception("Could not deliver Telegram notification %s", notification_id)
             await self._webhooks.retry_notification(notification_id, str(exc))
