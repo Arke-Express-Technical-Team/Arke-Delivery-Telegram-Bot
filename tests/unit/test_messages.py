@@ -155,6 +155,7 @@ def test_payment_unavailable_contact_draft_is_well_formatted_and_includes_reques
         "Thank you."
     )
 
+
 def test_admin_paid_request_notification_uses_real_line_breaks() -> None:
     message = format_message(
         ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE,
