@@ -73,7 +73,7 @@ Use awaiting_customer_confirmation as the proposed new status name. Assignment s
 
 ## Decisions to make during implementation
 
-- Confirm whether assignment means immediate dispatch or whether a separate courier acceptance step is needed.
+- Confirm whether assignment means immediate dispatch or whether a separate courier acceptance step is needed.-Answer courier assignment means immediate dispatch
 - Choose reminder timing and the staff escalation window for unconfirmed deliveries.
 - Agree on cancellation and refund handling for each stage.
 - Define the business-day cutoff for reporting and whether founder access includes all admin actions by default.
