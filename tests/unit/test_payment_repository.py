@@ -97,6 +97,53 @@ async def test_update_status_changes_payment_without_changing_delivery_lifecycle
 
 
 @pytest.mark.asyncio
+async def test_mark_pending_terminal_closes_only_attempts_still_pending(repository, attempt):
+    await repository.create(attempt)
+
+    closed = await repository.mark_pending_terminal(
+        attempt.provider_reference,
+        PaymentStatus.FAILED,
+    )
+
+    assert closed is not None
+    assert closed.status is PaymentStatus.FAILED
+    assert (
+        await repository.mark_pending_terminal(
+            attempt.provider_reference,
+            PaymentStatus.ABANDONED,
+        )
+        is None
+    )
+
+
+@pytest.mark.asyncio
+async def test_mark_pending_terminal_does_not_overwrite_success(repository, attempt):
+    await repository.create(attempt)
+    await repository.update_status(attempt.provider_reference, PaymentStatus.SUCCESS)
+
+    closed = await repository.mark_pending_terminal(
+        attempt.provider_reference,
+        PaymentStatus.FAILED,
+    )
+
+    stored = await repository.get_by_reference(attempt.provider_reference)
+    assert closed is None
+    assert stored is not None
+    assert stored.status is PaymentStatus.SUCCESS
+
+
+@pytest.mark.asyncio
+async def test_mark_pending_terminal_rejects_non_terminal_status(repository, attempt):
+    await repository.create(attempt)
+
+    with pytest.raises(PaymentStatusUpdateError, match="Only failed or abandoned"):
+        await repository.mark_pending_terminal(
+            attempt.provider_reference,
+            PaymentStatus.SUCCESS,
+        )
+
+
+@pytest.mark.asyncio
 async def test_update_status_returns_none_for_unknown_reference(repository):
     assert (
         await repository.update_status("missing-reference", PaymentStatus.FAILED)
