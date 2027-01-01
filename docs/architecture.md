@@ -67,7 +67,7 @@ Routes without a configured price remain unavailable, and pickup and drop-off mu
 
 Customer-facing active deliveries, request details and completed/cancelled history use customer-scoped repository methods. The customer detail projection omits Telegram identity fields and assigned courier IDs. Repeat requests are repriced through the current LocationProvider and DeliveryService data before the customer reviews and confirms a new request.
 
-Phase 1 stores courier assignment data only. Courier ID configuration, the courier role, menus, assignment actions, dispatch notifications, delivery-report actions and customer receipt confirmation controls are intentionally deferred to Phase 2. Automatic owner notification or request handoff after initial request creation also remains out of scope.
+Phase 1 established the courier assignment columns and lifecycle prerequisites. Phase 2 implements courier configuration, numeric-ID authorization, admin dispatch queues, assignment/reassignment, courier active/history queues, courier delivery reporting, customer receipt confirmation and operational exception reporting. These capabilities are implemented through shared repository contracts and server-side Supabase RPCs. Assignment immediately starts the delivery (`accepted → in_progress`); handoff moves it to `awaiting_customer_confirmation`; customer receipt confirmation moves it to `completed`. Reassignment keeps the request in progress and requires the previously assigned courier ID to match. Automatic owner notification or request handoff after initial request creation remains out of scope.
 
 ## Delivery Request Persistence
 
@@ -107,3 +107,14 @@ The application runs one aiohttp server for three endpoints: GET /healthz, POST 
 The `customer_deliveries` router handles the My deliveries entry point, paginated active requests and history, ownership-checked request details, support links and repeat-request preparation. It calls only the shared `DeliveryRequestRepository`, `LocationProvider` and `DeliveryService` contracts. The repository enforces Telegram customer ownership and returns a customer-safe projection; handlers do not query Supabase directly.
 
 The customer detail view uses the persisted lifecycle and payment status with individual milestone timestamps. A repeat action resolves the saved location IDs against the current approved catalogue and recalculates the price through DeliveryService; it does not clone an old price or directly create another request.
+
+
+## Phase 2 dispatch and courier fulfillment
+
+The courier role uses `COURIER_TELEGRAM_USER_IDS`, matching the existing numeric admin allowlist convention. `CourierFilter` authorizes the courier router by Telegram numeric ID. The composition root injects both role allowlists; no role names or permissions are inferred from Telegram usernames.
+
+The `admin_dispatch`, `courier`, and `customer_delivery_actions` routers own the admin dispatch UI, courier work queue, and customer handoff actions respectively. Message content is configured in `bot/messages.json`; reusable keyboard construction stays in `bot/keyboards`. FSM state is used only to collect reassignment and exception reasons; database state is authoritative.
+
+The `DeliveryRequestRepository` contract exposes admin dispatch pages, courier-safe pages/details, assignment, reassignment, delivery reporting, customer confirmation and exception reporting. Both in-memory and Supabase adapters implement the contract. Production operations use security-definer RPCs restricted to `service_role`; ownership/assignment checks occur in PostgreSQL, not only in Telegram handlers. Courier projections deliberately omit customer Telegram identifiers.
+
+Migration `20270101005000_phase_2_courier_dispatch.sql` adds `delivery_operation_events`, event-linked notification payloads, dispatch indexes and transactional RPCs. Each lifecycle action writes its event and notification-outbox rows in the same transaction. Telegram messages are sent by the existing `PaystackWebhookWorker` outbox loop, which retains the existing lease/retry semantics. Courier and customer issue reports are recorded for admin follow-up; resolution and escalation are Phase 3.

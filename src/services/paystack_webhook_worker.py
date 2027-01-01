@@ -8,9 +8,21 @@ from typing import Any
 from aiogram import Bot
 
 from bot.keyboards.admin import build_admin_notification_keyboard
+from bot.keyboards.admin_dispatch import build_admin_dispatch_notification_keyboard
+from bot.keyboards.courier import build_courier_notification_keyboard
+from bot.keyboards.customer_deliveries import build_customer_delivery_confirmation_keyboard
 from bot.messages import (
     ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE,
+    COURIER_ASSIGNED_NOTIFICATION,
+    COURIER_REASSIGNED_PREVIOUS,
+    COURIER_REPORTED_CUSTOMER,
+    COURIER_UNABLE_ADMIN,
+    CUSTOMER_DELIVERY_DISPATCHED,
+    CUSTOMER_DELIVERY_PROBLEM_ADMIN,
     DELIVERY_ACCEPTED_MESSAGE_TEMPLATE,
+    DELIVERY_COMPLETED_ADMIN,
+    DELIVERY_COMPLETED_COURIER,
+    DELIVERY_COMPLETED_CUSTOMER,
     PAYMENT_SUCCESS_MESSAGE,
 )
 from models.delivery import PaymentMethod
@@ -154,6 +166,107 @@ class PaystackWebhookWorker:
                     chat_id,
                     PAYMENT_SUCCESS_MESSAGE.format(request_code=request_code),
                 )
+            elif notification_type in {
+                "delivery_dispatched_customer",
+                "delivery_assigned_courier",
+                "delivery_reassigned_courier",
+                "delivery_reported_customer",
+                "delivery_completed_customer",
+                "delivery_completed_courier",
+                "delivery_completed_admin",
+                "courier_unable_to_deliver_admin",
+                "customer_delivery_problem_admin",
+            }:
+                delivery = await self._payment_service.get_delivery_request_for_notification(
+                    request_id
+                )
+                request_code = escape(delivery.reference_code or request_id)
+                payload = notification.get("notification_payload")
+                payload = payload if isinstance(payload, dict) else {}
+                if notification_type == "delivery_dispatched_customer":
+                    await self._bot.send_message(
+                        chat_id,
+                        CUSTOMER_DELIVERY_DISPATCHED.format(request_code=request_code),
+                        parse_mode="HTML",
+                    )
+                elif notification_type == "delivery_assigned_courier":
+                    await self._bot.send_message(
+                        chat_id,
+                        COURIER_ASSIGNED_NOTIFICATION.format(
+                            request_code=request_code,
+                            pickup_name=escape(delivery.pickup.name),
+                            dropoff_name=escape(delivery.dropoff.name),
+                            currency=escape(delivery.price.currency),
+                            amount=delivery.price.amount,
+                        ),
+                        reply_markup=build_courier_notification_keyboard(),
+                        parse_mode="HTML",
+                    )
+                elif notification_type == "delivery_reassigned_courier":
+                    is_previous = payload.get("role") == "previous"
+                    await self._bot.send_message(
+                        chat_id,
+                        (
+                            COURIER_REASSIGNED_PREVIOUS.format(request_code=request_code)
+                            if is_previous
+                            else COURIER_ASSIGNED_NOTIFICATION.format(
+                                request_code=request_code,
+                                pickup_name=escape(delivery.pickup.name),
+                                dropoff_name=escape(delivery.dropoff.name),
+                                currency=escape(delivery.price.currency),
+                                amount=delivery.price.amount,
+                            )
+                        ),
+                        reply_markup=(
+                            None if is_previous else build_courier_notification_keyboard()
+                        ),
+                        parse_mode="HTML" if not is_previous else None,
+                    )
+                elif notification_type == "delivery_reported_customer":
+                    await self._bot.send_message(
+                        chat_id,
+                        COURIER_REPORTED_CUSTOMER.format(request_code=request_code),
+                        reply_markup=build_customer_delivery_confirmation_keyboard(request_id),
+                        parse_mode="HTML",
+                    )
+                elif notification_type == "delivery_completed_customer":
+                    await self._bot.send_message(
+                        chat_id,
+                        DELIVERY_COMPLETED_CUSTOMER.format(request_code=request_code),
+                        parse_mode="HTML",
+                    )
+                elif notification_type == "delivery_completed_courier":
+                    await self._bot.send_message(
+                        chat_id,
+                        DELIVERY_COMPLETED_COURIER.format(request_code=request_code),
+                    )
+                elif notification_type == "delivery_completed_admin":
+                    await self._bot.send_message(
+                        chat_id,
+                        DELIVERY_COMPLETED_ADMIN.format(request_code=request_code),
+                    )
+                elif notification_type == "courier_unable_to_deliver_admin":
+                    await self._bot.send_message(
+                        chat_id,
+                        COURIER_UNABLE_ADMIN.format(
+                            request_code=request_code,
+                            courier_id=payload.get("courier_id", "Not available"),
+                            reason=escape(str(payload.get("reason", "No reason supplied"))),
+                        ),
+                        reply_markup=build_admin_dispatch_notification_keyboard(request_id),
+                        parse_mode="HTML",
+                    )
+                elif notification_type == "customer_delivery_problem_admin":
+                    await self._bot.send_message(
+                        chat_id,
+                        CUSTOMER_DELIVERY_PROBLEM_ADMIN.format(
+                            request_code=request_code,
+                            customer_id=delivery.customer_telegram_id or "Not available",
+                            reason=escape(str(payload.get("reason", "No reason supplied"))),
+                        ),
+                        reply_markup=build_admin_dispatch_notification_keyboard(request_id),
+                        parse_mode="HTML",
+                    )
             else:
                 raise ValueError("The notification type is not supported.")
 

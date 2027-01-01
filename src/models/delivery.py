@@ -149,6 +149,45 @@ class AdminDeliveryRequest:
     status: DeliveryRequestStatus
     payment_status: PaymentStatus
     created_at: datetime
+    accepted_at: datetime | None = None
+    assigned_courier_telegram_id: int | None = None
+    assigned_at: datetime | None = None
+    in_progress_at: datetime | None = None
+    delivery_reported_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AdminDeliveryRequestPage:
+    """One bounded page of administrator-visible dispatch requests."""
+
+    requests: tuple[AdminDeliveryRequest, ...]
+    total: int
+
+
+@dataclass(frozen=True, slots=True)
+class CourierDeliveryRequest:
+    """Courier-safe projection; it deliberately excludes customer identity fields."""
+
+    id: str
+    reference_code: str
+    pickup: Location
+    dropoff: Location
+    price: PricingResult
+    status: DeliveryRequestStatus
+    created_at: datetime
+    assigned_at: datetime | None = None
+    in_progress_at: datetime | None = None
+    delivery_reported_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CourierDeliveryRequestPage:
+    """One bounded page of one courier's assigned work or completed history."""
+
+    requests: tuple[CourierDeliveryRequest, ...]
+    total: int
 
 
 @dataclass(frozen=True, slots=True)

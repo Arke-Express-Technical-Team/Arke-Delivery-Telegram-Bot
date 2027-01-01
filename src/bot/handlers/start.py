@@ -8,9 +8,11 @@ from aiogram.types import Message
 
 from bot.commands import START_COMMAND
 from bot.filters.admin import AdminFilter
+from bot.filters.courier import CourierFilter
 from bot.handlers.admin import build_admin_dashboard
+from bot.keyboards.courier import build_courier_start_keyboard
 from bot.keyboards.delivery import build_start_keyboard
-from bot.messages import ADMIN_DASHBOARD_UNAVAILABLE_MESSAGE, WELCOME_MESSAGE
+from bot.messages import ADMIN_DASHBOARD_UNAVAILABLE_MESSAGE, COURIER_WELCOME, WELCOME_MESSAGE
 from services.contracts import DeliveryRequestRepository
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,16 @@ async def admin_start_handler(
         await message.answer(ADMIN_DASHBOARD_UNAVAILABLE_MESSAGE)
         return
     await message.answer(dashboard_text, reply_markup=keyboard, parse_mode="HTML")
+
+
+@router.message(Command(START_COMMAND), CourierFilter())
+async def courier_start_handler(message: Message) -> None:
+    """Open the courier work queue for an allowlisted courier."""
+    await message.answer(
+        COURIER_WELCOME,
+        reply_markup=build_courier_start_keyboard(),
+        parse_mode="HTML",
+    )
 
 
 @router.message(Command(START_COMMAND))

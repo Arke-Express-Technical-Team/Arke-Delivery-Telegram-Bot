@@ -72,6 +72,23 @@ def build_customer_delivery_list_keyboard(
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
+def build_customer_delivery_confirmation_keyboard(request_id: str) -> InlineKeyboardMarkup:
+    """Offer receipt confirmation and problem reporting after courier handoff."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=messages.CUSTOMER_CONFIRM_RECEIPT_BUTTON_LABEL,
+                    callback_data=f"deliveries:confirm:{request_id}",
+                ),
+                InlineKeyboardButton(
+                    text=messages.CUSTOMER_REPORT_PROBLEM_BUTTON_LABEL,
+                    callback_data=f"deliveries:problem:{request_id}",
+                ),
+            ]
+        ]
+    )
+
 
 def build_customer_delivery_detail_keyboard(
     request: CustomerDeliveryRequest,
@@ -96,6 +113,19 @@ def build_customer_delivery_detail_keyboard(
                     text=messages.CUSTOMER_DELIVERY_RESUME_PAYMENT_BUTTON_LABEL,
                     callback_data=f"payment:resume:{request.id}",
                 )
+            ]
+        )
+    if request.status is DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=messages.CUSTOMER_CONFIRM_RECEIPT_BUTTON_LABEL,
+                    callback_data=f"deliveries:confirm:{request.id}",
+                ),
+                InlineKeyboardButton(
+                    text=messages.CUSTOMER_REPORT_PROBLEM_BUTTON_LABEL,
+                    callback_data=f"deliveries:problem:{request.id}",
+                ),
             ]
         )
     if request.status in {

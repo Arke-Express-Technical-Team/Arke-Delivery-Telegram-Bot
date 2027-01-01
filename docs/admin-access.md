@@ -39,6 +39,24 @@ When an administrator accepts a paid request, the database transaction changes t
 
 The notification is queued only for the administrator who wins the conditional status update. Repeated clicks by that same administrator are idempotent and do not add another notification; a competing administrator cannot change the accepted request or enqueue a second message. As with the existing outbox, delivery is at-least-once if Telegram accepts a message but the worker crashes before recording it as sent.
 
+## Courier access and dispatch
+
+Configure courier roles with the server-side numeric allowlist:
+
+```dotenv
+COURIER_TELEGRAM_USER_IDS=555666777,888999000
+```
+
+Whitespace is accepted and duplicate IDs are removed. Every value must be a positive numeric Telegram ID. An empty value disables courier access. Authorization uses `from_user.id`; usernames are not used for role checks. The reusable `CourierFilter` protects courier callbacks and entry points. A courier should open the bot and send `/start` before an administrator assigns a delivery, because Telegram bots cannot initiate a private conversation with a user who has not started the bot.
+
+Administrators see accepted requests awaiting dispatch and deliveries in progress from the admin dashboard. Selecting a configured courier assigns the request and changes its status from `accepted` to `in_progress` immediately. There is no separate courier-acceptance step. When no courier IDs are configured, the dispatch screen explains how to configure them. A conditional update prevents two administrators from assigning the same accepted request to different couriers.
+
+The courier menu provides an active queue, request route/fee details, and completed history. Courier query RPCs filter by the assigned numeric courier ID in PostgreSQL and return a courier-safe projection without customer Telegram identity fields. Reassignment requires a reason, uses the expected current courier as a compare-and-set condition, preserves `in_progress`, revokes the previous courier's access, and notifies both affected couriers.
+
+When the courier reports handoff, the request changes to `awaiting_customer_confirmation`; the customer receives Confirm receipt and Report a problem actions. Confirm receipt is owner-scoped and changes the request to `completed`, recording `completed_at`. The customer, assigned courier and each configured administrator receive completion notifications. A customer problem report or courier inability-to-deliver report is recorded as an operational event and sent to administrators without silently completing, cancelling, or reassigning the request. Resolution workflows remain in the Phase 3 backlog.
+
+Operational state changes, audit events and notification-outbox entries are created in one PostgreSQL transaction. Telegram delivery continues through the existing leased/retrying outbox worker. Delivery is at-least-once if Telegram accepts a message and the process fails before the outbox row is marked sent.
+
 ## Migrations and deployment
 
 The admin-review migration is `supabase/migrations/20261231100000_paid_request_admin_review.sql`; the customer-acceptance notification migration is `supabase/migrations/20261231104100_delivery_acceptance_notification.sql`. Apply both by running `supabase db reset` locally, then `supabase test db`.

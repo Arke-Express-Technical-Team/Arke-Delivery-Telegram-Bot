@@ -5,6 +5,8 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from bot.messages import (
     ADMIN_ACCEPT_REQUEST_BUTTON_LABEL,
     ADMIN_BACK_TO_DASHBOARD_BUTTON_LABEL,
+    ADMIN_DISPATCH_ACCEPTED_BUTTON_LABEL,
+    ADMIN_DISPATCH_IN_PROGRESS_BUTTON_LABEL,
     ADMIN_NEXT_PAGE_BUTTON_LABEL,
     ADMIN_PREVIOUS_PAGE_BUTTON_LABEL,
     ADMIN_REFRESH_BUTTON_LABEL,
@@ -50,6 +52,18 @@ def build_admin_dashboard_keyboard(
         )
     if navigation:
         rows.append(navigation)
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=ADMIN_DISPATCH_ACCEPTED_BUTTON_LABEL,
+                callback_data="admin:d:q:a:0",
+            ),
+            InlineKeyboardButton(
+                text=ADMIN_DISPATCH_IN_PROGRESS_BUTTON_LABEL,
+                callback_data="admin:d:q:i:0",
+            ),
+        ]
+    )
     rows.append(
         [
             InlineKeyboardButton(

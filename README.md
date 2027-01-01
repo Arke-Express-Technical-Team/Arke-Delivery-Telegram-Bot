@@ -23,9 +23,15 @@ Generate and commit uv.lock after dependency resolution so the team and CI use t
 
 The bot registers its supported commands with Telegram when it starts. The command menu currently contains:
 
-- `/start` — Start a delivery request.
+- `/start` — Open the customer entry point, administrator dashboard or courier menu according to the configured numeric Telegram role.
 
 The menu is defined centrally in `src/bot/commands.py`. Only implemented commands are registered.
+
+## Courier dispatch and fulfillment
+
+Configure the server-side numeric courier allowlist using `COURIER_TELEGRAM_USER_IDS` (comma-separated positive Telegram IDs). Keep it empty to disable courier access. Each courier must open the bot and send `/start` before an administrator can assign work. Admins assign accepted requests from the dispatch queue; assignment starts the delivery immediately. Couriers can view their active work and completed history, report handoff, or submit an inability-to-deliver reason. Customers confirm receipt or report a problem using the message sent after courier handoff.
+
+Assignment, reassignment, handoff, customer confirmation and exception reporting use the Phase 2 Supabase RPCs and the existing durable notification outbox. Apply `supabase/migrations/20270101005000_phase_2_courier_dispatch.sql` to the target database before deploying this code. Production migrations are not applied automatically by the bot.
 
 ## Approved pickup locations
 

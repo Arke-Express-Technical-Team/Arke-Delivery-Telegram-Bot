@@ -492,3 +492,153 @@ async def test_update_status_wraps_supabase_errors(monkeypatch):
             response_record()["id"],
             DeliveryRequestStatus.CANCELLED,
         )
+
+
+
+def courier_projection_record(status: str = "in_progress") -> dict[str, Any]:
+    row = response_record(status)
+    row.pop("customer_telegram_id")
+    row.pop("customer_telegram_username")
+    row.update({
+        "created_at": "2027-01-01T00:00:00+00:00",
+        "accepted_at": "2027-01-01T00:02:00+00:00",
+        "assigned_courier_telegram_id": 880051,
+        "assigned_at": "2027-01-01T00:02:30+00:00",
+        "in_progress_at": "2027-01-01T00:03:00+00:00",
+        "delivery_reported_at": None,
+        "completed_at": None,
+    })
+    return row
+
+
+@pytest.mark.asyncio
+async def test_assign_courier_calls_atomic_dispatch_rpc_and_maps_assignment_fields(monkeypatch):
+    row = response_record("in_progress")
+    row.update({
+        "created_at": "2027-01-01T00:00:00+00:00",
+        "accepted_at": "2027-01-01T00:02:00+00:00",
+        "assigned_courier_telegram_id": 880051,
+        "assigned_at": "2027-01-01T00:02:30+00:00",
+        "in_progress_at": "2027-01-01T00:03:00+00:00",
+        "payment_status": "success",
+    })
+    session = FakeRPCSession(
+        FakeResponse(200, []),
+        FakeResponse(200, row),
+    )
+    repository = fake_repository(monkeypatch, session)
+
+    assigned = await repository.assign_courier(
+        response_record()["id"],
+        990051,
+        880051,
+        idempotency_key="telegram:admin:callback-1",
+    )
+
+    assert assigned is not None
+    assert assigned.status is DeliveryRequestStatus.IN_PROGRESS
+    assert assigned.assigned_courier_telegram_id == 880051
+    assert assigned.accepted_at is not None
+    assert assigned.assigned_at is not None
+    assert assigned.in_progress_at is not None
+    assert session.rpc_data["url"].endswith("/rpc/assign_courier_to_delivery_request")
+    assert session.rpc_data["json"] == {
+        "p_request_id": response_record()["id"],
+        "p_admin_telegram_user_id": 990051,
+        "p_courier_telegram_user_id": 880051,
+        "p_idempotency_key": "telegram:admin:callback-1",
+    }
+
+
+@pytest.mark.asyncio
+async def test_courier_active_query_passes_numeric_identity_and_maps_safe_projection(monkeypatch):
+    row = courier_projection_record()
+    session = FakeRPCSession(
+        FakeResponse(200, []),
+        FakeResponse(200, {"total": 1, "requests": [row]}),
+    )
+    repository = fake_repository(monkeypatch, session)
+
+    page = await repository.list_active_for_courier(880051, limit=5, offset=0)
+
+    assert page.total == 1
+    assert page.requests[0].reference_code == "ARK-AB12"
+    assert page.requests[0].assigned_at is not None
+    assert not hasattr(page.requests[0], "customer_telegram_id")
+    assert session.rpc_data["url"].endswith("/rpc/list_courier_delivery_requests")
+    assert session.rpc_data["json"] == {
+        "p_courier_telegram_id": 880051,
+        "p_request_group": "active",
+        "p_limit": 5,
+        "p_offset": 0,
+    }
+
+
+@pytest.mark.asyncio
+async def test_courier_delivery_report_and_customer_confirmation_use_scoped_rpcs(monkeypatch):
+    courier_row = courier_projection_record("awaiting_customer_confirmation")
+    courier_session = FakeRPCSession(
+        FakeResponse(200, []),
+        FakeResponse(200, courier_row),
+    )
+    courier_repository = fake_repository(monkeypatch, courier_session)
+    reported = await courier_repository.report_delivery(
+        response_record()["id"], 880051, idempotency_key="telegram:courier:report-1"
+    )
+
+    assert reported is not None
+    assert reported.status is DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION
+    assert courier_session.rpc_data["url"].endswith("/rpc/report_delivery_to_customer")
+    assert courier_session.rpc_data["json"]["p_courier_telegram_id"] == 880051
+
+    customer_row = response_record("completed")
+    customer_row.update({
+        "created_at": "2027-01-01T00:00:00+00:00",
+        "paid_at": "2027-01-01T00:01:00+00:00",
+        "accepted_at": "2027-01-01T00:02:00+00:00",
+        "in_progress_at": "2027-01-01T00:03:00+00:00",
+        "assigned_at": "2027-01-01T00:02:30+00:00",
+        "delivery_reported_at": "2027-01-01T00:04:00+00:00",
+        "completed_at": "2027-01-01T00:05:00+00:00",
+        "cancelled_at": None,
+        "payment_status": "success",
+    })
+    customer_row.pop("customer_telegram_id")
+    customer_row.pop("customer_telegram_username")
+    customer_session = FakeRPCSession(
+        FakeResponse(200, []),
+        FakeResponse(200, customer_row),
+    )
+    customer_repository = fake_repository(monkeypatch, customer_session)
+
+    completed = await customer_repository.confirm_delivery(
+        response_record()["id"],
+        123456789,
+        (990051, 990052),
+        idempotency_key="telegram:customer:confirm-1",
+    )
+
+    assert completed is not None
+    assert completed.status is DeliveryRequestStatus.COMPLETED
+    assert completed.completed_at is not None
+    assert customer_session.rpc_data["url"].endswith("/rpc/confirm_delivery_receipt")
+    assert customer_session.rpc_data["json"]["p_admin_telegram_user_ids"] == [990051, 990052]
+
+
+@pytest.mark.asyncio
+async def test_courier_exception_report_uses_reason_and_admin_recipients(monkeypatch):
+    session = FakeRPCSession(FakeResponse(200, []), FakeResponse(200, True))
+    repository = fake_repository(monkeypatch, session)
+
+    reported = await repository.report_courier_unable_to_deliver(
+        response_record()["id"],
+        880051,
+        "Unable to reach the drop-off",
+        (990051, 990052),
+        idempotency_key="telegram:courier:exception-1",
+    )
+
+    assert reported is True
+    assert session.rpc_data["url"].endswith("/rpc/report_courier_unable_to_deliver")
+    assert session.rpc_data["json"]["p_reason"] == "Unable to reach the drop-off"
+    assert session.rpc_data["json"]["p_admin_telegram_user_ids"] == [990051, 990052]

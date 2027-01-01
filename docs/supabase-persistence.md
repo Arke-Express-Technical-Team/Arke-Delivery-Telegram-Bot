@@ -106,3 +106,18 @@ Migration: `20270101003000_customer_delivery_tracking.sql`.
 It adds lifecycle timestamps and assignment data, introduces the customer-confirmation status, installs database-side lifecycle validation, and provides owner-scoped customer list/detail RPCs. Apply it only through the normal migration workflow. The feature branch does not apply migrations to the stakeholder-owned Supabase Cloud project.
 
 The SQL regression tests are in `supabase/tests/customer_delivery_tracking.test.sql`; Python repository behavior is covered by the unit suite using fake HTTP sessions.
+
+
+## Phase 2 courier dispatch and fulfillment migration
+
+Migration: `20270101005000_phase_2_courier_dispatch.sql`.
+
+It creates `delivery_operation_events` as an append-only record of assignment, reassignment, courier delivery reports, customer receipt confirmations and delivery-problem reports. RLS is enabled and public/anonymous/authenticated table access is revoked; the trusted server role is granted access. The existing `payment_notification_outbox` gains a link to the operational event and a JSON notification payload. The notification type constraint and unique event/type/recipient index are extended for dispatch and fulfillment notifications.
+
+The migration adds bounded admin dispatch RPCs and courier queue/detail RPCs. Admin lists group `accepted` requests awaiting assignment and `in_progress` requests, including those awaiting customer confirmation. Courier queue/detail RPCs always require the numeric assigned courier ID and return a projection without customer Telegram identity fields. These reads run in PostgreSQL; handlers do not load unrestricted requests and filter ownership in Python.
+
+Assignment, reassignment, handoff reporting, receipt confirmation and exception reports are implemented as security-definer RPCs executable only by `service_role`. Each accepted action writes its operational event and any corresponding notification-outbox rows in the same database transaction. Assignment conditionally changes `accepted → in_progress` and sets the assigned courier. Reassignment checks the expected previous courier ID, requires a reason, and keeps the lifecycle in progress. Courier handoff changes `in_progress → awaiting_customer_confirmation`; customer confirmation changes `awaiting_customer_confirmation → completed`. The existing lifecycle trigger records the matching timestamps and validates these transitions.
+
+A repeat courier handoff or customer confirmation returns the current state without adding another event or notification. Reassignment and assignment use conditional updates to reject stale actions or competing administrators. Exception reports remain attached to the delivery event history and notify each distinct configured administrator; they do not complete, cancel, or automatically reassign disputed work.
+
+The Python tests cover the in-memory repository contract, Supabase RPC payload/response mapping, role configuration, handler workflows and outbox message construction. The pgTAP test is `supabase/tests/phase_2_courier_dispatch.test.sql`. Apply migrations locally with `supabase db reset` and run `supabase test db`. Production migration application is separate from the code deployment and must be approved and completed before deploying the branch to the production bot.

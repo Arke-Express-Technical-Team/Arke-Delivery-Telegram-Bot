@@ -1,0 +1,246 @@
+"""Behavior tests for the Phase 2 dispatch and fulfillment Telegram handlers."""
+
+from datetime import UTC, datetime
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from aiogram.types import Message
+
+from bot.handlers.admin_dispatch import (
+    admin_dispatch_action_handler,
+    collect_reassignment_reason_handler,
+)
+from bot.handlers.courier import (
+    collect_courier_inability_reason_handler,
+    courier_action_handler,
+)
+from bot.handlers.customer_delivery_actions import (
+    collect_customer_delivery_problem_handler,
+    confirm_customer_delivery_handler,
+    start_customer_delivery_problem_handler,
+)
+from bot.states.delivery import AdminStates, CourierStates, CustomerDeliveryStates
+from models.delivery import DeliveryRequest, DeliveryRequestStatus, Location, PricingResult
+from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
+
+
+class FakeState:
+    def __init__(self, data=None):
+        self.data = data or {}
+        self.current = None
+
+    async def clear(self):
+        self.data = {}
+        self.current = None
+
+    async def update_data(self, **kwargs):
+        self.data.update(kwargs)
+
+    async def get_data(self):
+        return dict(self.data)
+
+    async def set_state(self, state):
+        self.current = state
+
+
+def make_callback(data: str, user_id: int) -> SimpleNamespace:
+    message = MagicMock(spec=Message)
+    message.answer = AsyncMock()
+    message.edit_text = AsyncMock()
+    message.edit_reply_markup = AsyncMock()
+    return SimpleNamespace(
+        data=data,
+        id=f"callback-{user_id}-1",
+        from_user=SimpleNamespace(id=user_id),
+        message=message,
+        answer=AsyncMock(),
+    )
+
+
+def make_message(user_id: int, text: str, message_id: int = 30) -> SimpleNamespace:
+    return SimpleNamespace(
+        from_user=SimpleNamespace(id=user_id),
+        chat=SimpleNamespace(id=user_id),
+        message_id=message_id,
+        text=text,
+        answer=AsyncMock(),
+    )
+
+
+async def create_accepted_request(repository: InMemoryDeliveryRequestRepository) -> str:
+    saved = await repository.create(
+        DeliveryRequest(
+            pickup=Location("peter", "Peter"),
+            dropoff=Location("lydia", "Lydia"),
+            price=PricingResult(Decimal("850.00"), "NGN"),
+            customer_telegram_id=775051,
+            customer_telegram_username="customer",
+            created_at=datetime(2027, 1, 1, tzinfo=UTC),
+        )
+    )
+    await repository.transition_status(
+        saved.id, DeliveryRequestStatus.PENDING_PAYMENT, DeliveryRequestStatus.PAID
+    )
+    assert await repository.accept_paid_request(saved.id, 990051) is not None
+    return saved.id
+
+
+@pytest.mark.asyncio
+async def test_admin_assigns_configured_courier_and_starts_delivery():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    callback = make_callback(f"admin:d:a:{request_id}:880051", 990051)
+
+    await admin_dispatch_action_handler(
+        callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,
+        frozenset({880051, 880052}),
+    )
+
+    request = await repository.get(request_id)
+    assert request is not None
+    assert request.status is DeliveryRequestStatus.IN_PROGRESS
+    assert request.assigned_courier_telegram_id == 880051
+    assert callback.message.edit_text.await_count == 1
+    assert "ARK-" in callback.message.edit_text.await_args.args[0]
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_admin_reassignment_requires_reason_then_changes_current_courier():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    await repository.assign_courier(
+        request_id, 990051, 880051, idempotency_key="assign-before-reassign"
+    )
+    state = FakeState()
+    start_callback = make_callback(f"admin:d:r:{request_id}", 990051)
+    await admin_dispatch_action_handler(
+        start_callback,  # type: ignore[arg-type]
+        state,  # type: ignore[arg-type]
+        repository,
+        frozenset({880051, 880052}),
+    )
+    assert state.current is AdminStates.awaiting_reassignment_reason
+
+    reason_message = make_message(990051, "Courier workload changed")
+    await collect_reassignment_reason_handler(
+        reason_message,  # type: ignore[arg-type]
+        state,  # type: ignore[arg-type]
+        frozenset({880051, 880052}),
+        repository,
+    )
+    assert state.current is AdminStates.awaiting_reassignment_courier
+
+    choose_callback = make_callback("admin:d:rt:880052", 990051)
+    await admin_dispatch_action_handler(
+        choose_callback,  # type: ignore[arg-type]
+        state,  # type: ignore[arg-type]
+        repository,
+        frozenset({880051, 880052}),
+    )
+    current = await repository.get(request_id)
+    assert current is not None and current.assigned_courier_telegram_id == 880052
+    assert state.current is None
+
+
+@pytest.mark.asyncio
+async def test_courier_reports_handoff_and_customer_confirms_receipt():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    await repository.assign_courier(
+        request_id, 990051, 880051, idempotency_key="assign-for-handoff"
+    )
+    courier_callback = make_callback(f"courier:report:{request_id}", 880051)
+
+    await courier_action_handler(
+        courier_callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,
+        frozenset({990051}),
+    )
+    request = await repository.get(request_id)
+    assert request is not None
+    assert request.status is DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION
+
+    customer_callback = make_callback(f"deliveries:confirm:{request_id}", 775051)
+    await confirm_customer_delivery_handler(
+        customer_callback,  # type: ignore[arg-type]
+        repository,
+        frozenset({990051}),
+    )
+    completed = await repository.get(request_id)
+    assert completed is not None
+    assert completed.status is DeliveryRequestStatus.COMPLETED
+    assert completed.completed_at is not None
+    assert customer_callback.message.edit_text.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_courier_and_customer_exception_reports_leave_request_open():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    await repository.assign_courier(
+        request_id, 990051, 880051, idempotency_key="assign-for-exceptions"
+    )
+    courier_state = FakeState()
+    unable_callback = make_callback(f"courier:unable:{request_id}", 880051)
+    await courier_action_handler(
+        unable_callback,  # type: ignore[arg-type]
+        courier_state,  # type: ignore[arg-type]
+        repository,
+        frozenset({990051}),
+    )
+    assert courier_state.current is CourierStates.awaiting_inability_reason
+    await collect_courier_inability_reason_handler(
+        make_message(880051, "Unable to reach the drop-off"),  # type: ignore[arg-type]
+        courier_state,  # type: ignore[arg-type]
+        repository,
+        frozenset({990051}),
+    )
+    current = await repository.get(request_id)
+    assert current is not None and current.status is DeliveryRequestStatus.IN_PROGRESS
+
+    await repository.report_delivery(request_id, 880051, idempotency_key="handoff-before-problem")
+    customer_state = FakeState()
+    problem_callback = make_callback(f"deliveries:problem:{request_id}", 775051)
+    await start_customer_delivery_problem_handler(
+        problem_callback,  # type: ignore[arg-type]
+        customer_state,  # type: ignore[arg-type]
+        repository,
+    )
+    assert customer_state.current is CustomerDeliveryStates.awaiting_problem_reason
+    await collect_customer_delivery_problem_handler(
+        make_message(775051, "The package has not been handed over"),  # type: ignore[arg-type]
+        customer_state,  # type: ignore[arg-type]
+        repository,
+        frozenset({990051}),
+    )
+    still_open = await repository.get(request_id)
+    assert still_open is not None
+    assert still_open.status is DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION
+
+
+@pytest.mark.asyncio
+async def test_customer_cannot_confirm_another_customers_delivery():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    await repository.assign_courier(
+        request_id, 990051, 880051, idempotency_key="assign-owner-check"
+    )
+    await repository.report_delivery(
+        request_id, 880051, idempotency_key="handoff-owner-check"
+    )
+    callback = make_callback(f"deliveries:confirm:{request_id}", 775099)
+
+    await confirm_customer_delivery_handler(
+        callback,  # type: ignore[arg-type]
+        repository,
+        frozenset({990051}),
+    )
+
+    callback.message.edit_text.assert_not_awaited()
+    assert callback.answer.await_args.kwargs["show_alert"] is True
