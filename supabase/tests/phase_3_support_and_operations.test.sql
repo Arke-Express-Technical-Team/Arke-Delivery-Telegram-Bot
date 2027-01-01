@@ -6,6 +6,7 @@ select has_table('public', 'delivery_support_issues', 'support issues are persis
 select has_column('public', 'delivery_support_issues', 'reference_code', 'support issues have customer-facing references');
 select has_column('public', 'delivery_requests', 'last_customer_confirmation_reminder_at', 'confirmation reminders have a deduplication timestamp');
 select has_function('public', 'get_customer_support_issue_reference', array['uuid', 'bigint', 'text'], 'customers can retrieve their issue reference by owned request and idempotency key');
+select has_function('public', 'create_customer_delivery_support_issue', array['uuid', 'bigint', 'text', 'bigint[]', 'text'], 'customers can report a problem against an active owned delivery');
 select has_function('public', 'list_admin_delivery_exceptions', array['integer', 'integer'], 'admins can page through open exceptions');
 select has_function('public', 'resolve_delivery_support_issue', array['uuid', 'bigint', 'text', 'text'], 'admins can resolve issues atomically');
 select has_function('public', 'enqueue_customer_confirmation_reminders', array['integer', 'bigint[]'], 'reminders are queued through the outbox');
