@@ -684,7 +684,7 @@ begin
 
     return true;
 end;
-$;
+$$;
 
 create or replace function public.report_customer_delivery_problem(
     p_request_id uuid,
