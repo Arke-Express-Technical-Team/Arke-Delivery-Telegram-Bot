@@ -14,6 +14,7 @@ from bot.messages import (
     OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
     PAYMENT_CONTACT_OWNER_BUTTON_LABEL,
+    PAYMENT_CHECK_STATUS_BUTTON_LABEL,
     PAYMENT_PAY_NOW_BUTTON_LABEL,
     PAYMENT_RESUME_BUTTON_LABEL,
     PAYMENT_RETRY_BUTTON_LABEL,
@@ -180,6 +181,12 @@ def build_paystack_checkout_keyboard(
                 InlineKeyboardButton(
                     text="Pay Securely with Paystack",
                     url=authorization_url,
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_CHECK_STATUS_BUTTON_LABEL,
+                    callback_data=f"payment:check:{delivery_request_id}",
                 )
             ],
             [
