@@ -158,6 +158,7 @@ async def test_start_shows_resume_button_for_latest_pending_request():
         "payment:resume:pending-request-123",
         "deliveries:open",
         "delivery:start",
+        "support:help",
     ]
 
 
