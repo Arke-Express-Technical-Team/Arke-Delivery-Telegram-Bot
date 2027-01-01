@@ -53,6 +53,18 @@ def build_admin_dashboard_keyboard(
     rows.append(
         [
             InlineKeyboardButton(
+                text=messages.ADMIN_DISPATCH_ACCEPTED_BUTTON_LABEL,
+                callback_data="admin:dispatch:queue:accepted:0",
+            ),
+            InlineKeyboardButton(
+                text=messages.ADMIN_DISPATCH_IN_PROGRESS_BUTTON_LABEL,
+                callback_data="admin:dispatch:queue:in_progress:0",
+            ),
+        ]
+    )
+    rows.append(
+        [
+            InlineKeyboardButton(
                 text=ADMIN_REFRESH_BUTTON_LABEL,
                 callback_data=f"admin:page:{offset}",
             )

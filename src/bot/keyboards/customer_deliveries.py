@@ -98,6 +98,19 @@ def build_customer_delivery_detail_keyboard(
                 )
             ]
         )
+    if request.status is DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION:
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=messages.CUSTOMER_CONFIRM_RECEIPT_BUTTON_LABEL,
+                    callback_data=f"deliveries:confirm:{request.id}",
+                ),
+                InlineKeyboardButton(
+                    text=messages.CUSTOMER_REPORT_PROBLEM_BUTTON_LABEL,
+                    callback_data=f"deliveries:problem:{request.id}",
+                ),
+            ]
+        )
     if request.status in {
         DeliveryRequestStatus.COMPLETED,
         DeliveryRequestStatus.CANCELLED,
