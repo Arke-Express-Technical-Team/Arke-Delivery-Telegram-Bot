@@ -25,16 +25,16 @@ from bot.webhooks import create_http_app
 from core.config import get_settings
 from core.logging import configure_logging
 from repositories.delivery_request_repository import SupabaseDeliveryRequestRepository
-from repositories.payment_repository import SupabasePaymentRepository
 from repositories.operations_repository import SupabaseOperationsRepository
+from repositories.payment_repository import SupabasePaymentRepository
 from repositories.webhook_repository import SupabaseWebhookRepository
 from services.delivery_service import DeliveryService
 from services.location_service import LocationService
 from services.paystack_service import PaystackGateway, PaystackPaymentService
 from services.paystack_webhook_worker import PaystackWebhookWorker
 from services.pricing_service import PricingService
-from services.telegram_username_service import TelegramUsernameResolver
 from services.operations_contracts import OperationsRepository
+from services.telegram_username_service import TelegramUsernameResolver
 
 logger = logging.getLogger(__name__)
 
