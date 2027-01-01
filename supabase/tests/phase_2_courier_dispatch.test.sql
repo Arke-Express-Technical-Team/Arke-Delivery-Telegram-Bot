@@ -277,6 +277,35 @@ select is(
     'courier inability is notified to configured admins'
 );
 select is(
+    (public.report_delivery_to_customer(
+        'd5200000-0000-4000-8000-000000000052', 880053, 'phase2:reported:52'
+    )->>'status'),
+    'awaiting_customer_confirmation',
+    'replacement courier can report the delivery'
+);
+select is(
+    public.report_customer_delivery_problem(
+        'd5200000-0000-4000-8000-000000000052',
+        775052, 'The delivered package has a problem',
+        array[990051::bigint, 990052::bigint], 'phase2:customer-problem:52'
+    ),
+    true,
+    'customer can report a problem while confirming receipt'
+);
+select is(
+    (select status from public.delivery_requests where id = 'd5200000-0000-4000-8000-000000000052'),
+    'awaiting_customer_confirmation',
+    'customer problem report does not complete or cancel the delivery'
+);
+select is(
+    (select count(*)::integer from public.payment_notification_outbox
+     where delivery_event_id = (
+        select id from public.delivery_operation_events where idempotency_key = 'phase2:customer-problem:52'
+     )),
+    1,
+    'customer delivery problem is notified to configured admins'
+);
+select is(
     public.report_customer_delivery_problem(
         'd5100000-0000-4000-8000-000000000051',
         775051, 'The delivered item is not what I expected',

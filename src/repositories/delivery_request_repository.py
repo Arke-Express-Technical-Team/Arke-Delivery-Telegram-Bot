@@ -352,10 +352,15 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             "accepted": DeliveryRequestStatus.ACCEPTED,
             "in_progress": DeliveryRequestStatus.IN_PROGRESS,
         }
+        matching_statuses = (
+            {DeliveryRequestStatus.IN_PROGRESS, DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION}
+            if request_group == "in_progress"
+            else {statuses[request_group]}
+        )
         matching = [
             (request_id, request)
             for request_id, request in self._storage.items()
-            if request.status is statuses[request_group]
+            if request.status in matching_statuses
         ]
         matching.sort(key=lambda item: (self._created_at[item[0]], item[0]), reverse=True)
         selected = matching[max(0, offset):max(0, offset) + max(1, min(limit, 20))]
@@ -370,11 +375,16 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         if request_group not in {"accepted", "in_progress"}:
             return None
         request = self._storage.get(request_id)
-        expected = {
-            "accepted": DeliveryRequestStatus.ACCEPTED,
-            "in_progress": DeliveryRequestStatus.IN_PROGRESS,
-        }[request_group]
-        if request is None or request.status is not expected:
+        if request is None:
+            return None
+        if request_group == "accepted":
+            allowed_statuses = {DeliveryRequestStatus.ACCEPTED}
+        else:
+            allowed_statuses = {
+                DeliveryRequestStatus.IN_PROGRESS,
+                DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION,
+            }
+        if request.status not in allowed_statuses:
             return None
         return self._admin_request(request_id, request)
 

@@ -6,6 +6,7 @@ import pytest
 
 from models.delivery import DeliveryRequest, DeliveryRequestStatus, Location, PricingResult
 from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
+from services.contracts import DeliveryRequestStatusUpdateError
 
 
 async def create_accepted_request(repository: InMemoryDeliveryRequestRepository):
@@ -153,7 +154,7 @@ async def test_invalid_reassignment_reason_and_idempotency_reuse_are_rejected():
     await repository.assign_courier(
         request_id, 990051, 880051, idempotency_key="assignment:invalid"
     )
-    with pytest.raises(Exception):
+    with pytest.raises(DeliveryRequestStatusUpdateError):
         await repository.reassign_courier(
             request_id, 990051, 880051, 880052, " ", idempotency_key="reassign:invalid"
         )

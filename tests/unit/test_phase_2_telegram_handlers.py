@@ -8,7 +8,10 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aiogram.types import Message
 
-from bot.handlers.admin_dispatch import admin_dispatch_action_handler
+from bot.handlers.admin_dispatch import (
+    admin_dispatch_action_handler,
+    collect_reassignment_reason_handler,
+)
 from bot.handlers.courier import (
     collect_courier_inability_reason_handler,
     courier_action_handler,
@@ -124,9 +127,7 @@ async def test_admin_reassignment_requires_reason_then_changes_current_courier()
     assert state.current is AdminStates.awaiting_reassignment_reason
 
     reason_message = make_message(990051, "Courier workload changed")
-    await __import__(
-        "bot.handlers.admin_dispatch", fromlist=["collect_reassignment_reason_handler"]
-    ).collect_reassignment_reason_handler(
+    await collect_reassignment_reason_handler(
         reason_message,  # type: ignore[arg-type]
         state,  # type: ignore[arg-type]
         frozenset({880051, 880052}),
@@ -241,5 +242,5 @@ async def test_customer_cannot_confirm_another_customers_delivery():
         frozenset({990051}),
     )
 
-    assert callback.message.edit_text.await_not_called()
+    callback.message.edit_text.assert_not_awaited()
     assert callback.answer.await_args.kwargs["show_alert"] is True
