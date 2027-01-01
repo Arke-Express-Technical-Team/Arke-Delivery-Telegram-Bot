@@ -43,7 +43,9 @@ create table if not exists public.delivery_support_issues (
         (status = 'open' and resolution is null and resolved_at is null and resolved_by_telegram_id is null)
         or
         (status = 'resolved' and length(trim(coalesce(resolution, ''))) between 3 and 1000
-         and resolved_at is not null and resolved_by_telegram_id > 0)
+         and resolved_at is not null
+         and resolved_by_telegram_id is not null
+         and resolved_by_telegram_id > 0)
     )
 );
 
@@ -230,8 +232,7 @@ begin
                 'assigned_courier_telegram_id', request.assigned_courier_telegram_id,
                 'assigned_at', request.assigned_at,
                 'payment_status', coalesce(latest_payment.status, 'pending')
-            ) as row_data,
-            issue.id
+            ) as row_data
         from public.delivery_support_issues issue
         join public.delivery_requests request on request.id = issue.delivery_request_id
         left join lateral (
