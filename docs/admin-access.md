@@ -14,6 +14,10 @@ Authorization uses the Telegram update's `from_user.id`, never a username. The r
 
 Each configured administrator must open the bot and send `/start` once before receiving private notifications. Telegram does not allow a bot to initiate a private conversation with a user who has not started it. After that, an administrator's `/start` opens the operations dashboard; customers retain the existing delivery entry point.
 
+## Displaying Telegram users
+
+Numeric Telegram IDs remain the internal identity used by role allowlists, authorization checks, database queries, callback data, and notification routing. User-facing messages do not display those IDs. The shared `TelegramUsernameResolver` looks up each referenced user through Telegram using the internal ID, caches successful lookups, and supplies the username for admin and dispatch messages. If Telegram does not provide a username or a lookup is unavailable, the bot displays `Username unavailable`; it never substitutes the numeric ID. Usernames are display-only and are not used for authorization.
+
 ## Paid requests dashboard
 
 The dashboard lists requests only when both conditions are true:
