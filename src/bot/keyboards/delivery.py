@@ -29,18 +29,34 @@ from bot.messages import (
 from models.delivery import DeliveryRequest, Location
 
 
-def _customer_navigation_rows(*, back_to_pickup: bool = False, cancel_setup: bool = False) -> list[list[InlineKeyboardButton]]:
+def _customer_navigation_rows(
+    *,
+    back_to_pickup: bool = False,
+    cancel_setup: bool = False,
+) -> list[list[InlineKeyboardButton]]:
     """Build consistent navigation for an in-progress customer flow."""
     rows: list[list[InlineKeyboardButton]] = []
     if back_to_pickup:
-        rows.append([InlineKeyboardButton(text=BACK_TO_PICKUP_BUTTON_LABEL, callback_data="delivery:change_pickup")])
+        rows.append([
+            InlineKeyboardButton(
+                text=BACK_TO_PICKUP_BUTTON_LABEL,
+                callback_data="delivery:change_pickup",
+            )
+        ])
     rows.append([
         InlineKeyboardButton(text=HOME_BUTTON_LABEL, callback_data="navigation:home"),
         InlineKeyboardButton(text=MY_DELIVERIES_BUTTON_LABEL, callback_data="deliveries:open"),
     ])
-    rows.append([InlineKeyboardButton(text=SUPPORT_HELP_BUTTON_LABEL, callback_data="support:help")])
+    rows.append([
+        InlineKeyboardButton(text=SUPPORT_HELP_BUTTON_LABEL, callback_data="support:help")
+    ])
     if cancel_setup:
-        rows.append([InlineKeyboardButton(text=CANCEL_DELIVERY_FLOW_BUTTON_LABEL, callback_data="delivery:cancel")])
+        rows.append([
+            InlineKeyboardButton(
+                text=CANCEL_DELIVERY_FLOW_BUTTON_LABEL,
+                callback_data="delivery:cancel",
+            )
+        ])
     return rows
 
 
@@ -187,7 +203,8 @@ def build_payment_email_keyboard(delivery_request_id: str) -> InlineKeyboardMark
                     text=PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
                     callback_data=f"payment:cancel:{delivery_request_id}",
                 )
-            ]
+            ],
+            *_customer_navigation_rows(),
         ]
     )
 
@@ -217,6 +234,7 @@ def build_paystack_checkout_keyboard(
                     callback_data=f"payment:cancel:{delivery_request_id}",
                 )
             ],
+            *_customer_navigation_rows(),
         ]
     )
 
@@ -230,7 +248,8 @@ def build_retry_payment_keyboard(delivery_request_id: str) -> InlineKeyboardMark
                     text=PAYMENT_RETRY_BUTTON_LABEL,
                     callback_data=f"payment:retry:{delivery_request_id}",
                 )
-            ]
+            ],
+            *_customer_navigation_rows(),
         ]
     )
 
@@ -264,6 +283,7 @@ def build_payment_unavailable_keyboard(
                     url=contact_url,
                 )
             ],
+            *_customer_navigation_rows(),
         ]
     )
 

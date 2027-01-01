@@ -98,6 +98,7 @@ def build_courier_detail_keyboard(
             callback_data=f"courier:queue:{request_group}:{offset}",
         )
     ])
+    rows.append([InlineKeyboardButton(text="Home", callback_data="courier:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

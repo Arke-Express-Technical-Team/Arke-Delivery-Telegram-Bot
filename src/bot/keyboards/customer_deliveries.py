@@ -70,6 +70,10 @@ def build_customer_delivery_list_keyboard(
             )
         ]
     )
+    rows.append([
+        InlineKeyboardButton(text=messages.HOME_BUTTON_LABEL, callback_data="navigation:home"),
+        InlineKeyboardButton(text=messages.SUPPORT_HELP_BUTTON_LABEL, callback_data="support:help"),
+    ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 def build_customer_delivery_confirmation_keyboard(request_id: str) -> InlineKeyboardMarkup:
@@ -104,7 +108,17 @@ def build_customer_delivery_detail_keyboard(
                 text=messages.CUSTOMER_DELIVERY_BACK_BUTTON_LABEL,
                 callback_data=f"deliveries:list:{request_group}:{offset}",
             )
-        ]
+        ],
+        [
+            InlineKeyboardButton(
+                text=messages.HOME_BUTTON_LABEL,
+                callback_data="navigation:home",
+            ),
+            InlineKeyboardButton(
+                text=messages.SUPPORT_HELP_BUTTON_LABEL,
+                callback_data="support:help",
+            ),
+        ],
     ]
     if request.status is DeliveryRequestStatus.PENDING_PAYMENT:
         rows.append(
@@ -112,7 +126,11 @@ def build_customer_delivery_detail_keyboard(
                 InlineKeyboardButton(
                     text=messages.CUSTOMER_DELIVERY_RESUME_PAYMENT_BUTTON_LABEL,
                     callback_data=f"payment:resume:{request.id}",
-                )
+                ),
+                InlineKeyboardButton(
+                    text=messages.PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
+                    callback_data=f"payment:cancel:{request.id}",
+                ),
             ]
         )
     if request.status is DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION:

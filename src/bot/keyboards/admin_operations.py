@@ -61,6 +61,7 @@ def build_operations_dashboard_keyboard(
             callback_data=f"admin:ops:status:{status}:{offset}",
         ),
     ])
+    rows.append([InlineKeyboardButton(text="Home", callback_data="navigation:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -95,6 +96,7 @@ def build_exceptions_keyboard(
         InlineKeyboardButton(text="Dashboard", callback_data="admin:ops:home"),
         InlineKeyboardButton(text="Refresh", callback_data=f"admin:ops:exceptions:{offset}"),
     ])
+    rows.append([InlineKeyboardButton(text="Home", callback_data="navigation:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -111,6 +113,7 @@ def build_exception_detail_keyboard(issue_id: str, *, is_open: bool) -> InlineKe
         InlineKeyboardButton(text="Back to exceptions", callback_data="admin:ops:exceptions:0"),
         InlineKeyboardButton(text="Dashboard", callback_data="admin:ops:home"),
     ])
+    rows.append([InlineKeyboardButton(text="Home", callback_data="navigation:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
