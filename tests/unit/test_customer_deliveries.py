@@ -9,6 +9,7 @@ import pytest
 from aiogram.types import Message
 
 from bot.handlers.customer_deliveries import (
+    _build_delivery_list,
     _format_delivery_details,
     customer_delivery_details_handler,
     open_customer_deliveries_handler,
@@ -19,6 +20,7 @@ from bot.messages import CUSTOMER_DELIVERY_NOT_FOUND_MESSAGE
 from bot.states.delivery import DeliveryRequestStates
 from models.delivery import (
     CustomerDeliveryRequest,
+    CustomerDeliveryRequestPage,
     DeliveryRequest,
     DeliveryRequestStatus,
     Location,
@@ -198,3 +200,19 @@ async def test_repeat_delivery_reprepares_route_with_current_pricing():
     callback.message.answer.assert_awaited_once()
     assert "NGN 800.00" in callback.message.answer.await_args.args[0]
     callback.answer.assert_awaited_once()
+
+
+def test_history_shows_separate_totals_and_preserves_delivery_details():
+    request = make_customer_request(status=DeliveryRequestStatus.CANCELLED)
+    page = CustomerDeliveryRequestPage(
+        requests=(request,), total=7, completed_count=2, cancelled_count=5
+    )
+
+    body, _ = _build_delivery_list(page, request_group="history", offset=0)
+
+    assert "Completed: 2" in body
+    assert "Cancelled: 5" in body
+    assert "Chapel → Deborah" in body
+    assert "Status: Cancelled" in body
+    assert "Payment: Successful" in body
+    assert "Fee: NGN 700.00" in body

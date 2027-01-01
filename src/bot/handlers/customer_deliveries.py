@@ -123,7 +123,8 @@ def _build_delivery_list(
     if request_group == "history":
         title = format_message(
             CUSTOMER_DELIVERY_HISTORY_TITLE_TEMPLATE,
-            total=page.total,
+            completed=page.completed_count,
+            cancelled=page.cancelled_count,
         )
         empty_message = CUSTOMER_DELIVERY_EMPTY_HISTORY_MESSAGE
     else:

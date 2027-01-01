@@ -63,7 +63,7 @@
   "admin_request_already_handled_alert": "This request has already been accepted or is no longer awaiting review.",
   "my_deliveries_button_label": "My deliveries",
   "customer_active_deliveries_title": "<b>My active deliveries</b>\n\n{total} active delivery request(s).",
-  "customer_delivery_history_title": "<b>My delivery history</b>\n\n{total} completed or cancelled request(s).",
+  "customer_delivery_history_title": "<b>My delivery history</b>\n\n<b>Summary</b>\nCompleted: {completed}\nCancelled: {cancelled}",
   "customer_delivery_empty_active_message": "<b>My active deliveries</b>\n\nYou do not have any active delivery requests.",
   "customer_delivery_empty_history_message": "<b>My delivery history</b>\n\nYou do not have any completed or cancelled deliveries yet.",
   "customer_delivery_list_unavailable_message": "We could not load your deliveries right now. Please try again shortly.",

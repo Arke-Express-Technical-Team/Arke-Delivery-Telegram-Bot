@@ -220,6 +220,8 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
                 for request_id, request in selected
             ),
             total=total,
+            completed_count=sum(r.status is DeliveryRequestStatus.COMPLETED for _, r in matching),
+            cancelled_count=sum(r.status is DeliveryRequestStatus.CANCELLED for _, r in matching),
         )
 
     async def list_active_for_customer(
@@ -721,6 +723,8 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             return CustomerDeliveryRequestPage(
                 requests=tuple(self._from_customer_record(row) for row in requests),
                 total=total,
+                completed_count=int(result.get("completed_count", 0)),
+                cancelled_count=int(result.get("cancelled_count", 0)),
             )
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestRetrievalError(str(exc)) from exc

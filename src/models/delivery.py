@@ -131,6 +131,8 @@ class CustomerDeliveryRequestPage:
 
     requests: tuple[CustomerDeliveryRequest, ...]
     total: int
+    completed_count: int = 0
+    cancelled_count: int = 0
 
 
 @dataclass(frozen=True, slots=True)

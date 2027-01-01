@@ -321,6 +321,23 @@ async def test_customer_active_list_uses_scoped_rpc_and_maps_milestones(monkeypa
 
 
 @pytest.mark.asyncio
+async def test_history_maps_counts_across_all_pages(monkeypatch):
+    session = FakeRPCSession(
+        FakeResponse(200, []),
+        FakeResponse(200, {
+            "total": 7, "requests": [], "completed_count": 2, "cancelled_count": 5,
+        }),
+    )
+    monkeypatch.setattr(
+        "repositories.delivery_request_repository.aiohttp.ClientSession",
+        lambda **kwargs: session,
+    )
+    repository = SupabaseDeliveryRequestRepository("https://project.supabase.co", "test-key")
+    page = await repository.list_history_for_customer(123456789, limit=5, offset=10)
+    assert (page.total, page.completed_count, page.cancelled_count) == (7, 2, 5)
+
+
+@pytest.mark.asyncio
 async def test_customer_details_rpc_returns_none_for_non_owner(monkeypatch):
     session = FakeRPCSession(
         FakeResponse(200, []),
