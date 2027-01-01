@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import Message
 
 from bot.handlers.admin_dispatch import (
@@ -21,7 +22,11 @@ from bot.handlers.customer_delivery_actions import (
     confirm_customer_delivery_handler,
     start_customer_delivery_problem_handler,
 )
-from bot.messages import ADMIN_DISPATCH_NO_REPLACEMENT, ADMIN_DISPATCH_SAME_COURIER
+from bot.messages import (
+    ADMIN_DISPATCH_NO_REPLACEMENT,
+    ADMIN_DISPATCH_SAME_COURIER,
+    ADMIN_REFRESH_BUTTON_LABEL,
+)
 from bot.states.delivery import AdminStates, CourierStates, CustomerDeliveryStates
 from models.delivery import DeliveryRequest, DeliveryRequestStatus, Location, PricingResult
 from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
@@ -369,3 +374,114 @@ async def test_admin_assignment_keyboard_labels_couriers_with_usernames():
         f"admin:d:a:{request_id}:880052",
     ]
     assert all("8800" not in label for label in labels)
+
+
+@pytest.mark.parametrize(
+    ("request_group", "group_code"),
+    [("accepted", "a"), ("in_progress", "i")],
+)
+@pytest.mark.asyncio
+async def test_admin_dispatch_queue_refresh_button_targets_current_view(
+    request_group: str,
+    group_code: str,
+):
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    if request_group == "in_progress":
+        await repository.assign_courier(
+            request_id,
+            990051,
+            880051,
+            idempotency_key="queue-refresh-button-assignment",
+        )
+    callback = make_callback(f"admin:d:q:{group_code}:0", 990051)
+
+    await admin_dispatch_action_handler(
+        callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,
+        frozenset({880051}),
+        FakeUsernameResolver(),
+    )
+
+    keyboard = callback.message.edit_text.await_args.kwargs["reply_markup"]
+    refresh_buttons = [
+        button
+        for row in keyboard.inline_keyboard
+        for button in row
+        if button.text == ADMIN_REFRESH_BUTTON_LABEL
+    ]
+    assert len(refresh_buttons) == 1
+    assert refresh_buttons[0].callback_data == f"admin:d:q:{group_code}:0"
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("request_group", "group_code"),
+    [("accepted", "a"), ("in_progress", "i")],
+)
+@pytest.mark.asyncio
+async def test_admin_dispatch_repeated_state_selection_handles_unchanged_message(
+    request_group: str,
+    group_code: str,
+):
+    repository = SimpleNamespace(
+        list_admin_dispatch_requests=AsyncMock(
+            return_value=SimpleNamespace(requests=(), total=0)
+        )
+    )
+    callback = make_callback(f"admin:d:q:{group_code}:0", 990051)
+    callback.message.edit_text.side_effect = TelegramBadRequest(
+        method=MagicMock(),
+        message="Bad Request: message is not modified",
+    )
+
+    await admin_dispatch_action_handler(
+        callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,  # type: ignore[arg-type]
+        frozenset(),
+        FakeUsernameResolver(),  # type: ignore[arg-type]
+    )
+
+    repository.list_admin_dispatch_requests.assert_awaited_once_with(
+        request_group,
+        limit=5,
+        offset=0,
+    )
+    callback.answer.assert_awaited_once_with()
+
+
+@pytest.mark.asyncio
+async def test_admin_dispatch_refresh_fetches_latest_requests_for_current_view():
+    repository = InMemoryDeliveryRequestRepository()
+    first_request_id = await create_accepted_request(repository)
+    first_request = await repository.get(first_request_id)
+    assert first_request is not None and first_request.reference_code is not None
+
+    initial_callback = make_callback("admin:d:q:a:0", 990051)
+    await admin_dispatch_action_handler(
+        initial_callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,
+        frozenset({880051}),
+        FakeUsernameResolver(),
+    )
+
+    second_request_id = await create_accepted_request(repository)
+    second_request = await repository.get(second_request_id)
+    assert second_request is not None and second_request.reference_code is not None
+
+    refresh_callback = make_callback("admin:d:q:a:0", 990051)
+    await admin_dispatch_action_handler(
+        refresh_callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,
+        frozenset({880051}),
+        FakeUsernameResolver(),
+    )
+
+    refreshed_text = refresh_callback.message.edit_text.await_args.args[0]
+    assert first_request.reference_code in refreshed_text
+    assert second_request.reference_code in refreshed_text
+    refresh_callback.answer.assert_awaited_once()

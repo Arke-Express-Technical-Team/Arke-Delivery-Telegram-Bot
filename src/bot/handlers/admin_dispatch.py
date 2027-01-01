@@ -6,6 +6,7 @@ from html import escape
 from zoneinfo import ZoneInfo
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
@@ -116,7 +117,17 @@ async def _show_queue(
         page, request_group=request_group, offset=safe_offset, page_size=PAGE_SIZE
     )
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(text, reply_markup=keyboard, parse_mode="HTML")
+        try:
+            await callback.message.edit_text(
+                text,
+                reply_markup=keyboard,
+                parse_mode="HTML",
+            )
+        except TelegramBadRequest as error:
+            # Telegram rejects an edit when the freshly fetched view is unchanged.
+            # That is a successful no-op refresh, not a dispatch failure.
+            if "message is not modified" not in str(error).lower():
+                raise
     await callback.answer()
 
 

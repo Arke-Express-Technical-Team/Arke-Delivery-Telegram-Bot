@@ -10,6 +10,7 @@ from bot.messages import (
     ADMIN_DISPATCH_NEXT_BUTTON_LABEL,
     ADMIN_DISPATCH_PREVIOUS_BUTTON_LABEL,
     ADMIN_DISPATCH_REASSIGN_BUTTON_LABEL,
+    ADMIN_REFRESH_BUTTON_LABEL,
 )
 from models.delivery import AdminDeliveryRequest, AdminDeliveryRequestPage, DeliveryRequestStatus
 
@@ -21,13 +22,11 @@ def build_admin_dispatch_queue_keyboard(
     offset: int,
     page_size: int,
 ) -> InlineKeyboardMarkup:
+    group_code = "a" if request_group == "accepted" else "i"
     rows = [
         [InlineKeyboardButton(
             text=request.reference_code,
-            callback_data=(
-                f"admin:d:v:{request.id}:"
-                f"{'a' if request_group == 'accepted' else 'i'}:{offset}"
-            ),
+            callback_data=f"admin:d:v:{request.id}:{group_code}:{offset}",
         )]
         for request in page.requests
     ]
@@ -35,18 +34,12 @@ def build_admin_dispatch_queue_keyboard(
     if offset > 0:
         navigation.append(InlineKeyboardButton(
             text=ADMIN_DISPATCH_PREVIOUS_BUTTON_LABEL,
-            callback_data=(
-                f"admin:d:q:{'a' if request_group == 'accepted' else 'i'}:"
-                f"{max(0, offset - page_size)}"
-            ),
+            callback_data=f"admin:d:q:{group_code}:{max(0, offset - page_size)}",
         ))
     if offset + len(page.requests) < page.total:
         navigation.append(InlineKeyboardButton(
             text=ADMIN_DISPATCH_NEXT_BUTTON_LABEL,
-            callback_data=(
-                f"admin:d:q:{'a' if request_group == 'accepted' else 'i'}:"
-                f"{offset + page_size}"
-            ),
+            callback_data=f"admin:d:q:{group_code}:{offset + page_size}",
         ))
     if navigation:
         rows.append(navigation)
@@ -59,6 +52,12 @@ def build_admin_dispatch_queue_keyboard(
             text="In progress",
             callback_data="admin:d:q:i:0",
         ),
+    ])
+    rows.append([
+        InlineKeyboardButton(
+            text=ADMIN_REFRESH_BUTTON_LABEL,
+            callback_data=f"admin:d:q:{group_code}:{offset}",
+        )
     ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
