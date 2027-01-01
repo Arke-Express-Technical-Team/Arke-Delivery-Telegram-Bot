@@ -302,8 +302,8 @@ select is(
      where delivery_event_id = (
         select id from public.delivery_operation_events where idempotency_key = 'phase2:customer-problem:52'
      )),
-    1,
-    'customer delivery problem is notified to configured admins'
+    2,
+    'customer delivery problem is notified to each distinct configured admin'
 );
 select is(
     public.report_customer_delivery_problem(
