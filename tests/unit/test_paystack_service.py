@@ -213,6 +213,51 @@ async def test_start_checkout_reuses_existing_pending_checkout_instead_of_creati
 
 
 @pytest.mark.asyncio
+async def test_failed_existing_checkout_is_closed_before_a_new_retry_is_created():
+    service, gateway, payments, _, delivery_id = await make_service()
+    gateway.verification["status"] = "failed"
+    previous = PaymentAttempt(
+        delivery_request_id=delivery_id,
+        provider_reference="arke-failed-checkout-reference",
+        amount=Decimal("707.50"),
+    )
+    await payments.create(previous)
+    await payments.update_status(
+        previous.provider_reference,
+        PaymentStatus.PENDING,
+        checkout_url="https://checkout.paystack.com/expired-session",
+    )
+
+    retried = await service.start_checkout(delivery_id, "customer@example.com")
+
+    assert retried.provider_reference != previous.provider_reference
+    assert retried.checkout_url == "https://checkout.paystack.com/example-session"
+    assert gateway.initialization["reference"] == retried.provider_reference
+    old_attempt = await payments.get_by_reference(previous.provider_reference)
+    assert old_attempt is not None
+    assert old_attempt.status is PaymentStatus.FAILED
+
+
+@pytest.mark.asyncio
+async def test_payment_status_check_marks_terminal_failed_attempt_before_retry():
+    service, gateway, payments, _, delivery_id = await make_service()
+    gateway.verification["status"] = "abandoned"
+    previous = PaymentAttempt(
+        delivery_request_id=delivery_id,
+        provider_reference="arke-abandoned-checkout-reference",
+        amount=Decimal("707.50"),
+    )
+    await payments.create(previous)
+
+    queued = await service.reconcile_delivery_pending_attempts(delivery_id)
+
+    assert queued is False
+    stored = await payments.get_by_reference(previous.provider_reference)
+    assert stored is not None
+    assert stored.status is PaymentStatus.ABANDONED
+
+
+@pytest.mark.asyncio
 async def test_in_memory_repository_rejects_second_pending_attempt_for_one_delivery():
     service, _, payments, _, delivery_id = await make_service()
     del service
