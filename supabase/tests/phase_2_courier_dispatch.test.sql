@@ -100,12 +100,13 @@ select is(
     2,
     'repeated assignment does not duplicate notifications'
 );
-select is(
-    public.assign_courier_to_delivery_request(
+select throws_ok(
+    $test$select public.assign_courier_to_delivery_request(
         'd5200000-0000-4000-8000-000000000052', 990052, 880052, 'phase2:assign:51'
-    ),
-    null::jsonb,
-    'a request in another operation cannot be assigned with an occupied key'
+    )$test$,
+    'P0001',
+    'Idempotency key was reused for another operation',
+    'a request in another operation cannot reuse an occupied idempotency key'
 );
 
 select is(

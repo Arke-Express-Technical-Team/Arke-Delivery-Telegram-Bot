@@ -133,7 +133,8 @@ begin
     select count(*)::integer
       into v_total
       from public.delivery_requests as request
-     where request.status = p_request_group;
+     where (p_request_group = 'accepted' and request.status = 'accepted')
+        or (p_request_group = 'in_progress' and request.status in ('in_progress', 'awaiting_customer_confirmation'));
 
     select coalesce(
         jsonb_agg(public.get_admin_dispatch_delivery_request(page.id)
@@ -144,7 +145,8 @@ begin
       from (
           select request.id, request.created_at
           from public.delivery_requests as request
-          where request.status = p_request_group
+          where (p_request_group = 'accepted' and request.status = 'accepted')
+            or (p_request_group = 'in_progress' and request.status in ('in_progress', 'awaiting_customer_confirmation'))
           order by request.created_at desc, request.id desc
           limit greatest(1, least(coalesce(p_limit, 5), 20))
           offset greatest(coalesce(p_offset, 0), 0)
@@ -165,7 +167,10 @@ security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
     select case
-        when request.status = p_request_group
+        when (
+            (p_request_group = 'accepted' and request.status = 'accepted')
+            or (p_request_group = 'in_progress' and request.status in ('in_progress', 'awaiting_customer_confirmation'))
+         )
          and p_request_group in ('accepted', 'in_progress')
         then public.get_admin_dispatch_delivery_request(request.id)
         else null
@@ -326,6 +331,14 @@ begin
     returning request.* into v_request;
 
     if not found then
+        select * into v_request
+        from public.delivery_requests as request
+        where request.id = p_request_id
+          and request.status = 'in_progress'
+          and request.assigned_courier_telegram_id = p_courier_telegram_user_id;
+        if found then
+            return public.get_admin_dispatch_delivery_request(v_request.id);
+        end if;
         return null;
     end if;
 
@@ -476,6 +489,14 @@ begin
     returning request.* into v_request;
 
     if not found then
+        select * into v_request
+        from public.delivery_requests as request
+        where request.id = p_request_id
+          and request.assigned_courier_telegram_id = p_courier_telegram_id
+          and request.status = 'awaiting_customer_confirmation';
+        if found then
+            return public.get_courier_delivery_request(p_request_id, p_courier_telegram_id);
+        end if;
         return null;
     end if;
 
@@ -542,6 +563,14 @@ begin
     returning request.* into v_request;
 
     if not found then
+        select * into v_request
+        from public.delivery_requests as request
+        where request.id = p_request_id
+          and request.customer_telegram_id = p_customer_telegram_id
+          and request.status = 'completed';
+        if found then
+            return public.get_customer_delivery_request(p_request_id, p_customer_telegram_id);
+        end if;
         return null;
     end if;
 
@@ -568,9 +597,9 @@ begin
     );
 
     for v_admin_id in
-        select distinct configured_id
-        from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[])) as configured_id
-        where configured_id > 0
+        select distinct administrator.telegram_id
+        from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[])) as administrator(telegram_id)
+        where administrator.telegram_id > 0
     loop
         insert into public.payment_notification_outbox (
             payment_event_id, delivery_event_id, notification_type,
@@ -640,9 +669,9 @@ begin
     ) returning * into v_event;
 
     for v_admin_id in
-        select distinct configured_id
-        from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[])) as configured_id
-        where configured_id > 0
+        select distinct administrator.telegram_id
+        from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[])) as administrator(telegram_id)
+        where administrator.telegram_id > 0
     loop
         insert into public.payment_notification_outbox (
             payment_event_id, delivery_event_id, notification_type,
@@ -713,9 +742,9 @@ begin
     ) returning * into v_event;
 
     for v_admin_id in
-        select distinct configured_id
-        from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[])) as configured_id
-        where configured_id > 0
+        select distinct administrator.telegram_id
+        from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[])) as administrator(telegram_id)
+        where administrator.telegram_id > 0
     loop
         insert into public.payment_notification_outbox (
             payment_event_id, delivery_event_id, notification_type,
