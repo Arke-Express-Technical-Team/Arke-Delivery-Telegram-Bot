@@ -121,3 +121,28 @@ Assignment, reassignment, handoff reporting, receipt confirmation and exception 
 A repeat courier handoff or customer confirmation returns the current state without adding another event or notification. Reassignment and assignment use conditional updates to reject stale actions or competing administrators. Exception reports remain attached to the delivery event history and notify each distinct configured administrator; they do not complete, cancel, or automatically reassign disputed work.
 
 The Python tests cover the in-memory repository contract, Supabase RPC payload/response mapping, role configuration, handler workflows and outbox message construction. The pgTAP test is `supabase/tests/phase_2_courier_dispatch.test.sql`. Apply migrations locally with `supabase db reset` and run `supabase test db`. Production migration application is separate from the code deployment and must be approved and completed before deploying the branch to the production bot.
+
+
+## Phase 3 support, exceptions, and operations
+
+Migration `20270101120000_phase_3_support_and_operations.sql` adds:
+
+- `delivery_support_issues`, with a unique `SUP-XXXXXXXX` reference, source operational event, open/resolved state, resolution text, resolving admin and timestamps. RLS is enabled and direct access is revoked from `anon` and `authenticated`.
+- A trigger that creates a support issue for every new customer delivery problem, courier inability report, or generated overdue-confirmation event. Existing Phase 2 problem events are backfilled.
+- Restricted RPCs for customer-owned issue-reference lookup, admin exception pagination/details, issue resolution, reminder enqueueing and the status dashboard.
+- A last-reminder timestamp on `delivery_requests`, used to prevent repeated reminder insertion.
+- Notification types for customer resolution outcomes and customer/admin overdue reminders. The existing leased notification outbox remains the only delivery mechanism for these messages.
+
+`resolve_delivery_support_issue` locks the issue, checks a unique operation idempotency key, updates only the support issue, records an administrator event, and enqueues the customer outcome in one transaction. It never updates `delivery_requests.status`.
+
+`enqueue_customer_confirmation_reminders` selects overdue requests with row locks and `SKIP LOCKED`, records an overdue event/issue, and inserts customer/admin outbox rows. It excludes requests with an unresolved customer delivery problem. It never transitions an awaiting-confirmation request to completed. The application invokes this RPC every five minutes; the configurable age threshold is `CUSTOMER_CONFIRMATION_REMINDER_HOURS`, default 24, allowed range 1–168.
+
+The admin dashboard RPC returns counts for paid, accepted, in-progress, awaiting-customer-confirmation and completed requests, plus a bounded status page and recent operational activity. All RPC execution is service-role-only.
+
+### Payment recovery safety
+
+The migration creates `payments_one_pending_attempt_per_delivery_idx` as a partial unique index for rows where `status = 'pending'`. Before creating it, a migration preflight checks for historical deliveries with more than one pending attempt and raises an actionable error if any are found. Do not manually mark ambiguous attempts failed to force the migration through; reconcile them with Paystack first.
+
+Customer status checks verify an existing provider reference and enqueue the deterministic reconciliation event. They do not initialize a new checkout. The checkout service returns the current pending authorization URL when one exists. If a second concurrent insert loses the unique-index race, it rereads and reuses that existing attempt or returns a safe retry message while it is still being prepared.
+
+Production migrations are not applied automatically by this application. Apply this migration through the approved migration workflow after review, as with the previous phases.
