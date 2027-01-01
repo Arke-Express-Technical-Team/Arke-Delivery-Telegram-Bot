@@ -113,7 +113,7 @@
   "admin_dispatch_assigned": "Delivery request {request_code} is now in progress and assigned to {courier_username}.",
   "admin_dispatch_reassign_prompt": "Send the reason for reassigning delivery request {request_code}.",
   "admin_dispatch_reassign_choose": "Choose the replacement courier for {request_code}.",
-  "admin_dispatch_no_replacement": "No other courier is configured for this delivery. Add another courier to COURIER_TELEGRAM_USER_IDS and restart the bot before reassigning.",
+  "admin_dispatch_no_replacement": "No other courier is configured for this delivery. Add another courier to the courier allowlist and restart the bot before reassigning.",
   "admin_dispatch_same_courier": "Choose a different courier to reassign this delivery.",
   "admin_dispatch_reassigned": "Delivery request {request_code} has been reassigned to {courier_username}.",
   "admin_dispatch_unavailable": "Dispatch operations are temporarily unavailable. Please try again shortly.",
