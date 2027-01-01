@@ -27,6 +27,27 @@ from models.delivery import DeliveryRequest, DeliveryRequestStatus, Location, Pr
 from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
 
 
+class FakeUsernameResolver:
+    async def resolve_display_username(
+        self, telegram_user_id: int, *, fallback_username: str | None = None
+    ) -> str:
+        usernames = {
+            775051: "@customer_one",
+            880051: "@courier_alpha",
+            880052: "@courier_beta",
+        }
+        return usernames.get(
+            telegram_user_id,
+            f"@{fallback_username}" if fallback_username else "Username unavailable",
+        )
+
+    async def resolve_display_usernames(self, telegram_user_ids: frozenset[int]) -> dict[int, str]:
+        return {
+            user_id: await self.resolve_display_username(user_id)
+            for user_id in telegram_user_ids
+        }
+
+
 class FakeState:
     def __init__(self, data=None):
         self.data = data or {}
@@ -99,6 +120,7 @@ async def test_admin_assigns_configured_courier_and_starts_delivery():
         FakeState(),  # type: ignore[arg-type]
         repository,
         frozenset({880051, 880052}),
+        FakeUsernameResolver(),
     )
 
     request = await repository.get(request_id)
@@ -107,6 +129,8 @@ async def test_admin_assigns_configured_courier_and_starts_delivery():
     assert request.assigned_courier_telegram_id == 880051
     assert callback.message.edit_text.await_count == 1
     assert "ARK-" in callback.message.edit_text.await_args.args[0]
+    assert "@courier_alpha" in callback.message.edit_text.await_args.args[0]
+    assert "880051" not in callback.message.edit_text.await_args.args[0]
     callback.answer.assert_awaited_once()
 
 
@@ -124,6 +148,7 @@ async def test_admin_reassignment_requires_reason_then_changes_current_courier()
         state,  # type: ignore[arg-type]
         repository,
         frozenset({880051, 880052}),
+        FakeUsernameResolver(),
     )
     assert state.current is AdminStates.awaiting_reassignment_reason
 
@@ -133,14 +158,21 @@ async def test_admin_reassignment_requires_reason_then_changes_current_courier()
         state,  # type: ignore[arg-type]
         frozenset({880051, 880052}),
         repository,
+        FakeUsernameResolver(),
     )
     assert state.current is AdminStates.awaiting_reassignment_courier
     keyboard = reason_message.answer.await_args.kwargs["reply_markup"]
     assert [row[0].callback_data for row in keyboard.inline_keyboard] == ["admin:d:rt:880052"]
+    assert "@courier_beta" in keyboard.inline_keyboard[0][0].text
+    assert "880052" not in keyboard.inline_keyboard[0][0].text
 
     same_callback = make_callback("admin:d:rt:880051", 990051)
     await admin_dispatch_action_handler(
-        same_callback, state, repository, frozenset({880051, 880052})  # type: ignore[arg-type]
+        same_callback,
+        state,
+        repository,
+        frozenset({880051, 880052}),  # type: ignore[arg-type]
+        FakeUsernameResolver(),
     )
     same_callback.answer.assert_awaited_once_with(ADMIN_DISPATCH_SAME_COURIER, show_alert=True)
     assert state.current is AdminStates.awaiting_reassignment_courier
@@ -151,9 +183,13 @@ async def test_admin_reassignment_requires_reason_then_changes_current_courier()
         state,  # type: ignore[arg-type]
         repository,
         frozenset({880051, 880052}),
+        FakeUsernameResolver(),
     )
     current = await repository.get(request_id)
     assert current is not None and current.assigned_courier_telegram_id == 880052
+    confirmation = choose_callback.message.answer.await_args.args[0]
+    assert "@courier_beta" in confirmation
+    assert "880052" not in confirmation
     assert state.current is None
 
 
@@ -167,7 +203,11 @@ async def test_reassignment_without_another_courier_leaves_delivery_unchanged():
     state = FakeState()
     callback = make_callback(f"admin:d:r:{request_id}", 990051)
     await admin_dispatch_action_handler(
-        callback, state, repository, frozenset({880051})  # type: ignore[arg-type]
+        callback,
+        state,
+        repository,
+        frozenset({880051}),  # type: ignore[arg-type]
+        FakeUsernameResolver(),
     )
     callback.message.answer.assert_awaited_once_with(ADMIN_DISPATCH_NO_REPLACEMENT)
     assert state.current is None
@@ -274,3 +314,58 @@ async def test_customer_cannot_confirm_another_customers_delivery():
 
     callback.message.edit_text.assert_not_awaited()
     assert callback.answer.await_args.kwargs["show_alert"] is True
+
+
+@pytest.mark.asyncio
+async def test_admin_dispatch_details_show_customer_and_courier_usernames_only():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    await repository.assign_courier(
+        request_id,
+        990051,
+        880051,
+        idempotency_key="assign-for-admin-details",
+    )
+    callback = make_callback(f"admin:d:v:{request_id}:i:0", 990051)
+
+    await admin_dispatch_action_handler(
+        callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,
+        frozenset({880051, 880052}),
+        FakeUsernameResolver(),
+    )
+
+    message = callback.message.edit_text.await_args.args[0]
+    assert "@customer_one" in message
+    assert "@courier_alpha" in message
+    assert "775051" not in message
+    assert "880051" not in message
+
+
+@pytest.mark.asyncio
+async def test_admin_assignment_keyboard_labels_couriers_with_usernames():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    callback = make_callback(f"admin:d:v:{request_id}:a:0", 990051)
+
+    await admin_dispatch_action_handler(
+        callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,
+        frozenset({880051, 880052}),
+        FakeUsernameResolver(),
+    )
+
+    keyboard = callback.message.edit_text.await_args.kwargs["reply_markup"]
+    labels = [row[0].text for row in keyboard.inline_keyboard[:-1]]
+    callbacks = [row[0].callback_data for row in keyboard.inline_keyboard[:-1]]
+    assert labels == [
+        "Assign courier · @courier_alpha",
+        "Assign courier · @courier_beta",
+    ]
+    assert callbacks == [
+        f"admin:d:a:{request_id}:880051",
+        f"admin:d:a:{request_id}:880052",
+    ]
+    assert all("8800" not in label for label in labels)

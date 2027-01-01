@@ -108,6 +108,7 @@ def fake_payment_service():
                     dropoff=Location("lydia", "Lydia"),
                     price=PricingResult(Decimal("850.00"), "NGN"),
                     customer_telegram_id=123456789,
+                    customer_telegram_username="sample_customer",
                     reference_code="ARK-7K3F",
                 )
             ),
@@ -371,3 +372,60 @@ async def test_worker_sends_customer_receipt_actions_after_courier_handoff():
         "deliveries:problem:delivery-123",
     ]
     assert repository.sent_notifications == ["customer-handoff-1"]
+
+
+@pytest.mark.asyncio
+async def test_operational_exception_notifications_display_usernames_not_ids():
+    class FakeUsernameResolver:
+        async def resolve_display_username(
+            self, telegram_user_id: int, *, fallback_username: str | None = None
+        ) -> str:
+            usernames = {880051: "@courier_alpha", 123456789: "@customer_one"}
+            return usernames.get(
+                telegram_user_id,
+                f"@{fallback_username}" if fallback_username else "Username unavailable",
+            )
+
+    payment_service = fake_payment_service()
+    repository = FakeWebhookRepository()
+    repository.events = []
+    repository.notifications = [
+        {
+            "id": "courier-unable-notification",
+            "notification_type": "courier_unable_to_deliver_admin",
+            "telegram_chat_id": 987654321,
+            "delivery_request_id": "delivery-123",
+            "notification_payload": {
+                "courier_id": 880051,
+                "reason": "Unable to reach the drop-off",
+            },
+        },
+        {
+            "id": "customer-problem-notification",
+            "notification_type": "customer_delivery_problem_admin",
+            "telegram_chat_id": 987654321,
+            "delivery_request_id": "delivery-123",
+            "notification_payload": {"reason": "Customer has not received the item"},
+        },
+    ]
+    bot = type("FakeBot", (), {"send_message": AsyncMock()})()
+    worker = PaystackWebhookWorker(
+        payment_service,  # type: ignore[arg-type]
+        FakePayments(),  # type: ignore[arg-type]
+        repository,  # type: ignore[arg-type]
+        bot,  # type: ignore[arg-type]
+        telegram_username_resolver=FakeUsernameResolver(),  # type: ignore[arg-type]
+    )
+
+    await worker.run_once()
+
+    messages = [call.args[1] for call in bot.send_message.await_args_list]
+    assert len(messages) == 2
+    assert "@courier_alpha" in messages[0]
+    assert "880051" not in messages[0]
+    assert "@customer_one" in messages[1]
+    assert "123456789" not in messages[1]
+    assert repository.sent_notifications == [
+        "courier-unable-notification",
+        "customer-problem-notification",
+    ]

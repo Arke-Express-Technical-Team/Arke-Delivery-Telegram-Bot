@@ -14,6 +14,10 @@ Authorization uses the Telegram update's `from_user.id`, never a username. The r
 
 Each configured administrator must open the bot and send `/start` once before receiving private notifications. Telegram does not allow a bot to initiate a private conversation with a user who has not started it. After that, an administrator's `/start` opens the operations dashboard; customers retain the existing delivery entry point.
 
+## Displaying Telegram users
+
+Numeric Telegram IDs remain the internal identity used by role allowlists, authorization checks, database queries, callback data, and notification routing. User-facing messages do not display those IDs. The shared `TelegramUsernameResolver` looks up each referenced user through Telegram using the internal ID, caches successful lookups, and supplies the username for admin and dispatch messages. If Telegram does not provide a username or a lookup is unavailable, the bot displays `Username unavailable`; it never substitutes the numeric ID. Usernames are display-only and are not used for authorization.
+
 ## Paid requests dashboard
 
 The dashboard lists requests only when both conditions are true:
@@ -21,7 +25,7 @@ The dashboard lists requests only when both conditions are true:
 - `delivery_requests.status = 'paid'`
 - At least one related `payments.status = 'success'`
 
-The database functions `list_paid_delivery_requests` and `get_paid_delivery_request` apply those conditions. The dashboard is paginated and the individual view shows the Telegram identity, route, amount, payment status, and creation timestamp.
+The database functions `list_paid_delivery_requests` and `get_paid_delivery_request` apply those conditions. The dashboard is paginated and the individual view shows the customer's Telegram username, route, amount, payment status, and creation timestamp.
 
 The Accept request action calls `accept_paid_delivery_request`. It updates only a request that is still `paid` and has a successful payment attempt. The database records `accepted_by_telegram_id` and `accepted_at`. The conditional update is the concurrency boundary: PostgreSQL serializes competing updates to the same row and re-checks `status = 'paid'` after the winning transaction commits. Only one administrator can change the request from `paid` to `accepted`. A retry by that same winning administrator returns the original accepted result without updating the row again; a different administrator receives a handled-state response and cannot replace the original administrator or timestamp.
 
