@@ -48,11 +48,23 @@ Implemented on branch `feat/phase-2-courier-dispatch-fulfillment`. The courier a
 
 ## Phase 3 — Support and operational visibility
 
-- [ ] **13. Add customer support.** Provide a Help action and a delivery-specific problem report. Save the reference and issue for admin follow-up and acknowledge receipt.
-- [ ] **14. Add an exceptions queue.** Surface delivery problems and overdue customer confirmations. Let admins record a resolution and communicate the outcome. Decide the reminder interval with the operator; do not silently complete disputed deliveries.
-- [ ] **15. Expand admin dashboard.** Add counts and paginated lists for paid, accepted, in-progress, awaiting confirmation and completed requests. Show assignment and recent activity.
-- [ ] **16. Add cancellation and payment resolution.** Define who can cancel at each stage, capture reasons and track any refund decision separately. Start with manual refund coordination if that is the operating policy.
-- [ ] **17. Improve payment recovery.** Make unpaid requests and retry options understandable. Show payment confirmation delays and a support path without creating duplicate charges.
+- [x] **13. Add customer support.** Added a Help entry point and persisted delivery-specific support references for any active customer-owned delivery. Customer/courier reports create support issues through database RPCs/triggers; customers receive an acknowledgment with the support reference.
+- [x] **14. Add an exceptions queue.** Added paginated open customer/courier issues and overdue confirmations. Admins can record a resolution; the customer outcome is queued through the notification outbox. The request lifecycle is not changed by issue resolution or reminders.
+- [x] **15. Expand admin dashboard.** Added counts and paginated status views for paid, accepted, in-progress, awaiting-customer-confirmation and completed requests, including assignment and recent activity.
+- [ ] **16. Add cancellation and payment resolution.** EXCLUDED from this implementation as requested. No Phase 3 cancellation or refund workflow has been added.
+- [x] **17. Improve payment recovery.** Added explicit payment-status checks and clearer retry guidance. A partial unique index and service-side reuse rule prevent multiple pending checkout attempts for one delivery. Verified failed/abandoned attempts are closed through a pending-only RPC, so a delayed check cannot overwrite a webhook-confirmed success.
+
+
+
+### Phase 3 implementation note
+
+Implemented on branch `feat/phase-3-support-operational-visibility`. The migration is `supabase/migrations/20270101120000_phase_3_support_and_operations.sql` and must be applied to the target Supabase environment before deploying this application version.
+
+- Reminder default: 24 hours after courier handoff. Configure with `CUSTOMER_CONFIRMATION_REMINDER_HOURS` (valid range: 1–168 hours). Confirm the interval with the operator before production rollout.
+- Reminders are deduplicated in the database and use the existing notification outbox. They do not complete requests. Any unresolved support issue suppresses automatic confirmation reminders until staff resolves the issue.
+- Support resolution records an operational event and queues the written outcome to the customer. It does not change delivery status or payment status.
+- One pending Paystack attempt per delivery is enforced by a partial unique index. The migration deliberately fails with a clear error if historical duplicate pending attempts exist; reconcile them with Paystack before retrying the migration.
+- Item 16 remains unchecked and is not part of this branch.
 
 ## Phase 4 — Founder oversight
 

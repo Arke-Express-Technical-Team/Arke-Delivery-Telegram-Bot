@@ -17,6 +17,7 @@ from bot.messages import (
 from bot.states.delivery import CustomerDeliveryStates
 from models.delivery import DeliveryRequestStatus
 from services.contracts import DeliveryRequestRepository
+from services.operations_contracts import OperationsRepository
 
 logger = logging.getLogger(__name__)
 router = Router(name="customer_delivery_actions")
@@ -65,7 +66,10 @@ async def start_customer_delivery_problem_handler(
         )
         if (
             request is None
-            or request.status is not DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION
+            or request.status in {
+                DeliveryRequestStatus.COMPLETED,
+                DeliveryRequestStatus.CANCELLED,
+            }
         ):
             await callback.answer(CUSTOMER_DELIVERY_ACTION_STALE, show_alert=True)
             return
@@ -91,6 +95,7 @@ async def collect_customer_delivery_problem_handler(
     state: FSMContext,
     delivery_request_repository: DeliveryRequestRepository,
     admin_telegram_user_ids: frozenset[int],
+    operations_repository: OperationsRepository | None = None,
 ) -> None:
     reason = (message.text or "").strip()
     if not 3 <= len(reason) <= 500:
@@ -103,16 +108,31 @@ async def collect_customer_delivery_problem_handler(
         await message.answer(CUSTOMER_DELIVERY_ACTION_STALE)
         return
     try:
-        reported = await delivery_request_repository.report_customer_delivery_problem(
-            request_id,
-            message.from_user.id,
-            reason,
-            tuple(sorted(admin_telegram_user_ids)),
-            idempotency_key=(
-                f"telegram:customer:{message.chat.id}:"
-                f"{message.from_user.id}:{message.message_id}"
-            ),
+        idempotency_key = (
+            f"telegram:customer:{message.chat.id}:"
+            f"{message.from_user.id}:{message.message_id}"
         )
+        issue_reference = "pending"
+        if operations_repository is not None:
+            issue = await operations_repository.create_customer_delivery_support_issue(
+                request_id,
+                message.from_user.id,
+                reason,
+                tuple(sorted(admin_telegram_user_ids)),
+                idempotency_key=idempotency_key,
+            )
+            reported = issue is not None
+            if issue is not None:
+                issue_reference = str(issue.get("reference_code", "pending"))
+        else:
+            # Keep the Phase 2 repository operation available to isolated legacy tests.
+            reported = await delivery_request_repository.report_customer_delivery_problem(
+                request_id,
+                message.from_user.id,
+                reason,
+                tuple(sorted(admin_telegram_user_ids)),
+                idempotency_key=idempotency_key,
+            )
         await state.clear()
         if not reported:
             await message.answer(CUSTOMER_DELIVERY_ACTION_STALE)
@@ -125,6 +145,7 @@ async def collect_customer_delivery_problem_handler(
             format_message(
                 CUSTOMER_DELIVERY_PROBLEM_RECEIVED,
                 request_code=request_code,
+                issue_reference=issue_reference,
             )
         )
     except Exception:

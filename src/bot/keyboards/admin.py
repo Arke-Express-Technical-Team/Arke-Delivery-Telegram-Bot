@@ -72,6 +72,14 @@ def build_admin_dashboard_keyboard(
             )
         ]
     )
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text="Operations overview",
+                callback_data="admin:ops:home",
+            )
+        ]
+    )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

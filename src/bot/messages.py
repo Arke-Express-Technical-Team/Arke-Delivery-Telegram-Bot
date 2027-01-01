@@ -267,3 +267,26 @@ def format_dropoff_prompt(pickup_name: str) -> str:
         pickup_name=pickup_name,
     )
     return f"{DROPOFF_PROMPT}\n\n{selected_pickup}"
+
+
+# Phase 3 support, exceptions, operations visibility, and payment recovery.
+SUPPORT_HELP_BUTTON_LABEL = _MESSAGES["support_help_button_label"]
+SUPPORT_HELP_MESSAGE = _MESSAGES["support_help_message"]
+SUPPORT_ISSUE_RESOLVED_CUSTOMER = _MESSAGES["support_issue_resolved_customer"]
+CUSTOMER_CONFIRMATION_REMINDER_MESSAGE = _MESSAGES["customer_confirmation_reminder_message"]
+CUSTOMER_CONFIRMATION_OVERDUE_ADMIN = _MESSAGES["customer_confirmation_overdue_admin"]
+ADMIN_OPERATIONS_DASHBOARD_TITLE = _MESSAGES["admin_operations_dashboard_title"]
+ADMIN_OPERATIONS_RECENT_ACTIVITY_TITLE = _MESSAGES["admin_operations_recent_activity_title"]
+ADMIN_OPERATIONS_EMPTY_REQUESTS = _MESSAGES["admin_operations_empty_requests"]
+ADMIN_OPERATIONS_EXCEPTIONS_TITLE = _MESSAGES["admin_operations_exceptions_title"]
+ADMIN_OPERATIONS_EMPTY_EXCEPTIONS = _MESSAGES["admin_operations_empty_exceptions"]
+ADMIN_OPERATIONS_ISSUE_DETAILS = _MESSAGES["admin_operations_issue_details"]
+ADMIN_OPERATIONS_RESOLUTION_PROMPT = _MESSAGES["admin_operations_resolution_prompt"]
+ADMIN_OPERATIONS_RESOLUTION_SAVED = _MESSAGES["admin_operations_resolution_saved"]
+PAYMENT_CHECK_STATUS_BUTTON_LABEL = _MESSAGES["payment_check_status_button_label"]
+PAYMENT_STATUS_CONFIRMED_MESSAGE = _MESSAGES["payment_status_confirmed_message"]
+PAYMENT_STATUS_PENDING_MESSAGE = _MESSAGES["payment_status_pending_message"]
+PAYMENT_STATUS_CHECK_FAILED_MESSAGE = _MESSAGES["payment_status_check_failed_message"]
+PAYMENT_CONFIRMATION_DELAY_NOTE = _MESSAGES["payment_confirmation_delay_note"]
+
+CUSTOMER_SUPPORT_ISSUE_ADMIN = _MESSAGES["customer_support_issue_admin"]

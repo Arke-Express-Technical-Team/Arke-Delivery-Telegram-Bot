@@ -111,8 +111,10 @@ async def test_valid_email_returns_hosted_checkout_button() -> None:
     buttons = [button for row in keyboard.inline_keyboard for button in row]
     assert buttons[0].url == attempt.checkout_url
     assert buttons[0].text == "Pay Securely with Paystack"
-    assert buttons[1].text == "Cancel request"
-    assert buttons[1].callback_data == "payment:cancel:delivery-123"
+    assert buttons[1].text == "Check payment status"
+    assert buttons[1].callback_data == "payment:check:delivery-123"
+    assert buttons[2].text == "Cancel request"
+    assert buttons[2].callback_data == "payment:cancel:delivery-123"
     checkout_message = message.answer.await_args.args[0]
     assert "ARK-7K3F" in checkout_message
     assert "Chapel" in checkout_message

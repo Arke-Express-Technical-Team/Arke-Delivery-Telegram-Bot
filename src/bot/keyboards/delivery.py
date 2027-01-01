@@ -13,12 +13,14 @@ from bot.messages import (
     MY_DELIVERIES_BUTTON_LABEL,
     OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
+    PAYMENT_CHECK_STATUS_BUTTON_LABEL,
     PAYMENT_CONTACT_OWNER_BUTTON_LABEL,
     PAYMENT_PAY_NOW_BUTTON_LABEL,
     PAYMENT_RESUME_BUTTON_LABEL,
     PAYMENT_RETRY_BUTTON_LABEL,
     PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE,
     START_DELIVERY_BUTTON_LABEL,
+    SUPPORT_HELP_BUTTON_LABEL,
     format_message,
 )
 from models.delivery import DeliveryRequest, Location
@@ -51,6 +53,14 @@ def build_start_keyboard(
             InlineKeyboardButton(
                 text=START_DELIVERY_BUTTON_LABEL,
                 callback_data="delivery:start",
+            )
+        ]
+    )
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=SUPPORT_HELP_BUTTON_LABEL,
+                callback_data="support:help",
             )
         ]
     )
@@ -171,6 +181,12 @@ def build_paystack_checkout_keyboard(
                 InlineKeyboardButton(
                     text="Pay Securely with Paystack",
                     url=authorization_url,
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=PAYMENT_CHECK_STATUS_BUTTON_LABEL,
+                    callback_data=f"payment:check:{delivery_request_id}",
                 )
             ],
             [

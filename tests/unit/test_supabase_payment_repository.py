@@ -74,6 +74,21 @@ class FakeSession:
     async def __aexit__(self, *args: object) -> None:
         return None
 
+    def post(
+        self,
+        url: str,
+        *,
+        json: dict[str, Any] | None,
+        headers: dict[str, str],
+    ) -> FakeResponse:
+        return self.request(
+            "POST",
+            url,
+            params=None,
+            json=json,
+            headers=headers,
+        )
+
     def request(
         self,
         method: str,
@@ -249,6 +264,43 @@ async def test_update_status_wraps_supabase_errors(monkeypatch):
 
     with pytest.raises(PaymentStatusUpdateError, match="HTTP 500"):
         await repository.update_status(PAYMENT_REFERENCE, PaymentStatus.FAILED)
+
+
+@pytest.mark.asyncio
+async def test_mark_pending_terminal_uses_atomic_rpc_and_maps_updated_attempt(monkeypatch):
+    failed_record = payment_record("failed")
+    session = FakeSession([FakeResponse(200, failed_record)])
+    repository = fake_repository(monkeypatch, session)
+
+    updated = await repository.mark_pending_terminal(
+        PAYMENT_REFERENCE,
+        PaymentStatus.FAILED,
+    )
+
+    request = session.requests[0]
+    assert updated is not None
+    assert updated.status is PaymentStatus.FAILED
+    assert request["method"] == "POST"
+    assert request["url"] == (
+        "http://127.0.0.1:65431/rest/v1/rpc/mark_pending_payment_attempt_terminal"
+    )
+    assert request["json"] == {
+        "p_provider_reference": PAYMENT_REFERENCE,
+        "p_target_status": "failed",
+    }
+
+
+@pytest.mark.asyncio
+async def test_mark_pending_terminal_returns_none_when_a_success_won_the_race(monkeypatch):
+    session = FakeSession([FakeResponse(200, None)])
+    repository = fake_repository(monkeypatch, session)
+
+    updated = await repository.mark_pending_terminal(
+        PAYMENT_REFERENCE,
+        PaymentStatus.FAILED,
+    )
+
+    assert updated is None
 
 
 @pytest.mark.asyncio

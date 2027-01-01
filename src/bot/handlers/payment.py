@@ -18,9 +18,13 @@ from bot.messages import (
     PAYMENT_CANCELLATION_FAILED_MESSAGE,
     PAYMENT_CANCELLED_MESSAGE,
     PAYMENT_CHECKOUT_MESSAGE,
+    PAYMENT_CONFIRMATION_DELAY_NOTE,
     PAYMENT_EMAIL_PROMPT_MESSAGE,
     PAYMENT_INITIALIZATION_FAILED_MESSAGE,
     PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE,
+    PAYMENT_STATUS_CHECK_FAILED_MESSAGE,
+    PAYMENT_STATUS_CONFIRMED_MESSAGE,
+    PAYMENT_STATUS_PENDING_MESSAGE,
     PAYMENT_UNAVAILABLE_MESSAGE,
 )
 from bot.states.delivery import DeliveryRequestStates
@@ -34,6 +38,7 @@ from services.paystack_service import (
     PaystackInitializationError,
     PaystackNotConfiguredError,
     PaystackPaymentService,
+    PaystackVerificationError,
     is_valid_email,
 )
 
@@ -329,9 +334,71 @@ async def collect_payment_email_handler(
                 current_request,
                 payment_status=attempt.status.value.replace("_", " ").title(),
             )
-        ),
+        ) + "\n\n" + PAYMENT_CONFIRMATION_DELAY_NOTE,
         reply_markup=build_paystack_checkout_keyboard(
             attempt.checkout_url,
             delivery_request_id,
         ),
     )
+
+
+
+@router.callback_query(F.data.startswith("payment:check:"))
+async def check_payment_status_handler(
+    callback: CallbackQuery,
+    delivery_request_repository: DeliveryRequestRepository,
+    payment_service: PaystackPaymentService,
+) -> None:
+    """Check an existing checkout without initializing another payment attempt."""
+    delivery_request_id = (callback.data or "").removeprefix("payment:check:")
+    try:
+        request = await delivery_request_repository.get_for_customer(
+            delivery_request_id,
+            callback.from_user.id,
+        )
+        if request is None:
+            await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
+            return
+
+        if request.status is not DeliveryRequestStatus.PENDING_PAYMENT:
+            if request.payment_status.value == "success":
+                if isinstance(callback.message, Message):
+                    await callback.message.answer(
+                        PAYMENT_STATUS_CONFIRMED_MESSAGE.format(
+                            request_code=request.reference_code
+                        )
+                    )
+                await callback.answer()
+                return
+            await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
+            return
+
+        queued = await payment_service.reconcile_delivery_pending_attempts(
+            delivery_request_id
+        )
+        if queued:
+            response = (
+                "Paystack reports a successful payment for this request. "
+                "We have queued the confirmation for processing. Do not pay again; "
+                "we will update you here."
+            )
+        else:
+            response = PAYMENT_STATUS_PENDING_MESSAGE.format(
+                request_code=request.reference_code
+            )
+        if isinstance(callback.message, Message):
+            await callback.message.answer(
+                response,
+                reply_markup=build_retry_payment_keyboard(delivery_request_id),
+            )
+        await callback.answer()
+    except (PaystackVerificationError, PaystackNotConfiguredError):
+        logger.exception("Could not verify payment status for request %s", delivery_request_id)
+        if isinstance(callback.message, Message):
+            await callback.message.answer(PAYMENT_STATUS_CHECK_FAILED_MESSAGE)
+        await callback.answer()
+    except Exception:
+        logger.exception("Payment status check failed for request %s", delivery_request_id)
+        if isinstance(callback.message, Message):
+            await callback.message.answer(PAYMENT_STATUS_CHECK_FAILED_MESSAGE)
+        await callback.answer()
