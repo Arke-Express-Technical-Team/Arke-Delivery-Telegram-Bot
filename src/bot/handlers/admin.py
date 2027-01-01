@@ -182,7 +182,6 @@ async def admin_action_handler(
                 return
             customer_username = await telegram_username_resolver.resolve_display_username(
                 request.customer_telegram_id,
-                fallback_username=request.customer_telegram_username,
             )
             if isinstance(callback.message, Message):
                 await callback.message.edit_text(
