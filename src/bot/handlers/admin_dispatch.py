@@ -37,6 +37,7 @@ from bot.messages import (
 from bot.states.delivery import AdminStates
 from models.delivery import AdminDeliveryRequest, AdminDeliveryRequestPage
 from services.contracts import DeliveryRequestRepository
+from services.telegram_username_service import TelegramUsernameResolver
 
 logger = logging.getLogger(__name__)
 router = Router(name="admin_dispatch")
@@ -51,27 +52,22 @@ def _timestamp(value: datetime | None) -> str:
     return timestamp.astimezone(LAGOS_TIMEZONE).strftime("%d %b %Y, %I:%M %p WAT")
 
 
-def _format_dispatch_details(request: AdminDeliveryRequest) -> str:
-    username = (
-        f"@{request.customer_telegram_username}"
-        if request.customer_telegram_username
-        else "Not provided"
-    )
-    courier_id = (
-        str(request.assigned_courier_telegram_id)
-        if request.assigned_courier_telegram_id
-        else "Not assigned"
-    )
+def _format_dispatch_details(
+    request: AdminDeliveryRequest,
+    *,
+    customer_username: str,
+    courier_username: str,
+) -> str:
     return format_message(
         ADMIN_DISPATCH_REQUEST_DETAILS,
         request_code=escape(request.reference_code),
         status=escape(request.status.value.replace("_", " ").title()),
-        customer_username=escape(username),
+        customer_username=escape(customer_username),
         pickup_name=escape(request.pickup.name),
         dropoff_name=escape(request.dropoff.name),
         currency=escape(request.price.currency),
         amount=request.price.amount,
-        courier_id=escape(courier_id),
+        courier_username=escape(courier_username),
         assigned_at=escape(_timestamp(request.assigned_at)),
     )
 
@@ -130,6 +126,7 @@ async def admin_dispatch_action_handler(
     state: FSMContext,
     delivery_request_repository: DeliveryRequestRepository,
     courier_telegram_user_ids: frozenset[int],
+    telegram_username_resolver: TelegramUsernameResolver,
 ) -> None:
     parts = (callback.data or "").split(":")
     try:
@@ -168,7 +165,22 @@ async def admin_dispatch_action_handler(
             if request is None:
                 await callback.answer(ADMIN_DISPATCH_STALE, show_alert=True)
                 return
-            detail = _format_dispatch_details(request)
+            customer_username = await telegram_username_resolver.resolve_display_username(
+                request.customer_telegram_id,
+                fallback_username=request.customer_telegram_username,
+            )
+            courier_username = (
+                await telegram_username_resolver.resolve_display_username(
+                    request.assigned_courier_telegram_id
+                )
+                if request.assigned_courier_telegram_id is not None
+                else "Not assigned"
+            )
+            detail = _format_dispatch_details(
+                request,
+                customer_username=customer_username,
+                courier_username=courier_username,
+            )
             if group == "accepted" and not courier_telegram_user_ids:
                 detail = f"{detail}\n\n{ADMIN_DISPATCH_NO_COURIERS}"
             if isinstance(callback.message, Message):
@@ -178,7 +190,13 @@ async def admin_dispatch_action_handler(
                         request,
                         request_group=group,
                         offset=offset,
-                        courier_telegram_user_ids=courier_telegram_user_ids,
+                        courier_telegram_usernames=(
+                            await telegram_username_resolver.resolve_display_usernames(
+                                courier_telegram_user_ids
+                            )
+                            if group == "accepted"
+                            else {}
+                        ),
                     ),
                     parse_mode="HTML",
                 )
@@ -200,12 +218,15 @@ async def admin_dispatch_action_handler(
             if assigned is None:
                 await callback.answer(ADMIN_DISPATCH_STALE, show_alert=True)
                 return
+            courier_username = await telegram_username_resolver.resolve_display_username(
+                courier_id
+            )
             if isinstance(callback.message, Message):
                 await callback.message.edit_text(
                     format_message(
                         ADMIN_DISPATCH_ASSIGNED,
                         request_code=escape(assigned.reference_code),
-                        courier_id=courier_id,
+                        courier_username=escape(courier_username),
                     ),
                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                         InlineKeyboardButton(
@@ -281,12 +302,15 @@ async def admin_dispatch_action_handler(
             if updated is None:
                 await callback.answer(ADMIN_DISPATCH_STALE, show_alert=True)
                 return
+            courier_username = await telegram_username_resolver.resolve_display_username(
+                courier_id
+            )
             if isinstance(callback.message, Message):
                 await callback.message.answer(
                     format_message(
                         ADMIN_DISPATCH_REASSIGNED,
                         request_code=escape(updated.reference_code),
-                        courier_id=courier_id,
+                        courier_username=escape(courier_username),
                     ),
                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                         InlineKeyboardButton(
@@ -312,6 +336,7 @@ async def collect_reassignment_reason_handler(
     state: FSMContext,
     courier_telegram_user_ids: frozenset[int],
     delivery_request_repository: DeliveryRequestRepository,
+    telegram_username_resolver: TelegramUsernameResolver,
 ) -> None:
     reason = (message.text or "").strip()
     if not 3 <= len(reason) <= 500:
@@ -342,11 +367,14 @@ async def collect_reassignment_reason_handler(
         return
     await state.update_data(reassignment_reason=reason)
     await state.set_state(AdminStates.awaiting_reassignment_courier)
+    replacement_usernames = await telegram_username_resolver.resolve_display_usernames(
+        replacement_ids
+    )
     await message.answer(
         format_message(
             ADMIN_DISPATCH_REASSIGN_CHOOSE,
             request_code=escape(request.reference_code),
         ),
-        reply_markup=build_admin_dispatch_reassignment_keyboard(replacement_ids),
+        reply_markup=build_admin_dispatch_reassignment_keyboard(replacement_usernames),
         parse_mode="HTML",
     )
