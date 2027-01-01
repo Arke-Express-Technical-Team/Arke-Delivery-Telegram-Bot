@@ -2,6 +2,10 @@
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+def _count_value(value: object) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
 PAGE_SIZE = 5
 STATUSES = (
     ("paid", "Paid"),
@@ -23,7 +27,7 @@ def build_operations_dashboard_keyboard(
     rows = [
         [
             InlineKeyboardButton(
-                text=f"{label} · {int(counts.get(key, 0) or 0)}",
+                text=f"{label} · {_count_value(counts.get(key))}",
                 callback_data=f"admin:ops:status:{key}:0",
             )
         ]
