@@ -363,7 +363,7 @@ begin
 
     return jsonb_build_object('total', v_total, 'issues', v_issues);
 end;
-$phase3$;
+$$;
 
 create or replace function public.get_admin_delivery_support_issue(p_issue_id uuid)
 returns jsonb
