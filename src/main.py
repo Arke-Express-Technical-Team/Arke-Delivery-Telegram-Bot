@@ -158,7 +158,7 @@ async def main() -> None:
         await runner.setup()
         site = web.TCPSite(runner, host=settings.http_host, port=settings.port)
         await site.start()
-        await register_bot_commands(bot)
+        await register_bot_commands(bot, admin_telegram_user_ids, courier_telegram_user_ids)
 
         webhook_registered = await bot.set_webhook(
             url=settings.telegram_webhook_url,

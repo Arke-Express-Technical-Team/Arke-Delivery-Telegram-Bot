@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from aiogram.types import BotCommandScopeChat, BotCommandScopeDefault
 from pydantic import SecretStr
 
 import main as application
@@ -23,7 +24,20 @@ def test_command_registry_contains_only_the_supported_start_command() -> None:
 async def test_register_bot_commands_publishes_the_central_command_list() -> None:
     bot = SimpleNamespace(set_my_commands=AsyncMock())
     await register_bot_commands(bot)  # type: ignore[arg-type]
-    bot.set_my_commands.assert_awaited_once_with(list(BOT_COMMANDS))
+    bot.set_my_commands.assert_awaited_once_with(list(BOT_COMMANDS), scope=BotCommandScopeDefault())
+
+
+@pytest.mark.asyncio
+async def test_register_bot_commands_uses_role_descriptions() -> None:
+    bot = SimpleNamespace(set_my_commands=AsyncMock())
+    await register_bot_commands(bot, frozenset({11}), frozenset({11, 22}))  # type: ignore[arg-type]
+    calls = bot.set_my_commands.await_args_list
+    assert len(calls) == 3
+    assert calls[0].kwargs["scope"] == BotCommandScopeDefault()
+    assert calls[1].kwargs["scope"] == BotCommandScopeChat(chat_id=22)
+    assert calls[1].args[0][0].description == "Open your courier menu."
+    assert calls[2].kwargs["scope"] == BotCommandScopeChat(chat_id=11)
+    assert calls[2].args[0][0].description == "Open the operations dashboard."
 
 
 @pytest.mark.asyncio
@@ -70,7 +84,7 @@ async def test_main_registers_telegram_webhook_and_keeps_http_server_running(
         set_webhook=set_webhook,
     )
 
-    async def register_commands(_bot: object) -> None:
+    async def register_commands(_bot: object, _admin_ids: object, _courier_ids: object) -> None:
         events.append("register_commands")
 
     async def wait_for_shutdown() -> None:
