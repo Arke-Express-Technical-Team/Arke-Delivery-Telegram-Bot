@@ -19,6 +19,7 @@ from models.delivery import (
 )
 from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
 from repositories.payment_repository import InMemoryPaymentRepository
+from services.contracts import PaymentCreationError
 from services.paystack_service import (
     InvalidPaystackWebhookSignature,
     PaystackGateway,
@@ -185,6 +186,70 @@ async def test_start_checkout_converts_ngn_to_kobo_and_persists_pending_attempt(
     assert re.fullmatch(r"arke-[0-9a-f]{32}", gateway.initialization["reference"])
     stored = await payments.get_by_reference(attempt.provider_reference)
     assert stored == attempt
+
+
+@pytest.mark.asyncio
+async def test_start_checkout_reuses_existing_pending_checkout_instead_of_creating_a_second():
+    service, gateway, payments, _, delivery_id = await make_service()
+    gateway.verification["status"] = "ongoing"
+    previous = PaymentAttempt(
+        delivery_request_id=delivery_id,
+        provider_reference="arke-existing-pending-reference",
+        amount=Decimal("707.50"),
+    )
+    await payments.create(previous)
+    stored = await payments.update_status(
+        previous.provider_reference,
+        PaymentStatus.PENDING,
+        checkout_url="https://checkout.paystack.com/existing-session",
+    )
+    assert stored is not None
+
+    attempt = await service.start_checkout(delivery_id, "customer@example.com")
+
+    assert attempt.provider_reference == previous.provider_reference
+    assert attempt.checkout_url == "https://checkout.paystack.com/existing-session"
+    assert gateway.initialization == {}
+
+
+@pytest.mark.asyncio
+async def test_in_memory_repository_rejects_second_pending_attempt_for_one_delivery():
+    service, _, payments, _, delivery_id = await make_service()
+    del service
+    first = PaymentAttempt(
+        delivery_request_id=delivery_id,
+        provider_reference="arke-first-pending-reference",
+        amount=Decimal("707.50"),
+    )
+    second = PaymentAttempt(
+        delivery_request_id=delivery_id,
+        provider_reference="arke-second-pending-reference",
+        amount=Decimal("707.50"),
+    )
+    await payments.create(first)
+
+    with pytest.raises(PaymentCreationError, match="pending payment attempt already exists"):
+        await payments.create(second)
+
+
+@pytest.mark.asyncio
+async def test_customer_payment_status_reconciliation_queues_success_without_new_checkout():
+    service, gateway, payments, _, delivery_id = await make_service()
+    await payments.create(
+        PaymentAttempt(
+            delivery_request_id=delivery_id,
+            provider_reference="arke-check-status-reference",
+            amount=Decimal("707.50"),
+        )
+    )
+
+    queued = await service.reconcile_delivery_pending_attempts(delivery_id)
+
+    assert queued is True
+    assert gateway.initialization == {}
+    assert "paystack:reconciliation:arke-check-status-reference" in (
+        service._webhook_repository.events
+    )
 
 
 @pytest.mark.asyncio
