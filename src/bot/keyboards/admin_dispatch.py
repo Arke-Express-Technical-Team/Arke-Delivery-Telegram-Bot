@@ -1,5 +1,7 @@
 """Keyboard builders for administrator dispatch and courier assignment."""
 
+from collections.abc import Mapping
+
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from bot.messages import (
@@ -66,14 +68,14 @@ def build_admin_dispatch_request_keyboard(
     *,
     request_group: str,
     offset: int,
-    courier_telegram_user_ids: frozenset[int],
+    courier_telegram_usernames: Mapping[int, str],
 ) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     if request_group == "accepted":
-        for courier_id in sorted(courier_telegram_user_ids):
+        for courier_id, courier_username in sorted(courier_telegram_usernames.items()):
             rows.append([
                 InlineKeyboardButton(
-                    text=f"{ADMIN_DISPATCH_ASSIGN_BUTTON_LABEL} · {courier_id}",
+                    text=f"{ADMIN_DISPATCH_ASSIGN_BUTTON_LABEL} · {courier_username}",
                     callback_data=f"admin:d:a:{request.id}:{courier_id}",
                 )
             ])
@@ -98,14 +100,14 @@ def build_admin_dispatch_request_keyboard(
 
 
 def build_admin_dispatch_reassignment_keyboard(
-    courier_telegram_user_ids: frozenset[int],
+    courier_telegram_usernames: Mapping[int, str],
 ) -> InlineKeyboardMarkup:
     rows = [
         [InlineKeyboardButton(
-            text=f"Assign · {courier_id}",
+            text=f"Assign · {courier_username}",
             callback_data=f"admin:d:rt:{courier_id}",
         )]
-        for courier_id in sorted(courier_telegram_user_ids)
+        for courier_id, courier_username in sorted(courier_telegram_usernames.items())
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
