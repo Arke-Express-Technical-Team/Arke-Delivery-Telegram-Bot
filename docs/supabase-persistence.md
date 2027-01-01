@@ -135,7 +135,7 @@ Migration `20270101120000_phase_3_support_and_operations.sql` adds:
 
 `resolve_delivery_support_issue` locks the issue, checks a unique operation idempotency key, updates only the support issue, records an administrator event, and enqueues the customer outcome in one transaction. It never updates `delivery_requests.status`.
 
-`enqueue_customer_confirmation_reminders` selects overdue requests with row locks and `SKIP LOCKED`, records an overdue event/issue, and inserts customer/admin outbox rows. It excludes requests with an unresolved customer delivery problem. It never transitions an awaiting-confirmation request to completed. The application invokes this RPC every five minutes; the configurable age threshold is `CUSTOMER_CONFIRMATION_REMINDER_HOURS`, default 24, allowed range 1–168.
+`enqueue_customer_confirmation_reminders` selects overdue requests with row locks and `SKIP LOCKED`, records an overdue event/issue, and inserts customer/admin outbox rows. It excludes requests with any unresolved support issue. It never transitions an awaiting-confirmation request to completed. The application invokes this RPC every five minutes; the configurable age threshold is `CUSTOMER_CONFIRMATION_REMINDER_HOURS`, default 24, allowed range 1–168.
 
 The admin dashboard RPC returns counts for paid, accepted, in-progress, awaiting-customer-confirmation and completed requests, plus a bounded status page and recent operational activity. All RPC execution is service-role-only.
 
