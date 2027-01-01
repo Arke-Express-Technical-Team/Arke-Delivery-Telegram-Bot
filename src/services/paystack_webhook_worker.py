@@ -30,6 +30,10 @@ from models.delivery import PaymentAttempt, PaymentMethod
 from repositories.webhook_repository import SupabaseWebhookRepository
 from services.contracts import PaymentRepository
 from services.paystack_service import PaystackPaymentService
+from services.telegram_username_service import (
+    USERNAME_UNAVAILABLE_LABEL,
+    TelegramUsernameResolver,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +51,7 @@ class PaystackWebhookWorker:
         admin_telegram_user_ids: frozenset[int] = frozenset(),
         poll_interval: float = 1.0,
         pending_attempts: Callable[[str | None], Awaitable[list[PaymentAttempt]]] | None = None,
+        telegram_username_resolver: TelegramUsernameResolver | None = None,
     ) -> None:
         self._payment_service = payment_service
         self._payments = payment_repository
@@ -54,6 +59,9 @@ class PaystackWebhookWorker:
         self._bot = bot
         self._admin_telegram_user_ids = admin_telegram_user_ids
         self._poll_interval = poll_interval
+        self._telegram_username_resolver = (
+            telegram_username_resolver or TelegramUsernameResolver(bot)
+        )
         self._pending_attempts = pending_attempts
 
     async def run_once(self) -> None:
@@ -288,22 +296,42 @@ class PaystackWebhookWorker:
                         DELIVERY_COMPLETED_ADMIN.format(request_code=request_code),
                     )
                 elif notification_type == "courier_unable_to_deliver_admin":
+                    courier_id = payload.get("courier_id")
+                    try:
+                        courier_id = int(courier_id)
+                    except (TypeError, ValueError):
+                        courier_id = None
+                    courier_username = (
+                        await self._telegram_username_resolver.resolve_display_username(
+                            courier_id
+                        )
+                        if courier_id is not None and courier_id > 0
+                        else USERNAME_UNAVAILABLE_LABEL
+                    )
                     await self._bot.send_message(
                         chat_id,
                         COURIER_UNABLE_ADMIN.format(
                             request_code=request_code,
-                            courier_id=payload.get("courier_id", "Not available"),
+                            courier_username=escape(courier_username),
                             reason=escape(str(payload.get("reason", "No reason supplied"))),
                         ),
                         reply_markup=build_admin_dispatch_notification_keyboard(request_id),
                         parse_mode="HTML",
                     )
                 elif notification_type == "customer_delivery_problem_admin":
+                    customer_username = (
+                        await self._telegram_username_resolver.resolve_display_username(
+                            delivery.customer_telegram_id,
+                            fallback_username=delivery.customer_telegram_username,
+                        )
+                        if delivery.customer_telegram_id is not None
+                        else USERNAME_UNAVAILABLE_LABEL
+                    )
                     await self._bot.send_message(
                         chat_id,
                         CUSTOMER_DELIVERY_PROBLEM_ADMIN.format(
                             request_code=request_code,
-                            customer_id=delivery.customer_telegram_id or "Not available",
+                            customer_username=escape(customer_username),
                             reason=escape(str(payload.get("reason", "No reason supplied"))),
                         ),
                         reply_markup=build_admin_dispatch_notification_keyboard(request_id),
