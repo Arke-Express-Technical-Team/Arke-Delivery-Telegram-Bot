@@ -63,7 +63,10 @@ async def start_customer_delivery_problem_handler(
         request = await delivery_request_repository.get_for_customer(
             request_id, callback.from_user.id
         )
-        if request is None or request.status is not DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION:
+        if (
+            request is None
+            or request.status is not DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION
+        ):
             await callback.answer(CUSTOMER_DELIVERY_ACTION_STALE, show_alert=True)
             return
         await state.clear()

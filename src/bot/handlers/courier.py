@@ -31,7 +31,11 @@ from bot.messages import (
     format_message,
 )
 from bot.states.delivery import CourierStates
-from models.delivery import CourierDeliveryRequest, CourierDeliveryRequestPage, DeliveryRequestStatus
+from models.delivery import (
+    CourierDeliveryRequest,
+    CourierDeliveryRequestPage,
+    DeliveryRequestStatus,
+)
 from services.contracts import DeliveryRequestRepository
 
 logger = logging.getLogger(__name__)
@@ -192,7 +196,11 @@ async def courier_action_handler(
                 current = await delivery_request_repository.get_for_courier(
                     request_id, callback.from_user.id
                 )
-                if current is None or current.status is not DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION:
+                if (
+                    current is None
+                    or current.status
+                    is not DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION
+                ):
                     await callback.answer(COURIER_ACTION_UNAVAILABLE, show_alert=True)
                     return
                 request = current

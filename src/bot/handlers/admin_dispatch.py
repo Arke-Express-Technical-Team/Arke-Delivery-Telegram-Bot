@@ -16,12 +16,12 @@ from bot.keyboards.admin_dispatch import (
     build_admin_dispatch_request_keyboard,
 )
 from bot.messages import (
+    ADMIN_DISPATCH_ACTIVE_EMPTY,
+    ADMIN_DISPATCH_ACTIVE_TITLE,
     ADMIN_DISPATCH_ASSIGNED,
     ADMIN_DISPATCH_NO_COURIERS,
     ADMIN_DISPATCH_QUEUE_EMPTY,
     ADMIN_DISPATCH_QUEUE_TITLE,
-    ADMIN_DISPATCH_ACTIVE_EMPTY,
-    ADMIN_DISPATCH_ACTIVE_TITLE,
     ADMIN_DISPATCH_REASSIGN_CHOOSE,
     ADMIN_DISPATCH_REASSIGN_PROMPT,
     ADMIN_DISPATCH_REASSIGNED,
@@ -50,8 +50,16 @@ def _timestamp(value: datetime | None) -> str:
 
 
 def _format_dispatch_details(request: AdminDeliveryRequest) -> str:
-    username = f"@{request.customer_telegram_username}" if request.customer_telegram_username else "Not provided"
-    courier_id = str(request.assigned_courier_telegram_id) if request.assigned_courier_telegram_id else "Not assigned"
+    username = (
+        f"@{request.customer_telegram_username}"
+        if request.customer_telegram_username
+        else "Not provided"
+    )
+    courier_id = (
+        str(request.assigned_courier_telegram_id)
+        if request.assigned_courier_telegram_id
+        else "Not assigned"
+    )
     return format_message(
         ADMIN_DISPATCH_REQUEST_DETAILS,
         request_code=escape(request.reference_code),
@@ -198,7 +206,10 @@ async def admin_dispatch_action_handler(
                         courier_id=courier_id,
                     ),
                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-                        InlineKeyboardButton(text="View in progress", callback_data=f"admin:d:v:{request_id}:i:0")
+                        InlineKeyboardButton(
+                            text="View in progress",
+                            callback_data=f"admin:d:v:{request_id}:i:0",
+                        )
                     ]]),
                     parse_mode="HTML",
                 )
