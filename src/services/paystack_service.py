@@ -246,7 +246,8 @@ class PaystackPaymentService:
             pending = await self._payments.list_pending_for_delivery(delivery_request_id)
             if len(pending) > 1:
                 raise PaystackInitializationError(
-                    "More than one pending checkout exists for this request. Contact support before retrying."
+                    "More than one pending checkout exists for this request. "
+                    "Contact support before retrying."
                 )
             for previous in pending:
                 transaction = await self._gateway.verify_transaction(previous.provider_reference)
