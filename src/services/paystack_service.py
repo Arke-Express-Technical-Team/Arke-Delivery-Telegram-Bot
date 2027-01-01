@@ -240,6 +240,29 @@ class PaystackPaymentService:
                 "The delivery request has no human-readable reference."
             )
 
+        # A previous checkout may have succeeded while its webhook was delayed.
+        # Check before issuing another payable reference for the same request.
+        try:
+            pending = await self._payments.list_pending_for_delivery(delivery_request_id)
+            for previous in pending:
+                transaction = await self._gateway.verify_transaction(previous.provider_reference)
+                if transaction.get("status") == "success":
+                    await self.reconcile_pending_attempt(previous)
+                    raise PaystackInitializationError(
+                        "Your payment was received and is being confirmed. Please wait."
+                    )
+                if previous.checkout_url:
+                    return previous
+                raise PaystackInitializationError(
+                    "A previous checkout is being prepared. Please try again shortly."
+                )
+        except PaystackInitializationError:
+            raise
+        except (PaystackServiceError, PaymentRepositoryError) as exc:
+            raise PaystackInitializationError(
+                "We could not check your previous payment. Please try again shortly."
+            ) from exc
+
         try:
             amount = Decimal(str(delivery.price.amount))
             if not amount.is_finite() or amount <= 0:
@@ -386,6 +409,22 @@ class PaystackPaymentService:
     ) -> PaystackWebhookResult:
         """Backward-compatible alias: webhook requests are always queued, never processed inline."""
         return await self.enqueue_webhook(raw_body, headers, now=now)
+
+    async def reconcile_pending_attempt(self, payment: PaymentAttempt) -> None:
+        """Queue a verified success when the provider webhook has not arrived."""
+        if self._webhook_repository is None:
+            raise PaystackNotConfiguredError("The durable webhook queue is not configured.")
+        reference = payment.provider_reference
+        transaction = await self._gateway.verify_transaction(reference)
+        if transaction.get("status") != "success":
+            return
+        await self._verify_successful_transaction(reference, payment)
+        await self._webhook_repository.enqueue_event(
+            provider_event_id=f"paystack:reconciliation:{reference}",
+            event_type="charge.success",
+            payment_reference=reference,
+            payload={"event": "charge.success", "data": {"reference": reference}},
+        )
 
     async def _verify_successful_transaction(
         self,

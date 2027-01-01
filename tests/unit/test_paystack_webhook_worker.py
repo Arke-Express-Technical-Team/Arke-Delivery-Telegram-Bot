@@ -14,6 +14,24 @@ from models.delivery import (
 from services.paystack_webhook_worker import PaystackWebhookWorker
 
 
+@pytest.mark.asyncio
+async def test_notification_queue_progresses_when_event_claim_times_out():
+    repository = FakeWebhookRepository()
+    repository.claim_events = AsyncMock(side_effect=TimeoutError())
+    bot = type("FakeBot", (), {"send_message": AsyncMock()})()
+    worker = PaystackWebhookWorker(
+        fake_payment_service(),  # type: ignore[arg-type]
+        FakePayments(),  # type: ignore[arg-type]
+        repository,  # type: ignore[arg-type]
+        bot,  # type: ignore[arg-type]
+    )
+
+    await worker.run_once()
+
+    bot.send_message.assert_awaited_once()
+    assert repository.sent_notifications == ["notification-123"]
+
+
 class FakePayments:
     async def get_by_reference(self, reference: str):
         assert reference == "arke-reference"

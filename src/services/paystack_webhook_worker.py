@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from html import escape
 from typing import Any
 
@@ -25,7 +26,7 @@ from bot.messages import (
     DELIVERY_COMPLETED_CUSTOMER,
     PAYMENT_SUCCESS_MESSAGE,
 )
-from models.delivery import PaymentMethod
+from models.delivery import PaymentAttempt, PaymentMethod
 from repositories.webhook_repository import SupabaseWebhookRepository
 from services.contracts import PaymentRepository
 from services.paystack_service import PaystackPaymentService
@@ -45,6 +46,7 @@ class PaystackWebhookWorker:
         *,
         admin_telegram_user_ids: frozenset[int] = frozenset(),
         poll_interval: float = 1.0,
+        pending_attempts: Callable[[str | None], Awaitable[list[PaymentAttempt]]] | None = None,
     ) -> None:
         self._payment_service = payment_service
         self._payments = payment_repository
@@ -52,19 +54,59 @@ class PaystackWebhookWorker:
         self._bot = bot
         self._admin_telegram_user_ids = admin_telegram_user_ids
         self._poll_interval = poll_interval
+        self._pending_attempts = pending_attempts
 
     async def run_once(self) -> None:
         """Process one bounded batch; database leases coordinate multiple workers."""
+        # Each queue can make progress when the other queue's RPC is unavailable.
+        results = await asyncio.gather(
+            self._process_events(), self._send_notifications(), return_exceptions=True
+        )
+        for result in results:
+            if isinstance(result, asyncio.CancelledError):
+                raise result
+            if isinstance(result, Exception):
+                logger.error("Paystack queue iteration failed", exc_info=result)
+
+    async def _process_events(self) -> None:
         events = await self._webhooks.claim_events()
         for event in events:
             await self._process_event(event)
 
+    async def _send_notifications(self) -> None:
         notifications = await self._webhooks.claim_notifications()
         for notification in notifications:
             await self._send_notification(notification)
 
     async def run_forever(self) -> None:
         """Poll durable work until the application cancels this task."""
+        async with asyncio.TaskGroup() as tasks:
+            if self._pending_attempts is not None:
+                tasks.create_task(self._reconcile_forever())
+            await self._poll_queues()
+
+    async def _reconcile_forever(self) -> None:
+        assert self._pending_attempts is not None
+        while True:
+            cursor: str | None = None
+            try:
+                while True:
+                    attempts = await self._pending_attempts(cursor)
+                    if not attempts:
+                        break
+                    for attempt in attempts:
+                        try:
+                            await self._payment_service.reconcile_pending_attempt(attempt)
+                        except Exception:
+                            logger.exception(
+                                "Could not reconcile payment %s", attempt.provider_reference
+                            )
+                    cursor = attempts[-1].provider_reference
+            except Exception:
+                logger.exception("Could not scan pending payments")
+            await asyncio.sleep(300)
+
+    async def _poll_queues(self) -> None:
         while True:
             try:
                 await self.run_once()

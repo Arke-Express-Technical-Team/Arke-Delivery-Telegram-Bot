@@ -83,6 +83,12 @@ class InMemoryPaymentRepository(PaymentRepository):
     async def get_by_reference(self, provider_reference: str) -> PaymentAttempt | None:
         return self._payments.get(provider_reference)
 
+    async def list_pending_for_delivery(self, delivery_request_id: str) -> list[PaymentAttempt]:
+        return [
+            p for p in self._payments.values()
+            if p.delivery_request_id == delivery_request_id and p.status is PaymentStatus.PENDING
+        ]
+
     async def update_status(
         self,
         provider_reference: str,
@@ -171,6 +177,29 @@ class SupabasePaymentRepository(PaymentRepository):
             "Content-Type": "application/json",
             "Prefer": "return=representation",
         }
+
+    async def list_pending_for_delivery(self, delivery_request_id: str) -> list[PaymentAttempt]:
+        rows = await self._request_rows("payments", "GET", params={
+            "delivery_request_id": f"eq.{delivery_request_id}",
+            "status": "eq.pending",
+            "provider": "eq.paystack",
+        })
+        return [self._from_record(row) for row in rows]
+
+    async def list_pending_for_reconciliation(
+        self, after_reference: str | None = None, limit: int = 50
+    ) -> list[PaymentAttempt]:
+        """Page through pending attempts without skipping rows as statuses change."""
+        params = {
+            "status": "eq.pending",
+            "provider": "eq.paystack",
+            "order": "provider_reference.asc",
+            "limit": str(limit),
+        }
+        if after_reference is not None:
+            params["provider_reference"] = f"gt.{after_reference}"
+        rows = await self._request_rows("payments", "GET", params=params)
+        return [self._from_record(row) for row in rows]
 
     async def _request_rows(
         self,

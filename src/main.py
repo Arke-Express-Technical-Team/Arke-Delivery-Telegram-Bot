@@ -152,6 +152,7 @@ async def main() -> None:
         webhook_repository,
         bot,
         admin_telegram_user_ids=admin_telegram_user_ids,
+        pending_attempts=payment_repository.list_pending_for_reconciliation,
     )
     worker_task: asyncio.Task[None] | None = None
     try:
