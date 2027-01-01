@@ -413,8 +413,8 @@ begin
                 and issue.status = 'open'
           )
         order by request.delivery_reported_at, request.id
-        for update skip locked
         limit 100
+        for update skip locked
     loop
         update public.delivery_requests
         set last_customer_confirmation_reminder_at = now()
