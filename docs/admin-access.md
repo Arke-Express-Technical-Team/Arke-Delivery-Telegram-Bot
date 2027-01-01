@@ -25,7 +25,7 @@ The dashboard lists requests only when both conditions are true:
 - `delivery_requests.status = 'paid'`
 - At least one related `payments.status = 'success'`
 
-The database functions `list_paid_delivery_requests` and `get_paid_delivery_request` apply those conditions. The dashboard is paginated and the individual view shows the Telegram identity, route, amount, payment status, and creation timestamp.
+The database functions `list_paid_delivery_requests` and `get_paid_delivery_request` apply those conditions. The dashboard is paginated and the individual view shows the customer's Telegram username, route, amount, payment status, and creation timestamp.
 
 The Accept request action calls `accept_paid_delivery_request`. It updates only a request that is still `paid` and has a successful payment attempt. The database records `accepted_by_telegram_id` and `accepted_at`. The conditional update is the concurrency boundary: PostgreSQL serializes competing updates to the same row and re-checks `status = 'paid'` after the winning transaction commits. Only one administrator can change the request from `paid` to `accepted`. A retry by that same winning administrator returns the original accepted result without updating the row again; a different administrator receives a handled-state response and cannot replace the original administrator or timestamp.
 
