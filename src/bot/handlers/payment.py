@@ -8,6 +8,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from bot.keyboards.delivery import (
+    build_start_keyboard,
     build_payment_email_keyboard,
     build_payment_unavailable_keyboard,
     build_paystack_checkout_keyboard,
@@ -81,18 +82,15 @@ async def start_payment_email_handler(
 ) -> None:
     """Move an explicitly selected pending request into email collection."""
     delivery_request_id = (callback.data or "").removeprefix("payment:pay:")
-    state_data = await state.get_data()
-    if (
-        await state.get_state() != DeliveryRequestStates.awaiting_payment_choice.state
-        or state_data.get("delivery_request_id") != delivery_request_id
-    ):
-        await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
+    try:
+        request = await delivery_request_repository.get_pending_for_customer(
+            delivery_request_id,
+            callback.from_user.id,
+        )
+    except DeliveryRequestRepositoryError:
+        logger.exception("Could not reload pending request before Pay now")
+        await callback.answer(PAYMENT_STATUS_CHECK_FAILED_MESSAGE, show_alert=True)
         return
-
-    request = await delivery_request_repository.get_pending_for_customer(
-        delivery_request_id,
-        callback.from_user.id,
-    )
     if request is None:
         await state.clear()
         await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
@@ -107,7 +105,11 @@ async def start_payment_email_handler(
         await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
         return
 
-    await state.update_data(request_code=request_code)
+    await state.clear()
+    await state.update_data(
+        delivery_request_id=delivery_request_id,
+        request_code=request_code,
+    )
     await state.set_state(DeliveryRequestStates.awaiting_payment_email)
     if isinstance(callback.message, Message):
         await callback.message.edit_reply_markup(reply_markup=None)
@@ -130,17 +132,6 @@ async def cancel_pending_delivery_request_handler(
     """Cancel only the caller's request while its persisted status is pending_payment."""
     delivery_request_id = (callback.data or "").removeprefix("payment:cancel:")
     state_data = await state.get_data()
-    active_states = {
-        DeliveryRequestStates.awaiting_payment_choice.state,
-        DeliveryRequestStates.awaiting_payment_email.state,
-        DeliveryRequestStates.awaiting_payment_checkout.state,
-    }
-    if (
-        await state.get_state() not in active_states
-        or state_data.get("delivery_request_id") != delivery_request_id
-    ):
-        await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
-        return
 
     try:
         cancelled_request = await delivery_request_repository.cancel_pending_for_customer(
@@ -159,13 +150,15 @@ async def cancel_pending_delivery_request_handler(
         await callback.answer(PAYMENT_REQUEST_NOT_RESUMABLE_MESSAGE, show_alert=True)
         return
 
-    await state.clear()
+    if state_data.get("delivery_request_id") == delivery_request_id:
+        await state.clear()
     if isinstance(callback.message, Message):
         await callback.message.edit_reply_markup(reply_markup=None)
         await callback.message.answer(
             PAYMENT_CANCELLED_MESSAGE.format(
                 request_code=cancelled_request.reference_code or "your request"
-            )
+            ),
+            reply_markup=build_start_keyboard(),
         )
     await callback.answer()
 

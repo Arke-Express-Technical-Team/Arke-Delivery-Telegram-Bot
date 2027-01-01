@@ -13,8 +13,10 @@ from bot.keyboards.delivery import (
     build_payment_choice_keyboard,
     build_pickup_keyboard,
     build_review_keyboard,
+    build_start_keyboard,
 )
 from bot.messages import (
+    DELIVERY_FLOW_CANCELLED_MESSAGE,
     DELIVERY_REQUEST_SAVE_FAILURE_MESSAGE,
     INVALID_LOCATION_MESSAGE,
     NO_PRICED_DROPOFFS_MESSAGE,
@@ -44,6 +46,16 @@ logger = logging.getLogger(__name__)
 router = Router(name="delivery")
 
 
+async def _respond_to_stale_selection(callback: CallbackQuery) -> None:
+    """Explain an expired selection and provide a path back to Home."""
+    await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+    if isinstance(callback.message, Message):
+        await callback.message.answer(
+            STALE_SELECTION_MESSAGE,
+            reply_markup=build_start_keyboard(),
+        )
+
+
 async def _resolve_request(
     state: FSMContext,
     location_provider: LocationProvider,
@@ -59,6 +71,21 @@ async def _resolve_request(
     pickup = await resolve_location(location_provider, pickup_id)
     dropoff = await resolve_location(location_provider, dropoff_id)
     return await delivery_service.prepare_request(pickup, dropoff)
+
+
+@router.callback_query(F.data == "delivery:cancel")
+async def cancel_delivery_flow_handler(
+    callback: CallbackQuery,
+    state: FSMContext,
+) -> None:
+    """Discard only the unsaved delivery draft and return to the customer menu."""
+    await state.clear()
+    if isinstance(callback.message, Message):
+        await callback.message.answer(
+            DELIVERY_FLOW_CANCELLED_MESSAGE,
+            reply_markup=build_start_keyboard(),
+        )
+    await callback.answer()
 
 
 @router.callback_query(F.data == "delivery:start")
@@ -93,7 +120,7 @@ async def select_pickup_handler(
 ) -> None:
     """Validate the pickup, then show only drop-off locations with configured prices."""
     if await state.get_state() != DeliveryRequestStates.awaiting_pickup.state:
-        await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+        await _respond_to_stale_selection(callback)
         return
 
     location_id = callback.data.removeprefix("pickup:")
@@ -145,13 +172,13 @@ async def select_dropoff_handler(
 ) -> None:
     """Validate the destination, prepare its price, and present a review summary."""
     if await state.get_state() != DeliveryRequestStates.awaiting_dropoff.state:
-        await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+        await _respond_to_stale_selection(callback)
         return
 
     data = await state.get_data()
     pickup_id = data.get("pickup_id")
     if not pickup_id:
-        await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+        await _respond_to_stale_selection(callback)
         return
 
     dropoff_id = callback.data.removeprefix("dropoff:")
@@ -204,8 +231,11 @@ async def change_pickup_handler(
     location_provider: LocationProvider,
 ) -> None:
     """Return to pickup selection and discard the previous destination."""
-    if await state.get_state() != DeliveryRequestStates.awaiting_confirmation.state:
-        await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+    if await state.get_state() not in {
+        DeliveryRequestStates.awaiting_dropoff.state,
+        DeliveryRequestStates.awaiting_confirmation.state,
+    }:
+        await _respond_to_stale_selection(callback)
         return
 
     await state.update_data(pickup_id=None, dropoff_id=None)
@@ -227,13 +257,13 @@ async def change_dropoff_handler(
 ) -> None:
     """Return to priced destination selection for the current pickup."""
     if await state.get_state() != DeliveryRequestStates.awaiting_confirmation.state:
-        await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+        await _respond_to_stale_selection(callback)
         return
 
     data = await state.get_data()
     pickup_id = data.get("pickup_id")
     if not pickup_id:
-        await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+        await _respond_to_stale_selection(callback)
         return
 
     try:
@@ -280,7 +310,7 @@ async def confirm_delivery_handler(
     pickup_id = data.get("pickup_id")
     dropoff_id = data.get("dropoff_id")
     if not pickup_id or not dropoff_id:
-        await callback.answer(STALE_SELECTION_MESSAGE, show_alert=True)
+        await _respond_to_stale_selection(callback)
         return
     if pickup_id == dropoff_id:
         await state.clear()

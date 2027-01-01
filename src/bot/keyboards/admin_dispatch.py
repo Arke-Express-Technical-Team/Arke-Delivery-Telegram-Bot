@@ -59,7 +59,6 @@ def build_admin_dispatch_queue_keyboard(
             callback_data=f"admin:d:q:{group_code}:{offset}",
         )
     ])
-    rows.append([InlineKeyboardButton(text="Home", callback_data="navigation:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -96,7 +95,6 @@ def build_admin_dispatch_request_keyboard(
             callback_data=f"admin:d:q:{'a' if request_group == 'accepted' else 'i'}:{offset}",
         )
     ])
-    rows.append([InlineKeyboardButton(text="Home", callback_data="navigation:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

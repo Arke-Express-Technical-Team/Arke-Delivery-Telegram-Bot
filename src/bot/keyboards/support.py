@@ -14,6 +14,5 @@ def build_help_keyboard(owner_telegram_username: str) -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="Contact Arke Express support", url=contact_url)],
             [InlineKeyboardButton(text="My deliveries", callback_data="deliveries:open")],
             [InlineKeyboardButton(text="Start a delivery", callback_data="delivery:start")],
-            [InlineKeyboardButton(text="Home", callback_data="navigation:home")],
         ]
     )

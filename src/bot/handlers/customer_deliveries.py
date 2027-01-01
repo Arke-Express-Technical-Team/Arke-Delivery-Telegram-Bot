@@ -263,16 +263,26 @@ async def customer_delivery_details_handler(
         await callback.answer(CUSTOMER_DELIVERY_NOT_FOUND_MESSAGE, show_alert=True)
         return
     if isinstance(callback.message, Message):
-        await callback.message.edit_text(
-            _format_delivery_details(request),
-            reply_markup=build_customer_delivery_detail_keyboard(
-                request,
-                request_group=parts[3],
-                offset=offset,
-                owner_telegram_username=owner_telegram_username,
-            ),
-            parse_mode="HTML",
+        details = _format_delivery_details(request)
+        keyboard = build_customer_delivery_detail_keyboard(
+            request,
+            request_group=parts[3],
+            offset=offset,
+            owner_telegram_username=owner_telegram_username,
         )
+        try:
+            await callback.message.edit_text(
+                details,
+                reply_markup=keyboard,
+                parse_mode="HTML",
+            )
+        except TelegramBadRequest as exc:
+            if "message is not modified" not in exc.message.lower():
+                await callback.message.answer(
+                    details,
+                    reply_markup=keyboard,
+                    parse_mode="HTML",
+                )
     await callback.answer()
 
 
