@@ -205,8 +205,9 @@ begin
        or p_idempotency_key is null
        or length(trim(p_idempotency_key)) not between 1 and 128
        or exists (
-           select 1 from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[])) admin_id
-           where admin_id <= 0
+           select 1 from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[]))
+                as configured_admin(telegram_id)
+           where configured_admin.telegram_id <= 0
        ) then
         raise exception 'Invalid customer support issue details';
     end if;
