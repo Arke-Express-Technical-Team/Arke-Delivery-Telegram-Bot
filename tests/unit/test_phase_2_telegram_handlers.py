@@ -485,3 +485,31 @@ async def test_admin_dispatch_refresh_fetches_latest_requests_for_current_view()
     assert first_request.reference_code in refreshed_text
     assert second_request.reference_code in refreshed_text
     refresh_callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_admin_dispatch_queue_active_tab_preserves_current_page_offset():
+    repository = SimpleNamespace(
+        list_admin_dispatch_requests=AsyncMock(
+            return_value=SimpleNamespace(requests=(), total=10)
+        )
+    )
+    callback = make_callback("admin:d:q:a:5", 990051)
+
+    await admin_dispatch_action_handler(
+        callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,  # type: ignore[arg-type]
+        frozenset(),
+        FakeUsernameResolver(),  # type: ignore[arg-type]
+    )
+
+    keyboard = callback.message.edit_text.await_args.kwargs["reply_markup"]
+    buttons = {
+        button.text: button.callback_data
+        for row in keyboard.inline_keyboard
+        for button in row
+    }
+    assert buttons["Accepted"] == "admin:d:q:a:5"
+    assert buttons["In progress"] == "admin:d:q:i:0"
+    assert buttons[ADMIN_REFRESH_BUTTON_LABEL] == "admin:d:q:a:5"

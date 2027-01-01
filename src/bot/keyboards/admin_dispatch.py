@@ -46,11 +46,11 @@ def build_admin_dispatch_queue_keyboard(
     rows.append([
         InlineKeyboardButton(
             text="Accepted",
-            callback_data="admin:d:q:a:0",
+            callback_data=f"admin:d:q:a:{offset if request_group == 'accepted' else 0}",
         ),
         InlineKeyboardButton(
             text="In progress",
-            callback_data="admin:d:q:i:0",
+            callback_data=f"admin:d:q:i:{offset if request_group == 'in_progress' else 0}",
         ),
     ])
     rows.append([
