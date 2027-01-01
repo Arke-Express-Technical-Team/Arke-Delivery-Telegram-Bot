@@ -10,6 +10,8 @@ from aiogram.exceptions import TelegramAPIError
 logger = logging.getLogger(__name__)
 
 USERNAME_UNAVAILABLE_LABEL = "Username unavailable"
+
+
 class TelegramUsernameResolver:
     """Resolve Telegram user IDs to display usernames without exposing numeric IDs."""
 
@@ -18,20 +20,12 @@ class TelegramUsernameResolver:
         self._username_cache: dict[int, str | None] = {}
         self._lookup_locks: dict[int, asyncio.Lock] = {}
 
-    async def resolve_display_username(
-        self,
-        telegram_user_id: int,
-        *,
-        fallback_username: str | None = None,
-    ) -> str:
-        """Fetch and format a user's username; never fall back to their numeric ID."""
+    async def resolve_display_username(self, telegram_user_id: int) -> str:
+        """Fetch and format Telegram's current username, never an ID or stale handle."""
         if type(telegram_user_id) is not int or telegram_user_id <= 0:
             raise ValueError("A positive Telegram user ID is required.")
 
         username = await self._lookup_username(telegram_user_id)
-        if not username:
-            username = fallback_username
-
         normalized = username.strip().lstrip("@") if username else ""
         return f"@{normalized}" if normalized else USERNAME_UNAVAILABLE_LABEL
 
