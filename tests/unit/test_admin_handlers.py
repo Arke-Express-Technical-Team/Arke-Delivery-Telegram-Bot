@@ -33,6 +33,12 @@ from models.delivery import (
 )
 
 
+def make_username_resolver() -> SimpleNamespace:
+    return SimpleNamespace(
+        resolve_display_username=AsyncMock(return_value="@sample_customer")
+    )
+
+
 def make_paid_request() -> AdminDeliveryRequest:
     return AdminDeliveryRequest(
         id="5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1",
@@ -64,7 +70,7 @@ async def test_refresh_ignores_unchanged_telegram_message() -> None:
         )
     )
 
-    await admin_action_handler(callback, repository)
+    await admin_action_handler(callback, repository, make_username_resolver())
 
     repository.list_paid_for_review.assert_awaited_once_with(limit=5, offset=0)
     callback.answer.assert_awaited_once_with()
@@ -85,12 +91,12 @@ async def test_refresh_renders_latest_requests_and_repositions_empty_page() -> N
         ])
     )
 
-    await admin_action_handler(callback, repository)
+    await admin_action_handler(callback, repository, make_username_resolver())
     assert "2 pending" in message.edit_text.await_args.args[0]
     assert "ARK-CD34" in message.edit_text.await_args.args[0]
     repository.list_paid_for_review.assert_awaited_with(limit=5, offset=0)
 
-    await admin_action_handler(callback, repository)
+    await admin_action_handler(callback, repository, make_username_resolver())
     assert "0 pending" in message.edit_text.await_args.args[0]
     keyboard = message.edit_text.await_args.kwargs["reply_markup"]
     assert keyboard.inline_keyboard[-1][0].callback_data == "admin:page:0"
@@ -121,12 +127,15 @@ def test_dashboard_renders_paid_requests_and_pagination_controls() -> None:
 
 
 def test_request_details_include_customer_payment_and_creation_information() -> None:
-    message = format_admin_request_details(make_paid_request())
+    message = format_admin_request_details(
+        make_paid_request(),
+        customer_username="@sample_customer",
+    )
 
     assert "Delivery request: ARK-AB12" in message
     assert "<b>Paid</b> · Awaiting review" in message
     assert "@sample_customer" in message
-    assert "123456789" in message
+    assert "123456789" not in message
     assert "Peter" in message
     assert "Lydia" in message
     assert "NGN 850.00" in message
@@ -149,7 +158,7 @@ async def test_admin_can_open_only_a_repository_returned_paid_request() -> None:
         get_paid_for_review=AsyncMock(return_value=request),
     )
 
-    await admin_action_handler(callback, repository)
+    await admin_action_handler(callback, repository, make_username_resolver())
 
     repository.get_paid_for_review.assert_awaited_once_with(request.id)
     callback_message.edit_text.assert_awaited_once()
@@ -179,7 +188,7 @@ async def test_admin_acceptance_uses_the_numeric_admin_id_and_confirms_result() 
         accept_paid_request=AsyncMock(return_value=accepted),
     )
 
-    await admin_action_handler(callback, repository)
+    await admin_action_handler(callback, repository, make_username_resolver())
 
     repository.accept_paid_request.assert_awaited_once_with(
         accepted.id,
@@ -202,6 +211,7 @@ async def test_admin_callback_is_rejected_when_request_is_not_paid_any_more() ->
             answer=callback.answer,
         ),
         repository,
+        make_username_resolver(),
     )
 
     callback.answer.assert_awaited_once()
@@ -235,7 +245,7 @@ async def test_second_admin_cannot_accept_a_request_already_claimed_by_another_a
         accept_paid_request=AsyncMock(return_value=None),
     )
 
-    await admin_action_handler(callback, repository)
+    await admin_action_handler(callback, repository, make_username_resolver())
 
     repository.accept_paid_request.assert_awaited_once_with(
         "5d4f4f6e-4b9f-4f68-a62f-54f4e6a5b0e1",
@@ -269,7 +279,7 @@ async def test_same_admin_retry_receives_idempotent_acceptance_success() -> None
         accept_paid_request=AsyncMock(return_value=accepted),
     )
 
-    await admin_action_handler(callback, repository)
+    await admin_action_handler(callback, repository, make_username_resolver())
 
     repository.accept_paid_request.assert_awaited_once_with(
         accepted.id,
