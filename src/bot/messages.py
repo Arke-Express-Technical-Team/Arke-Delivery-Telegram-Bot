@@ -72,6 +72,11 @@ ADMIN_VIEW_REQUEST_NOTIFICATION_BUTTON_LABEL = _MESSAGES[
 ]
 
 START_DELIVERY_BUTTON_LABEL = _MESSAGES["start_delivery_button_label"]
+HOME_BUTTON_LABEL = _MESSAGES["home_button_label"]
+BACK_TO_PICKUP_BUTTON_LABEL = _MESSAGES["back_to_pickup_button_label"]
+CANCEL_DELIVERY_FLOW_BUTTON_LABEL = _MESSAGES["cancel_delivery_flow_button_label"]
+DELIVERY_FLOW_CANCELLED_MESSAGE = _MESSAGES["delivery_flow_cancelled_message"]
+START_REQUEST_LOOKUP_FAILED_MESSAGE = _MESSAGES["start_request_lookup_failed_message"]
 MY_DELIVERIES_BUTTON_LABEL = _MESSAGES["my_deliveries_button_label"]
 CUSTOMER_ACTIVE_DELIVERIES_TITLE_TEMPLATE = _MESSAGES[
     "customer_active_deliveries_title"

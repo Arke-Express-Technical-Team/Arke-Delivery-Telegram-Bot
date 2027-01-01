@@ -5,11 +5,14 @@ from urllib.parse import urlencode
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from bot.messages import (
+    BACK_TO_PICKUP_BUTTON_LABEL,
+    CANCEL_DELIVERY_FLOW_BUTTON_LABEL,
     CHANGE_DROPOFF_BUTTON_LABEL,
     CHANGE_PICKUP_BUTTON_LABEL,
     CONFIRM_REQUEST_BUTTON_LABEL,
     CONTACT_OWNER_BUTTON_LABEL_TEMPLATE,
     DROPOFF_BUTTON_LABEL_TEMPLATE,
+    HOME_BUTTON_LABEL,
     MY_DELIVERIES_BUTTON_LABEL,
     OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
@@ -24,6 +27,21 @@ from bot.messages import (
     format_message,
 )
 from models.delivery import DeliveryRequest, Location
+
+
+def _customer_navigation_rows(*, back_to_pickup: bool = False, cancel_setup: bool = False) -> list[list[InlineKeyboardButton]]:
+    """Build consistent navigation for an in-progress customer flow."""
+    rows: list[list[InlineKeyboardButton]] = []
+    if back_to_pickup:
+        rows.append([InlineKeyboardButton(text=BACK_TO_PICKUP_BUTTON_LABEL, callback_data="delivery:change_pickup")])
+    rows.append([
+        InlineKeyboardButton(text=HOME_BUTTON_LABEL, callback_data="navigation:home"),
+        InlineKeyboardButton(text=MY_DELIVERIES_BUTTON_LABEL, callback_data="deliveries:open"),
+    ])
+    rows.append([InlineKeyboardButton(text=SUPPORT_HELP_BUTTON_LABEL, callback_data="support:help")])
+    if cancel_setup:
+        rows.append([InlineKeyboardButton(text=CANCEL_DELIVERY_FLOW_BUTTON_LABEL, callback_data="delivery:cancel")])
+    return rows
 
 
 def build_start_keyboard(
@@ -68,8 +86,10 @@ def build_start_keyboard(
 
 
 def build_pickup_keyboard(locations: list[Location]) -> InlineKeyboardMarkup:
-    """Build selectable pickup buttons from the provider's current catalogue."""
-    return _build_location_keyboard(locations, callback_prefix="pickup")
+    """Build provider-backed pickup options with navigation actions."""
+    keyboard = _build_location_keyboard(locations, callback_prefix="pickup")
+    keyboard.inline_keyboard.extend(_customer_navigation_rows(cancel_setup=True))
+    return keyboard
 
 
 def build_other_pickup_keyboard(owner_telegram_username: str) -> InlineKeyboardMarkup:
@@ -109,6 +129,7 @@ def build_dropoff_keyboard(requests: list[DeliveryRequest]) -> InlineKeyboardMar
         ]
         for request in requests
     ]
+    rows.extend(_customer_navigation_rows(back_to_pickup=True, cancel_setup=True))
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -132,6 +153,7 @@ def build_review_keyboard() -> InlineKeyboardMarkup:
                     callback_data="delivery:change_dropoff",
                 ),
             ],
+            *_customer_navigation_rows(cancel_setup=True),
         ]
     )
 

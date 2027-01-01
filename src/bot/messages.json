@@ -177,5 +177,10 @@
   "payment_status_pending_message": "We have not received a successful Paystack confirmation for {request_code} yet. No new charge was started by this check. Please do not pay again while your bank or Paystack is still processing the transaction. You can reopen the existing checkout or contact support.",
   "payment_status_check_failed_message": "We could not verify the payment with Paystack just now. No new checkout or charge was started. Please try checking again later or contact Arke Express support.",
   "payment_confirmation_delay_note": "After paying, return to this chat. Bank transfers and provider notifications can take time to confirm. Use Check payment status before attempting another payment; we will reuse an existing pending checkout.",
-  "customer_support_issue_admin": "<b>New customer support issue</b>\\n\\nSupport reference: {issue_reference}\\nDelivery request: {request_code}\\nCustomer: {customer_username}\\n\\n<b>Issue</b>\\n{reason}"
+  "customer_support_issue_admin": "<b>New customer support issue</b>\\n\\nSupport reference: {issue_reference}\\nDelivery request: {request_code}\\nCustomer: {customer_username}\\n\\n<b>Issue</b>\\n{reason}",
+  "home_button_label": "Home",
+  "back_to_pickup_button_label": "Back to pickup",
+  "cancel_delivery_flow_button_label": "Cancel setup",
+  "delivery_flow_cancelled_message": "Your delivery setup has been cancelled. No saved delivery request was changed.\n\nUse the menu below to continue.",
+  "start_request_lookup_failed_message": "We could not check your saved requests just now. Open My deliveries to refresh them, or try /start again shortly."
 }
