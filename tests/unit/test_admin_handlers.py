@@ -99,7 +99,8 @@ async def test_refresh_renders_latest_requests_and_repositions_empty_page() -> N
     await admin_action_handler(callback, repository, make_username_resolver())
     assert "0 pending" in message.edit_text.await_args.args[0]
     keyboard = message.edit_text.await_args.kwargs["reply_markup"]
-    assert keyboard.inline_keyboard[-1][0].callback_data == "admin:page:0"
+    assert keyboard.inline_keyboard[-2][0].callback_data == "admin:page:0"
+    assert keyboard.inline_keyboard[-1][0].callback_data == "admin:ops:home"
 
 
 def test_dashboard_renders_paid_requests_and_pagination_controls() -> None:
