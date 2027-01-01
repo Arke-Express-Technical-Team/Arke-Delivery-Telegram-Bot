@@ -23,13 +23,12 @@ from bot.messages import (
     CUSTOMER_CONFIRMATION_REMINDER_MESSAGE,
     CUSTOMER_DELIVERY_DISPATCHED,
     CUSTOMER_DELIVERY_PROBLEM_ADMIN,
-    CUSTOMER_SUPPORT_ISSUE_ADMIN,
-    SUPPORT_ISSUE_RESOLVED_CUSTOMER,
     DELIVERY_ACCEPTED_MESSAGE_TEMPLATE,
     DELIVERY_COMPLETED_ADMIN,
     DELIVERY_COMPLETED_COURIER,
     DELIVERY_COMPLETED_CUSTOMER,
     PAYMENT_SUCCESS_MESSAGE,
+    SUPPORT_ISSUE_RESOLVED_CUSTOMER,
 )
 from models.delivery import PaymentAttempt, PaymentMethod
 from repositories.webhook_repository import SupabaseWebhookRepository
@@ -354,7 +353,9 @@ class PaystackWebhookWorker:
                     await self._bot.send_message(
                         chat_id,
                         SUPPORT_ISSUE_RESOLVED_CUSTOMER.format(
-                            issue_reference=escape(str(payload.get("issue_reference", "Support issue"))),
+                            issue_reference=escape(
+                                str(payload.get("issue_reference", "Support issue"))
+                            ),
                             request_code=request_code,
                             resolution=escape(
                                 str(
@@ -381,7 +382,9 @@ class PaystackWebhookWorker:
                         chat_id,
                         CUSTOMER_CONFIRMATION_OVERDUE_ADMIN.format(
                             request_code=request_code,
-                            issue_reference=escape(str(payload.get("issue_reference", "Support issue"))),
+                            issue_reference=escape(
+                                str(payload.get("issue_reference", "Support issue"))
+                            ),
                         ),
                         reply_markup=build_admin_dispatch_notification_keyboard(request_id),
                         parse_mode="HTML",
