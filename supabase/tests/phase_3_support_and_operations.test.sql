@@ -11,9 +11,18 @@ select has_function('public', 'list_admin_delivery_exceptions', array['integer',
 select has_function('public', 'resolve_delivery_support_issue', array['uuid', 'bigint', 'text', 'text'], 'admins can resolve issues atomically');
 select has_function('public', 'enqueue_customer_confirmation_reminders', array['integer', 'bigint[]'], 'reminders are queued through the outbox');
 select has_function('public', 'get_admin_operations_dashboard', array['text', 'integer', 'integer'], 'admin counts and request pages are available');
+select has_function('public', 'mark_pending_payment_attempt_terminal', array['text', 'text'], 'terminal payment statuses are applied conditionally while an attempt is pending');
 select ok(
     has_function_privilege('service_role', 'public.resolve_delivery_support_issue(uuid,bigint,text,text)', 'EXECUTE'),
     'service role can resolve support issues'
+);
+select ok(
+    has_function_privilege('service_role', 'public.mark_pending_payment_attempt_terminal(text,text)', 'EXECUTE'),
+    'service role can close a pending payment attempt'
+);
+select ok(
+    not has_function_privilege('anon', 'public.mark_pending_payment_attempt_terminal(text,text)', 'EXECUTE'),
+    'anonymous clients cannot close payment attempts'
 );
 select ok(
     not has_function_privilege('anon', 'public.resolve_delivery_support_issue(uuid,bigint,text,text)', 'EXECUTE'),
@@ -56,6 +65,51 @@ insert into public.delivery_requests (
     'joshua', 'Joshua', 'male_hall', 'mary', 'Mary', 'female_hall',
     950.00, 'NGN', 'in_progress', 'ARK-P363',
     886063, now() - interval '2 hours', now() - interval '2 hours', null
+);
+
+insert into public.payments (
+    delivery_request_id, provider_reference, amount, currency, status
+) values
+(
+    'd6300000-0000-4000-8000-000000000063',
+    'phase3-pending-payment-63', 950.00, 'NGN', 'pending'
+),
+(
+    'd6200000-0000-4000-8000-000000000062',
+    'phase3-successful-payment-62', 900.00, 'NGN', 'success'
+);
+
+select is(
+    public.mark_pending_payment_attempt_terminal(
+        'phase3-pending-payment-63', 'failed'
+    )->>'status',
+    'failed',
+    'verified failed attempts are conditionally closed'
+);
+
+select is(
+    public.mark_pending_payment_attempt_terminal(
+        'phase3-pending-payment-63', 'abandoned'
+    ),
+    null,
+    'a terminal payment cannot be transitioned a second time'
+);
+
+select is(
+    public.mark_pending_payment_attempt_terminal(
+        'phase3-successful-payment-62', 'failed'
+    ),
+    null,
+    'a delayed failure check cannot overwrite a successful payment'
+);
+
+select is(
+    (
+        select status from public.payments
+        where provider_reference = 'phase3-successful-payment-62'
+    ),
+    'success',
+    'successful payment remains successful after a stale failure check'
 );
 
 insert into public.delivery_operation_events (
