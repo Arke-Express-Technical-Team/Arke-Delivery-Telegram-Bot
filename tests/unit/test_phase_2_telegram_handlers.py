@@ -288,12 +288,22 @@ async def test_courier_and_customer_exception_reports_leave_request_open():
         repository,
     )
     assert customer_state.current is CustomerDeliveryStates.awaiting_problem_reason
+    customer_problem_message = make_message(
+        775051, "The package has not been handed over"
+    )
+    operations_repository = SimpleNamespace(
+        get_customer_support_issue_reference=AsyncMock(
+            return_value={"reference_code": "SUP-AB12CD34"}
+        )
+    )
     await collect_customer_delivery_problem_handler(
-        make_message(775051, "The package has not been handed over"),  # type: ignore[arg-type]
+        customer_problem_message,  # type: ignore[arg-type]
         customer_state,  # type: ignore[arg-type]
         repository,
         frozenset({990051}),
+        operations_repository,
     )
+    assert "SUP-AB12CD34" in customer_problem_message.answer.await_args.args[0]
     still_open = await repository.get(request_id)
     assert still_open is not None
     assert still_open.status is DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION
