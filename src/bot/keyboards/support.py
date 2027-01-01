@@ -7,7 +7,8 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 def build_help_keyboard(owner_telegram_username: str) -> InlineKeyboardMarkup:
     username = owner_telegram_username.strip().removeprefix("@")
-    contact_url = f"https://t.me/{username}?{urlencode({'text': 'Hello Arke Express. I need help with a delivery request.'})}"
+    support_message = "Hello Arke Express. I need help with a delivery request."
+    contact_url = f"https://t.me/{username}?{urlencode({'text': support_message})}"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text="Contact Arke Express support", url=contact_url)],
