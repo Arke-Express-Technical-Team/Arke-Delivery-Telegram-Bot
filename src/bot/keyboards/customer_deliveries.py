@@ -4,18 +4,7 @@ from urllib.parse import urlencode
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from bot.messages import (
-    CUSTOMER_DELIVERY_ACTIVE_TAB_BUTTON_LABEL,
-    CUSTOMER_DELIVERY_BACK_BUTTON_LABEL,
-    CUSTOMER_DELIVERY_CONTACT_BUTTON_LABEL,
-    CUSTOMER_DELIVERY_HISTORY_TAB_BUTTON_LABEL,
-    CUSTOMER_DELIVERY_NEXT_PAGE_BUTTON_LABEL,
-    CUSTOMER_DELIVERY_PREVIOUS_PAGE_BUTTON_LABEL,
-    CUSTOMER_DELIVERY_REPEAT_BUTTON_LABEL,
-    CUSTOMER_DELIVERY_RESUME_PAYMENT_BUTTON_LABEL,
-    CUSTOMER_DELIVERY_SUPPORT_DRAFT_MESSAGE,
-    START_DELIVERY_BUTTON_LABEL,
-)
+from bot import messages
 from models.delivery import (
     CustomerDeliveryRequest,
     CustomerDeliveryRequestPage,
@@ -45,11 +34,11 @@ def build_customer_delivery_list_keyboard(
     rows.append(
         [
             InlineKeyboardButton(
-                text=CUSTOMER_DELIVERY_ACTIVE_TAB_BUTTON_LABEL,
+                text=messages.CUSTOMER_DELIVERY_ACTIVE_TAB_BUTTON_LABEL,
                 callback_data="deliveries:list:active:0",
             ),
             InlineKeyboardButton(
-                text=CUSTOMER_DELIVERY_HISTORY_TAB_BUTTON_LABEL,
+                text=messages.CUSTOMER_DELIVERY_HISTORY_TAB_BUTTON_LABEL,
                 callback_data="deliveries:list:history:0",
             ),
         ]
@@ -58,14 +47,14 @@ def build_customer_delivery_list_keyboard(
     if offset > 0:
         navigation.append(
             InlineKeyboardButton(
-                text=CUSTOMER_DELIVERY_PREVIOUS_PAGE_BUTTON_LABEL,
+                text=messages.CUSTOMER_DELIVERY_PREVIOUS_PAGE_BUTTON_LABEL,
                 callback_data=f"deliveries:list:{request_group}:{max(0, offset - PAGE_SIZE)}",
             )
         )
     if offset + len(page.requests) < page.total:
         navigation.append(
             InlineKeyboardButton(
-                text=CUSTOMER_DELIVERY_NEXT_PAGE_BUTTON_LABEL,
+                text=messages.CUSTOMER_DELIVERY_NEXT_PAGE_BUTTON_LABEL,
                 callback_data=f"deliveries:list:{request_group}:{offset + PAGE_SIZE}",
             )
         )
@@ -74,7 +63,7 @@ def build_customer_delivery_list_keyboard(
     rows.append(
         [
             InlineKeyboardButton(
-                text=START_DELIVERY_BUTTON_LABEL,
+                text=messages.START_DELIVERY_BUTTON_LABEL,
                 callback_data="delivery:start",
             )
         ]
@@ -93,7 +82,7 @@ def build_customer_delivery_detail_keyboard(
     rows: list[list[InlineKeyboardButton]] = [
         [
             InlineKeyboardButton(
-                text=CUSTOMER_DELIVERY_BACK_BUTTON_LABEL,
+                text=messages.CUSTOMER_DELIVERY_BACK_BUTTON_LABEL,
                 callback_data=f"deliveries:list:{request_group}:{offset}",
             )
         ]
@@ -102,7 +91,7 @@ def build_customer_delivery_detail_keyboard(
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=CUSTOMER_DELIVERY_RESUME_PAYMENT_BUTTON_LABEL,
+                    text=messages.CUSTOMER_DELIVERY_RESUME_PAYMENT_BUTTON_LABEL,
                     callback_data=f"payment:resume:{request.id}",
                 )
             ]
@@ -114,21 +103,21 @@ def build_customer_delivery_detail_keyboard(
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=CUSTOMER_DELIVERY_REPEAT_BUTTON_LABEL,
+                    text=messages.CUSTOMER_DELIVERY_REPEAT_BUTTON_LABEL,
                     callback_data=f"deliveries:repeat:{request.id}",
                 )
             ]
         )
 
     username = owner_telegram_username.strip().removeprefix("@")
-    support_message = CUSTOMER_DELIVERY_SUPPORT_DRAFT_MESSAGE.format(
+    support_message = messages.CUSTOMER_DELIVERY_SUPPORT_DRAFT_MESSAGE.format(
         request_code=request.reference_code
     )
     contact_url = f"https://t.me/{username}?{urlencode({'text': support_message})}"
     rows.append(
         [
             InlineKeyboardButton(
-                text=CUSTOMER_DELIVERY_CONTACT_BUTTON_LABEL,
+                text=messages.CUSTOMER_DELIVERY_CONTACT_BUTTON_LABEL,
                 url=contact_url,
             )
         ]
