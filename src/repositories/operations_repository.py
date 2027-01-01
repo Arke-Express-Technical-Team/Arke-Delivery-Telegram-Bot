@@ -182,7 +182,9 @@ class SupabaseOperationsRepository(OperationsRepository):
         reminder_hours: int,
         admin_telegram_user_ids: tuple[int, ...],
     ) -> int:
-        if not 1 <= reminder_hours <= 168 or any(user_id <= 0 for user_id in admin_telegram_user_ids):
+        if not 1 <= reminder_hours <= 168 or any(
+            user_id <= 0 for user_id in admin_telegram_user_ids
+        ):
             raise OperationsRepositoryError("Valid reminder configuration is required.")
         result = await self._request_rpc(
             "enqueue_customer_confirmation_reminders",
