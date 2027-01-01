@@ -8,6 +8,16 @@ class OperationsRepositoryError(Exception):
 
 
 class OperationsRepository(Protocol):
+    async def create_customer_delivery_support_issue(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+        description: str,
+        admin_telegram_user_ids: tuple[int, ...],
+        *,
+        idempotency_key: str,
+    ) -> dict[str, Any] | None: ...
+
     async def get_customer_support_issue_reference(
         self, request_id: str, customer_telegram_id: int, idempotency_key: str
     ) -> dict[str, Any] | None: ...
