@@ -51,7 +51,11 @@ def _validate_idempotency_key(idempotency_key: str | None) -> None:
 
 
 def _validate_operation_key(idempotency_key: str) -> None:
-    if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 128:
+    if (
+        not isinstance(idempotency_key, str)
+        or not idempotency_key.strip()
+        or len(idempotency_key) > 128
+    ):
         raise DeliveryRequestStatusUpdateError("A valid operation idempotency key is required.")
 
 
@@ -353,7 +357,10 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             "in_progress": DeliveryRequestStatus.IN_PROGRESS,
         }
         matching_statuses = (
-            {DeliveryRequestStatus.IN_PROGRESS, DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION}
+            {
+                DeliveryRequestStatus.IN_PROGRESS,
+                DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION,
+            }
             if request_group == "in_progress"
             else {statuses[request_group]}
         )
@@ -365,7 +372,10 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         matching.sort(key=lambda item: (self._created_at[item[0]], item[0]), reverse=True)
         selected = matching[max(0, offset):max(0, offset) + max(1, min(limit, 20))]
         return AdminDeliveryRequestPage(
-            requests=tuple(self._admin_request(request_id, request) for request_id, request in selected),
+            requests=tuple(
+                self._admin_request(request_id, request)
+                for request_id, request in selected
+            ),
             total=len(matching),
         )
 
@@ -398,13 +408,22 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
     ) -> AdminDeliveryRequest | None:
         _validate_operation_key(idempotency_key)
         if admin_telegram_user_id <= 0 or courier_telegram_user_id <= 0:
-            raise DeliveryRequestStatusUpdateError("Valid administrator and courier IDs are required.")
+            raise DeliveryRequestStatusUpdateError(
+                "Valid administrator and courier IDs are required."
+            )
         async with self._status_lock:
             previous = self._operation_idempotency.get(idempotency_key)
-            expected = ("courier_assigned", request_id, admin_telegram_user_id, courier_telegram_user_id)
+            expected = (
+                "courier_assigned",
+                request_id,
+                admin_telegram_user_id,
+                courier_telegram_user_id,
+            )
             if previous is not None:
                 if previous != expected:
-                    raise DeliveryRequestStatusUpdateError("An operation key was reused for another action.")
+                    raise DeliveryRequestStatusUpdateError(
+                        "An operation key was reused for another action."
+                    )
                 request = self._storage.get(request_id)
                 return self._admin_request(request_id, request) if request else None
             request = self._storage.get(request_id)
@@ -443,16 +462,31 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
     ) -> AdminDeliveryRequest | None:
         _validate_operation_key(idempotency_key)
         normalized_reason = _validate_operation_reason(reason)
-        if min(admin_telegram_user_id, expected_courier_telegram_user_id, new_courier_telegram_user_id) <= 0:
-            raise DeliveryRequestStatusUpdateError("Valid administrator and courier IDs are required.")
+        if min(
+            admin_telegram_user_id,
+            expected_courier_telegram_user_id,
+            new_courier_telegram_user_id,
+        ) <= 0:
+            raise DeliveryRequestStatusUpdateError(
+                "Valid administrator and courier IDs are required."
+            )
         if expected_courier_telegram_user_id == new_courier_telegram_user_id:
-            raise DeliveryRequestStatusUpdateError("The new courier must differ from the current courier.")
+            raise DeliveryRequestStatusUpdateError(
+                "The new courier must differ from the current courier."
+            )
         async with self._status_lock:
             previous = self._operation_idempotency.get(idempotency_key)
-            expected = ("courier_reassigned", request_id, admin_telegram_user_id, new_courier_telegram_user_id)
+            expected = (
+                "courier_reassigned",
+                request_id,
+                admin_telegram_user_id,
+                new_courier_telegram_user_id,
+            )
             if previous is not None:
                 if previous != expected:
-                    raise DeliveryRequestStatusUpdateError("An operation key was reused for another action.")
+                    raise DeliveryRequestStatusUpdateError(
+                        "An operation key was reused for another action."
+                    )
                 request = self._storage.get(request_id)
                 return self._admin_request(request_id, request) if request else None
             request = self._storage.get(request_id)
@@ -482,7 +516,9 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
     @staticmethod
     def _courier_request(request_id: str, request: DeliveryRequest) -> CourierDeliveryRequest:
         if request.reference_code is None or request.created_at is None:
-            raise DeliveryRequestRetrievalError("The stored delivery request is missing courier details.")
+            raise DeliveryRequestRetrievalError(
+                "The stored delivery request is missing courier details."
+            )
         return CourierDeliveryRequest(
             id=request_id,
             reference_code=request.reference_code,
@@ -518,7 +554,10 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         matching.sort(key=lambda item: (self._created_at[item[0]], item[0]), reverse=True)
         selected = matching[max(0, offset):max(0, offset) + max(1, min(limit, 20))]
         return CourierDeliveryRequestPage(
-            requests=tuple(self._courier_request(request_id, request) for request_id, request in selected),
+            requests=tuple(
+                self._courier_request(request_id, request)
+                for request_id, request in selected
+            ),
             total=len(matching),
         )
 
@@ -561,7 +600,9 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             expected = ("delivery_reported", request_id, courier_telegram_id, None)
             if previous is not None:
                 if previous != expected:
-                    raise DeliveryRequestStatusUpdateError("An operation key was reused for another action.")
+                    raise DeliveryRequestStatusUpdateError(
+                        "An operation key was reused for another action."
+                    )
                 request = self._storage.get(request_id)
                 return self._courier_request(request_id, request) if request else None
             request = self._storage.get(request_id)
@@ -599,7 +640,9 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             expected = ("delivery_confirmed", request_id, customer_telegram_id, None)
             if previous is not None:
                 if previous != expected:
-                    raise DeliveryRequestStatusUpdateError("An operation key was reused for another action.")
+                    raise DeliveryRequestStatusUpdateError(
+                        "An operation key was reused for another action."
+                    )
                 request = self._storage.get(request_id)
                 return self._customer_request(request_id, request) if request else None
             request = self._storage.get(request_id)
@@ -641,7 +684,9 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             expected = ("courier_unable_to_deliver", request_id, courier_telegram_id, None)
             if previous is not None:
                 if previous != expected:
-                    raise DeliveryRequestStatusUpdateError("An operation key was reused for another action.")
+                    raise DeliveryRequestStatusUpdateError(
+                        "An operation key was reused for another action."
+                    )
                 return True
             request = self._storage.get(request_id)
             if (
@@ -676,7 +721,9 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             expected = ("customer_delivery_problem", request_id, customer_telegram_id, None)
             if previous is not None:
                 if previous != expected:
-                    raise DeliveryRequestStatusUpdateError("An operation key was reused for another action.")
+                    raise DeliveryRequestStatusUpdateError(
+                        "An operation key was reused for another action."
+                    )
                 return True
             request = self._storage.get(request_id)
             if (
@@ -953,7 +1000,11 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                 payment_status=PaymentStatus(row["payment_status"]),
                 created_at=_parse_datetime(row["created_at"]),
                 accepted_at=_parse_optional_datetime(row.get("accepted_at")),
-                assigned_courier_telegram_id=(int(row["assigned_courier_telegram_id"]) if row.get("assigned_courier_telegram_id") is not None else None),
+                assigned_courier_telegram_id=(
+                    int(row["assigned_courier_telegram_id"])
+                    if row.get("assigned_courier_telegram_id") is not None
+                    else None
+                ),
                 assigned_at=_parse_optional_datetime(row.get("assigned_at")),
                 in_progress_at=_parse_optional_datetime(row.get("in_progress_at")),
                 delivery_reported_at=_parse_optional_datetime(row.get("delivery_reported_at")),
@@ -1356,8 +1407,15 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             if not isinstance(result, dict):
                 raise DeliveryRequestRepositoryError("Supabase returned an invalid dispatch page.")
             rows, total = result.get("requests"), result.get("total")
-            if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows) or not isinstance(total, int) or total < 0:
-                raise DeliveryRequestRepositoryError("Supabase returned incomplete dispatch pagination data.")
+            if (
+                not isinstance(rows, list)
+                or any(not isinstance(row, dict) for row in rows)
+                or not isinstance(total, int)
+                or total < 0
+            ):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned incomplete dispatch pagination data."
+                )
             return AdminDeliveryRequestPage(
                 requests=tuple(self._from_admin_record(row) for row in rows),
                 total=total,
@@ -1394,7 +1452,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
     ) -> AdminDeliveryRequest | None:
         _validate_operation_key(idempotency_key)
         if admin_telegram_user_id <= 0 or courier_telegram_user_id <= 0:
-            raise DeliveryRequestStatusUpdateError("Valid administrator and courier IDs are required.")
+            raise DeliveryRequestStatusUpdateError(
+                "Valid administrator and courier IDs are required."
+            )
         try:
             result = await self._request_rpc(
                 "assign_courier_to_delivery_request",
@@ -1408,7 +1468,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             if result is None:
                 return None
             if not isinstance(result, dict):
-                raise DeliveryRequestRepositoryError("Supabase returned invalid courier assignment details.")
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned invalid courier assignment details."
+                )
             return self._from_admin_record(result)
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestStatusUpdateError(str(exc)) from exc
@@ -1420,8 +1482,14 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
     ) -> AdminDeliveryRequest | None:
         _validate_operation_key(idempotency_key)
         normalized_reason = _validate_operation_reason(reason)
-        if min(admin_telegram_user_id, expected_courier_telegram_user_id, new_courier_telegram_user_id) <= 0:
-            raise DeliveryRequestStatusUpdateError("Valid administrator and courier IDs are required.")
+        if min(
+            admin_telegram_user_id,
+            expected_courier_telegram_user_id,
+            new_courier_telegram_user_id,
+        ) <= 0:
+            raise DeliveryRequestStatusUpdateError(
+                "Valid administrator and courier IDs are required."
+            )
         try:
             result = await self._request_rpc(
                 "reassign_delivery_request_courier",
@@ -1437,7 +1505,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             if result is None:
                 return None
             if not isinstance(result, dict):
-                raise DeliveryRequestRepositoryError("Supabase returned invalid courier reassignment details.")
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned invalid courier reassignment details."
+                )
             return self._from_admin_record(result)
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestStatusUpdateError(str(exc)) from exc
@@ -1460,8 +1530,15 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             if not isinstance(result, dict):
                 raise DeliveryRequestRepositoryError("Supabase returned an invalid courier page.")
             rows, total = result.get("requests"), result.get("total")
-            if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows) or not isinstance(total, int) or total < 0:
-                raise DeliveryRequestRepositoryError("Supabase returned incomplete courier pagination data.")
+            if (
+                not isinstance(rows, list)
+                or any(not isinstance(row, dict) for row in rows)
+                or not isinstance(total, int)
+                or total < 0
+            ):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned incomplete courier pagination data."
+                )
             return CourierDeliveryRequestPage(
                 requests=tuple(self._from_courier_record(row) for row in rows),
                 total=total,
@@ -1494,7 +1571,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             if result is None:
                 return None
             if not isinstance(result, dict):
-                raise DeliveryRequestRepositoryError("Supabase returned invalid courier delivery details.")
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned invalid courier delivery details."
+                )
             return self._from_courier_record(result)
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestRetrievalError(str(exc)) from exc
@@ -1517,7 +1596,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             if result is None:
                 return None
             if not isinstance(result, dict):
-                raise DeliveryRequestRepositoryError("Supabase returned invalid delivery report details.")
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned invalid delivery report details."
+                )
             return self._from_courier_record(result)
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestStatusUpdateError(str(exc)) from exc
@@ -1528,7 +1609,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
     ) -> CustomerDeliveryRequest | None:
         _validate_operation_key(idempotency_key)
         if customer_telegram_id <= 0 or any(user_id <= 0 for user_id in admin_telegram_user_ids):
-            raise DeliveryRequestStatusUpdateError("Valid customer and administrator IDs are required.")
+            raise DeliveryRequestStatusUpdateError(
+                "Valid customer and administrator IDs are required."
+            )
         try:
             result = await self._request_rpc(
                 "confirm_delivery_receipt",
@@ -1542,7 +1625,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             if result is None:
                 return None
             if not isinstance(result, dict):
-                raise DeliveryRequestRepositoryError("Supabase returned invalid customer confirmation details.")
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned invalid customer confirmation details."
+                )
             return self._from_customer_record(result)
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestStatusUpdateError(str(exc)) from exc
@@ -1554,7 +1639,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         _validate_operation_key(idempotency_key)
         normalized_reason = _validate_operation_reason(reason)
         if courier_telegram_id <= 0 or any(user_id <= 0 for user_id in admin_telegram_user_ids):
-            raise DeliveryRequestStatusUpdateError("Valid courier and administrator IDs are required.")
+            raise DeliveryRequestStatusUpdateError(
+                "Valid courier and administrator IDs are required."
+            )
         try:
             result = await self._request_rpc(
                 "report_courier_unable_to_deliver",
@@ -1577,7 +1664,9 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         _validate_operation_key(idempotency_key)
         normalized_reason = _validate_operation_reason(reason)
         if customer_telegram_id <= 0 or any(user_id <= 0 for user_id in admin_telegram_user_ids):
-            raise DeliveryRequestStatusUpdateError("Valid customer and administrator IDs are required.")
+            raise DeliveryRequestStatusUpdateError(
+                "Valid customer and administrator IDs are required."
+            )
         try:
             result = await self._request_rpc(
                 "report_customer_delivery_problem",
