@@ -56,11 +56,11 @@ def build_admin_dashboard_keyboard(
         [
             InlineKeyboardButton(
                 text=ADMIN_DISPATCH_ACCEPTED_BUTTON_LABEL,
-                callback_data="admin:dispatch:queue:accepted:0",
+                callback_data="admin:d:q:a:0",
             ),
             InlineKeyboardButton(
                 text=ADMIN_DISPATCH_IN_PROGRESS_BUTTON_LABEL,
-                callback_data="admin:dispatch:queue:in_progress:0",
+                callback_data="admin:d:q:i:0",
             ),
         ]
     )

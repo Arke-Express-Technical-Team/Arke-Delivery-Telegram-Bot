@@ -14,7 +14,6 @@ from bot.keyboards.customer_deliveries import build_customer_delivery_confirmati
 from bot.messages import (
     ADMIN_PAID_REQUEST_NOTIFICATION_MESSAGE,
     COURIER_ASSIGNED_NOTIFICATION,
-    COURIER_REASSIGNED_NEW,
     COURIER_REASSIGNED_PREVIOUS,
     COURIER_REPORTED_CUSTOMER,
     COURIER_UNABLE_ADMIN,
