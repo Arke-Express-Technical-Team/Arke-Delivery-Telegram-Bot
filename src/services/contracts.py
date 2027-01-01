@@ -5,6 +5,9 @@ from typing import Any, Protocol
 
 from models.delivery import (
     AdminDeliveryRequest,
+    AdminDeliveryRequestPage,
+    CourierDeliveryRequest,
+    CourierDeliveryRequestPage,
     CustomerDeliveryRequest,
     CustomerDeliveryRequestPage,
     DeliveryRequest,
@@ -115,6 +118,69 @@ class DeliveryRequestRepository(Protocol):
         a different admin receives None and cannot replace the original actor.
         """
         ...
+
+    async def list_admin_dispatch_requests(
+        self, request_group: str, *, limit: int, offset: int
+    ) -> AdminDeliveryRequestPage: ...
+    async def get_admin_dispatch_request(
+        self, request_id: str, request_group: str
+    ) -> AdminDeliveryRequest | None: ...
+    async def assign_courier(
+        self,
+        request_id: str,
+        admin_telegram_user_id: int,
+        courier_telegram_user_id: int,
+        *,
+        idempotency_key: str,
+    ) -> AdminDeliveryRequest | None: ...
+    async def reassign_courier(
+        self,
+        request_id: str,
+        admin_telegram_user_id: int,
+        expected_courier_telegram_user_id: int,
+        new_courier_telegram_user_id: int,
+        reason: str,
+        *,
+        idempotency_key: str,
+    ) -> AdminDeliveryRequest | None: ...
+    async def list_active_for_courier(
+        self, courier_telegram_id: int, *, limit: int, offset: int
+    ) -> CourierDeliveryRequestPage: ...
+    async def list_history_for_courier(
+        self, courier_telegram_id: int, *, limit: int, offset: int
+    ) -> CourierDeliveryRequestPage: ...
+    async def get_for_courier(
+        self, request_id: str, courier_telegram_id: int
+    ) -> CourierDeliveryRequest | None: ...
+    async def report_delivery(
+        self, request_id: str, courier_telegram_id: int, *, idempotency_key: str
+    ) -> CourierDeliveryRequest | None: ...
+    async def confirm_delivery(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+        admin_telegram_user_ids: tuple[int, ...],
+        *,
+        idempotency_key: str,
+    ) -> CustomerDeliveryRequest | None: ...
+    async def report_courier_unable_to_deliver(
+        self,
+        request_id: str,
+        courier_telegram_id: int,
+        reason: str,
+        admin_telegram_user_ids: tuple[int, ...],
+        *,
+        idempotency_key: str,
+    ) -> bool: ...
+    async def report_customer_delivery_problem(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+        reason: str,
+        admin_telegram_user_ids: tuple[int, ...],
+        *,
+        idempotency_key: str,
+    ) -> bool: ...
     async def list_active_for_customer(
         self, customer_telegram_id: int, *, limit: int, offset: int
     ) -> CustomerDeliveryRequestPage: ...

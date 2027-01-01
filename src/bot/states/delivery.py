@@ -12,3 +12,23 @@ class DeliveryRequestStates(StatesGroup):
     awaiting_payment_choice = State()
     awaiting_payment_email = State()
     awaiting_payment_checkout = State()
+
+
+
+class AdminStates(StatesGroup):
+    """Short admin interactions for dispatch reassignment."""
+
+    awaiting_reassignment_reason = State()
+    awaiting_reassignment_courier = State()
+
+
+class CourierStates(StatesGroup):
+    """Short courier interactions for delivery exceptions."""
+
+    awaiting_inability_reason = State()
+
+
+class CustomerDeliveryStates(StatesGroup):
+    """Short customer interactions for reporting delivery problems."""
+
+    awaiting_problem_reason = State()
