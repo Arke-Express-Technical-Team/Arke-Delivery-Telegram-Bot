@@ -322,7 +322,6 @@ class PaystackWebhookWorker:
                     customer_username = (
                         await self._telegram_username_resolver.resolve_display_username(
                             delivery.customer_telegram_id,
-                            fallback_username=delivery.customer_telegram_username,
                         )
                         if delivery.customer_telegram_id is not None
                         else USERNAME_UNAVAILABLE_LABEL
