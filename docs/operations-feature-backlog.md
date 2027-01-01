@@ -48,7 +48,7 @@ Implemented on branch `feat/phase-2-courier-dispatch-fulfillment`. The courier a
 
 ## Phase 3 — Support and operational visibility
 
-- [x] **13. Add customer support.** Added a Help entry point and persisted delivery-specific support references. Existing customer/courier reports create support issues through a database trigger; customers receive an acknowledgment with the support reference.
+- [x] **13. Add customer support.** Added a Help entry point and persisted delivery-specific support references for any active customer-owned delivery. Customer/courier reports create support issues through database RPCs/triggers; customers receive an acknowledgment with the support reference.
 - [x] **14. Add an exceptions queue.** Added paginated open customer/courier issues and overdue confirmations. Admins can record a resolution; the customer outcome is queued through the notification outbox. The request lifecycle is not changed by issue resolution or reminders.
 - [x] **15. Expand admin dashboard.** Added counts and paginated status views for paid, accepted, in-progress, awaiting-customer-confirmation and completed requests, including assignment and recent activity.
 - [ ] **16. Add cancellation and payment resolution.** EXCLUDED from this implementation as requested. No Phase 3 cancellation or refund workflow has been added.
