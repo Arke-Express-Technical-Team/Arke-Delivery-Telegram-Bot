@@ -2,6 +2,7 @@
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+
 def _count_value(value: object) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
