@@ -251,11 +251,31 @@ class PaystackPaymentService:
                 )
             for previous in pending:
                 transaction = await self._gateway.verify_transaction(previous.provider_reference)
-                if transaction.get("status") == "success":
+                if transaction.get("reference") != previous.provider_reference:
+                    raise PaystackVerificationError(
+                        "The previous checkout reference could not be verified."
+                    )
+                provider_status = transaction.get("status")
+                if provider_status == "success":
                     await self.reconcile_pending_attempt(previous)
                     raise PaystackInitializationError(
                         "Your payment was received and is being confirmed. Please wait."
                     )
+                if provider_status in {"failed", "abandoned"}:
+                    terminal_status = (
+                        PaymentStatus.FAILED
+                        if provider_status == "failed"
+                        else PaymentStatus.ABANDONED
+                    )
+                    updated = await self._payments.update_status(
+                        previous.provider_reference,
+                        terminal_status,
+                    )
+                    if updated is None:
+                        raise PaystackInitializationError(
+                            "The previous payment attempt could not be updated."
+                        )
+                    continue
                 if previous.checkout_url:
                     return previous
                 raise PaystackInitializationError(
@@ -460,12 +480,28 @@ class PaystackPaymentService:
             queued = False
             for attempt in attempts:
                 verified = await self._gateway.verify_transaction(attempt.provider_reference)
-                if verified.get("status") != "success":
-                    continue
                 if verified.get("reference") != attempt.provider_reference:
                     raise PaystackVerificationError(
                         "The verified transaction reference does not match."
                     )
+                provider_status = verified.get("status")
+                if provider_status in {"failed", "abandoned"}:
+                    terminal_status = (
+                        PaymentStatus.FAILED
+                        if provider_status == "failed"
+                        else PaymentStatus.ABANDONED
+                    )
+                    updated = await self._payments.update_status(
+                        attempt.provider_reference,
+                        terminal_status,
+                    )
+                    if updated is None:
+                        raise PaystackVerificationError(
+                            "The previous payment attempt could not be updated."
+                        )
+                    continue
+                if provider_status != "success":
+                    continue
                 if verified.get("currency") != attempt.currency or attempt.currency != "NGN":
                     raise PaystackVerificationError(
                         "The verified transaction currency does not match."
