@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from bot.commands import register_bot_commands
 from bot.handlers.admin import router as admin_router
 from bot.handlers.admin_dispatch import router as admin_dispatch_router
+from bot.handlers.admin_operations import router as admin_operations_router
 from bot.handlers.courier import router as courier_router
 from bot.handlers.customer_deliveries import router as customer_deliveries_router
 from bot.handlers.customer_delivery_actions import router as customer_delivery_actions_router
@@ -19,11 +20,13 @@ from bot.handlers.delivery import router as delivery_router
 from bot.handlers.errors import router as error_router
 from bot.handlers.payment import router as payment_router
 from bot.handlers.start import router as start_router
+from bot.handlers.support import router as support_router
 from bot.webhooks import create_http_app
 from core.config import get_settings
 from core.logging import configure_logging
 from repositories.delivery_request_repository import SupabaseDeliveryRequestRepository
 from repositories.payment_repository import SupabasePaymentRepository
+from repositories.operations_repository import SupabaseOperationsRepository
 from repositories.webhook_repository import SupabaseWebhookRepository
 from services.delivery_service import DeliveryService
 from services.location_service import LocationService
@@ -31,6 +34,7 @@ from services.paystack_service import PaystackGateway, PaystackPaymentService
 from services.paystack_webhook_worker import PaystackWebhookWorker
 from services.pricing_service import PricingService
 from services.telegram_username_service import TelegramUsernameResolver
+from services.operations_contracts import OperationsRepository
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +57,28 @@ async def wait_for_shutdown() -> None:
     finally:
         for shutdown_signal in registered_signals:
             loop.remove_signal_handler(shutdown_signal)
+
+
+async def run_customer_confirmation_reminders(
+    repository: OperationsRepository,
+    *,
+    reminder_hours: int,
+    admin_telegram_user_ids: frozenset[int],
+) -> None:
+    """Schedule reminders and overdue issues without mutating delivery lifecycle state."""
+    while True:
+        try:
+            created = await repository.enqueue_customer_confirmation_reminders(
+                reminder_hours,
+                tuple(sorted(admin_telegram_user_ids)),
+            )
+            if created:
+                logger.info("Queued %s customer confirmation reminder(s)", created)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Could not enqueue customer confirmation reminders")
+        await asyncio.sleep(300)
 
 
 async def main() -> None:
@@ -87,12 +113,14 @@ async def main() -> None:
     dispatcher = Dispatcher(storage=MemoryStorage())
     dispatcher.include_router(start_router)
     dispatcher.include_router(admin_dispatch_router)
+    dispatcher.include_router(admin_operations_router)
     dispatcher.include_router(admin_router)
     dispatcher.include_router(courier_router)
     dispatcher.include_router(delivery_router)
     dispatcher.include_router(customer_delivery_actions_router)
     dispatcher.include_router(customer_deliveries_router)
     dispatcher.include_router(payment_router)
+    dispatcher.include_router(support_router)
     dispatcher.include_router(error_router)
 
     location_provider = LocationService()
@@ -106,6 +134,10 @@ async def main() -> None:
         settings.supabase_service_role_key.get_secret_value(),
     )
     webhook_repository = SupabaseWebhookRepository(
+        settings.supabase_url,
+        settings.supabase_service_role_key.get_secret_value(),
+    )
+    operations_repository = SupabaseOperationsRepository(
         settings.supabase_url,
         settings.supabase_service_role_key.get_secret_value(),
     )
@@ -135,6 +167,7 @@ async def main() -> None:
         "delivery_service": delivery_service,
         "delivery_request_repository": delivery_request_repository,
         "payment_service": payment_service,
+        "operations_repository": operations_repository,
         "owner_telegram_username": settings.owner_telegram_username,
         "admin_telegram_user_ids": admin_telegram_user_ids,
         "courier_telegram_user_ids": courier_telegram_user_ids,
@@ -159,6 +192,7 @@ async def main() -> None:
         telegram_username_resolver=telegram_username_resolver,
     )
     worker_task: asyncio.Task[None] | None = None
+    reminder_task: asyncio.Task[None] | None = None
     try:
         await runner.setup()
         site = web.TCPSite(runner, host=settings.http_host, port=settings.port)
@@ -180,11 +214,22 @@ async def main() -> None:
             webhook_worker.run_forever(),
             name="paystack-webhook-outbox-worker",
         )
+        reminder_task = asyncio.create_task(
+            run_customer_confirmation_reminders(
+                operations_repository,
+                reminder_hours=settings.customer_confirmation_reminder_hours,
+                admin_telegram_user_ids=admin_telegram_user_ids,
+            ),
+            name="customer-confirmation-reminders",
+        )
         await wait_for_shutdown()
     finally:
         if worker_task is not None:
             worker_task.cancel()
             await asyncio.gather(worker_task, return_exceptions=True)
+        if reminder_task is not None:
+            reminder_task.cancel()
+            await asyncio.gather(reminder_task, return_exceptions=True)
         await runner.cleanup()
         await bot.session.close()
         logger.info("Bot stopped")
