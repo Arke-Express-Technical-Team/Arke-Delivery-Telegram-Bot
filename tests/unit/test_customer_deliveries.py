@@ -165,10 +165,16 @@ def test_customer_detail_keyboard_exposes_only_state_relevant_actions():
     )
     pending_buttons = [button for row in pending_keyboard.inline_keyboard for button in row]
     completed_buttons = [button for row in completed_keyboard.inline_keyboard for button in row]
-    assert not any(button.callback_data == "deliveries:problem:request-123" for button in completed_buttons)
+    assert not any(
+        button.callback_data == "deliveries:problem:request-123"
+        for button in completed_buttons
+    )
 
     assert any(button.callback_data == "payment:resume:request-123" for button in pending_buttons)
-    assert any(button.callback_data == "deliveries:problem:request-123" for button in pending_buttons)
+    assert any(
+        button.callback_data == "deliveries:problem:request-123"
+        for button in pending_buttons
+    )
     assert any(
         button.callback_data == "deliveries:repeat:request-123"
         for button in completed_buttons
