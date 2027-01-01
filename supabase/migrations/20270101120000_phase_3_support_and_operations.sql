@@ -288,7 +288,7 @@ begin
         'created_at', v_issue.created_at
     );
 end;
-$;
+$phase3$;
 
 create or replace function public.list_admin_delivery_exceptions(
     p_limit integer default 5,
