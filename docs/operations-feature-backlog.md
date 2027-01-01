@@ -61,7 +61,7 @@ Implemented on branch `feat/phase-2-courier-dispatch-fulfillment`. The courier a
 Implemented on branch `feat/phase-3-support-operational-visibility`. The migration is `supabase/migrations/20270101120000_phase_3_support_and_operations.sql` and must be applied to the target Supabase environment before deploying this application version.
 
 - Reminder default: 24 hours after courier handoff. Configure with `CUSTOMER_CONFIRMATION_REMINDER_HOURS` (valid range: 1–168 hours). Confirm the interval with the operator before production rollout.
-- Reminders are deduplicated in the database and use the existing notification outbox. They do not complete requests. An unresolved customer delivery problem suppresses automatic confirmation reminders until staff resolves the issue.
+- Reminders are deduplicated in the database and use the existing notification outbox. They do not complete requests. Any unresolved support issue suppresses automatic confirmation reminders until staff resolves the issue.
 - Support resolution records an operational event and queues the written outcome to the customer. It does not change delivery status or payment status.
 - One pending Paystack attempt per delivery is enforced by a partial unique index. The migration deliberately fails with a clear error if historical duplicate pending attempts exist; reconcile them with Paystack before retrying the migration.
 - Item 16 remains unchecked and is not part of this branch.
