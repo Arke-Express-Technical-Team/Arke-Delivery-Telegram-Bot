@@ -20,6 +20,7 @@ from bot.messages import (
     ADMIN_DISPATCH_ACTIVE_TITLE,
     ADMIN_DISPATCH_ASSIGNED,
     ADMIN_DISPATCH_NO_COURIERS,
+    ADMIN_DISPATCH_NO_REPLACEMENT,
     ADMIN_DISPATCH_QUEUE_EMPTY,
     ADMIN_DISPATCH_QUEUE_TITLE,
     ADMIN_DISPATCH_REASSIGN_CHOOSE,
@@ -27,6 +28,7 @@ from bot.messages import (
     ADMIN_DISPATCH_REASSIGNED,
     ADMIN_DISPATCH_REQUEST_CARD,
     ADMIN_DISPATCH_REQUEST_DETAILS,
+    ADMIN_DISPATCH_SAME_COURIER,
     ADMIN_DISPATCH_STALE,
     ADMIN_DISPATCH_UNAVAILABLE,
     OPERATION_REASON_INVALID,
@@ -229,6 +231,11 @@ async def admin_dispatch_action_handler(
                     await callback.message.answer(ADMIN_DISPATCH_NO_COURIERS)
                 await callback.answer()
                 return
+            if not courier_telegram_user_ids.difference({request.assigned_courier_telegram_id}):
+                if isinstance(callback.message, Message):
+                    await callback.message.answer(ADMIN_DISPATCH_NO_REPLACEMENT)
+                await callback.answer()
+                return
             await state.clear()
             await state.update_data(
                 reassignment_request_id=request_id,
@@ -258,6 +265,9 @@ async def admin_dispatch_action_handler(
                 or not isinstance(reason, str)
             ):
                 await callback.answer(ADMIN_DISPATCH_STALE, show_alert=True)
+                return
+            if courier_id == expected_courier_id:
+                await callback.answer(ADMIN_DISPATCH_SAME_COURIER, show_alert=True)
                 return
             updated = await delivery_request_repository.reassign_courier(
                 request_id,
@@ -325,6 +335,11 @@ async def collect_reassignment_reason_handler(
         await state.clear()
         await message.answer(ADMIN_DISPATCH_STALE)
         return
+    replacement_ids = courier_telegram_user_ids.difference({request.assigned_courier_telegram_id})
+    if not replacement_ids:
+        await state.clear()
+        await message.answer(ADMIN_DISPATCH_NO_REPLACEMENT)
+        return
     await state.update_data(reassignment_reason=reason)
     await state.set_state(AdminStates.awaiting_reassignment_courier)
     await message.answer(
@@ -332,6 +347,6 @@ async def collect_reassignment_reason_handler(
             ADMIN_DISPATCH_REASSIGN_CHOOSE,
             request_code=escape(request.reference_code),
         ),
-        reply_markup=build_admin_dispatch_reassignment_keyboard(courier_telegram_user_ids),
+        reply_markup=build_admin_dispatch_reassignment_keyboard(replacement_ids),
         parse_mode="HTML",
     )

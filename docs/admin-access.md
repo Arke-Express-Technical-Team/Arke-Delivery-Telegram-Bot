@@ -53,6 +53,8 @@ Administrators see accepted requests awaiting dispatch and deliveries in progres
 
 The courier menu provides an active queue, request route/fee details, and completed history. Courier query RPCs filter by the assigned numeric courier ID in PostgreSQL and return a courier-safe projection without customer Telegram identity fields. Reassignment requires a reason, uses the expected current courier as a compare-and-set condition, preserves `in_progress`, revokes the previous courier's access, and notifies both affected couriers.
 
+The replacement must differ from the currently assigned courier. If no other courier is configured, the bot explains how to add one before starting reassignment.
+
 When the courier reports handoff, the request changes to `awaiting_customer_confirmation`; the customer receives Confirm receipt and Report a problem actions. Confirm receipt is owner-scoped and changes the request to `completed`, recording `completed_at`. The customer, assigned courier and each configured administrator receive completion notifications. A customer problem report or courier inability-to-deliver report is recorded as an operational event and sent to administrators without silently completing, cancelling, or reassigning the request. Resolution workflows remain in the Phase 3 backlog.
 
 Operational state changes, audit events and notification-outbox entries are created in one PostgreSQL transaction. Telegram delivery continues through the existing leased/retrying outbox worker. Delivery is at-least-once if Telegram accepts a message and the process fails before the outbox row is marked sent.

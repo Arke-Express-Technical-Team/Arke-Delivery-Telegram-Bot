@@ -21,6 +21,7 @@ from bot.handlers.customer_delivery_actions import (
     confirm_customer_delivery_handler,
     start_customer_delivery_problem_handler,
 )
+from bot.messages import ADMIN_DISPATCH_NO_REPLACEMENT, ADMIN_DISPATCH_SAME_COURIER
 from bot.states.delivery import AdminStates, CourierStates, CustomerDeliveryStates
 from models.delivery import DeliveryRequest, DeliveryRequestStatus, Location, PricingResult
 from repositories.delivery_request_repository import InMemoryDeliveryRequestRepository
@@ -134,6 +135,15 @@ async def test_admin_reassignment_requires_reason_then_changes_current_courier()
         repository,
     )
     assert state.current is AdminStates.awaiting_reassignment_courier
+    keyboard = reason_message.answer.await_args.kwargs["reply_markup"]
+    assert [row[0].callback_data for row in keyboard.inline_keyboard] == ["admin:d:rt:880052"]
+
+    same_callback = make_callback("admin:d:rt:880051", 990051)
+    await admin_dispatch_action_handler(
+        same_callback, state, repository, frozenset({880051, 880052})  # type: ignore[arg-type]
+    )
+    same_callback.answer.assert_awaited_once_with(ADMIN_DISPATCH_SAME_COURIER, show_alert=True)
+    assert state.current is AdminStates.awaiting_reassignment_courier
 
     choose_callback = make_callback("admin:d:rt:880052", 990051)
     await admin_dispatch_action_handler(
@@ -145,6 +155,26 @@ async def test_admin_reassignment_requires_reason_then_changes_current_courier()
     current = await repository.get(request_id)
     assert current is not None and current.assigned_courier_telegram_id == 880052
     assert state.current is None
+
+
+@pytest.mark.asyncio
+async def test_reassignment_without_another_courier_leaves_delivery_unchanged():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    await repository.assign_courier(
+        request_id, 990051, 880051, idempotency_key="assign-single-courier"
+    )
+    state = FakeState()
+    callback = make_callback(f"admin:d:r:{request_id}", 990051)
+    await admin_dispatch_action_handler(
+        callback, state, repository, frozenset({880051})  # type: ignore[arg-type]
+    )
+    callback.message.answer.assert_awaited_once_with(ADMIN_DISPATCH_NO_REPLACEMENT)
+    assert state.current is None
+    current = await repository.get(request_id)
+    assert current is not None
+    assert current.status is DeliveryRequestStatus.IN_PROGRESS
+    assert current.assigned_courier_telegram_id == 880051
 
 
 @pytest.mark.asyncio
