@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     telegram_webhook_secret: SecretStr | None = None
     http_host: str = "0.0.0.0"
     port: int = 8080
+    customer_confirmation_reminder_hours: int = 24
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
@@ -180,6 +181,13 @@ class Settings(BaseSettings):
     def validate_port(cls, value: int) -> int:
         if not 1 <= value <= 65535:
             raise ValueError("PORT must be between 1 and 65535.")
+        return value
+
+    @field_validator("customer_confirmation_reminder_hours")
+    @classmethod
+    def validate_customer_confirmation_reminder_hours(cls, value: int) -> int:
+        if not 1 <= value <= 168:
+            raise ValueError("CUSTOMER_CONFIRMATION_REMINDER_HOURS must be between 1 and 168.")
         return value
 
 
