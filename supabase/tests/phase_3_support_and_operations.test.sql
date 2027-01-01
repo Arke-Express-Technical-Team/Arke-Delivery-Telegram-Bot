@@ -1,0 +1,177 @@
+begin;
+
+select no_plan();
+
+select has_table('public', 'delivery_support_issues', 'support issues are persisted separately from delivery status');
+select has_column('public', 'delivery_support_issues', 'reference_code', 'support issues have customer-facing references');
+select has_column('public', 'delivery_requests', 'last_customer_confirmation_reminder_at', 'confirmation reminders have a deduplication timestamp');
+select has_function('public', 'get_customer_support_issue_reference', array['uuid', 'bigint', 'text'], 'customers can retrieve their issue reference by owned request and idempotency key');
+select has_function('public', 'list_admin_delivery_exceptions', array['integer', 'integer'], 'admins can page through open exceptions');
+select has_function('public', 'resolve_delivery_support_issue', array['uuid', 'bigint', 'text', 'text'], 'admins can resolve issues atomically');
+select has_function('public', 'enqueue_customer_confirmation_reminders', array['integer', 'bigint[]'], 'reminders are queued through the outbox');
+select has_function('public', 'get_admin_operations_dashboard', array['text', 'integer', 'integer'], 'admin counts and request pages are available');
+select ok(
+    has_function_privilege('service_role', 'public.resolve_delivery_support_issue(uuid,bigint,text,text)', 'EXECUTE'),
+    'service role can resolve support issues'
+);
+select ok(
+    not has_function_privilege('anon', 'public.resolve_delivery_support_issue(uuid,bigint,text,text)', 'EXECUTE'),
+    'anonymous clients cannot resolve support issues'
+);
+select ok(
+    (select relrowsecurity from pg_class where oid = 'public.delivery_support_issues'::regclass),
+    'support issue table has row level security enabled'
+);
+select ok(
+    exists (
+        select 1 from pg_indexes
+        where schemaname = 'public'
+          and indexname = 'payments_one_pending_attempt_per_delivery_idx'
+    ),
+    'only one pending payment attempt is allowed per delivery'
+);
+
+insert into public.delivery_requests (
+    id, customer_telegram_id, customer_telegram_username,
+    pickup_location_id, pickup_location_name, pickup_location_category,
+    dropoff_location_id, dropoff_location_name, dropoff_location_category,
+    amount, currency, status, reference_code,
+    assigned_courier_telegram_id, assigned_at, in_progress_at, delivery_reported_at
+) values
+(
+    'd6100000-0000-4000-8000-000000000061', 776061, 'phase3_customer',
+    'chapel', 'Chapel', 'other', 'deborah', 'Deborah', 'female_hall',
+    850.00, 'NGN', 'awaiting_customer_confirmation', 'ARK-P361',
+    886061, now() - interval '3 hours', now() - interval '3 hours', now() - interval '2 hours'
+),
+(
+    'd6200000-0000-4000-8000-000000000062', 776062, 'phase3_customer_two',
+    'peter', 'Peter', 'male_hall', 'lydia', 'Lydia', 'female_hall',
+    900.00, 'NGN', 'awaiting_customer_confirmation', 'ARK-P362',
+    886062, now() - interval '3 hours', now() - interval '3 hours', now() - interval '2 hours'
+);
+
+insert into public.delivery_operation_events (
+    delivery_request_id, event_type, actor_role, actor_telegram_id,
+    reason, idempotency_key
+) values (
+    'd6100000-0000-4000-8000-000000000061',
+    'customer_delivery_problem', 'customer', 776061,
+    'Customer says the item was not received.',
+    'phase3:customer-problem:61'
+);
+
+select is(
+    (
+        select issue.status
+        from public.delivery_support_issues issue
+        where issue.source_event_id = (
+            select event.id from public.delivery_operation_events event
+            where event.idempotency_key = 'phase3:customer-problem:61'
+        )
+    ),
+    'open',
+    'customer delivery problems create an open support issue'
+);
+
+select is(
+    public.get_customer_support_issue_reference(
+        'd6100000-0000-4000-8000-000000000061',
+        776061,
+        'phase3:customer-problem:61'
+    )->>'reference_code',
+    (
+        select reference_code
+        from public.delivery_support_issues
+        where delivery_request_id = 'd6100000-0000-4000-8000-000000000061'
+    ),
+    'only the owning customer receives the generated support reference'
+);
+
+select ok(
+    public.resolve_delivery_support_issue(
+        (
+            select id from public.delivery_support_issues
+            where delivery_request_id = 'd6100000-0000-4000-8000-000000000061'
+        ),
+        990061,
+        'Operations contacted the customer and confirmed the next steps.',
+        'phase3:resolve:61'
+    ),
+    'an administrator can record an issue resolution'
+);
+
+select is(
+    (
+        select status from public.delivery_support_issues
+        where delivery_request_id = 'd6100000-0000-4000-8000-000000000061'
+    ),
+    'resolved',
+    'resolution changes only support issue state'
+);
+
+select ok(
+    exists (
+        select 1
+        from public.payment_notification_outbox outbox
+        where outbox.delivery_request_id = 'd6100000-0000-4000-8000-000000000061'
+          and outbox.notification_type = 'support_issue_resolved_customer'
+    ),
+    'resolving an issue queues the customer outcome in the notification outbox'
+);
+
+select is(
+    (select status from public.delivery_requests
+     where id = 'd6100000-0000-4000-8000-000000000061'),
+    'awaiting_customer_confirmation',
+    'resolving a dispute does not silently complete the delivery'
+);
+
+select is(
+    public.enqueue_customer_confirmation_reminders(1, array[990061]::bigint[]),
+    1,
+    'an overdue undisputed confirmation receives one reminder'
+);
+
+select is(
+    (select status from public.delivery_requests
+     where id = 'd6200000-0000-4000-8000-000000000062'),
+    'awaiting_customer_confirmation',
+    'reminders never complete an overdue delivery'
+);
+
+select ok(
+    exists (
+        select 1
+        from public.payment_notification_outbox outbox
+        where outbox.delivery_request_id = 'd6200000-0000-4000-8000-000000000062'
+          and outbox.notification_type = 'customer_confirmation_reminder_customer'
+    ),
+    'customer reminder is queued through the outbox'
+);
+
+select ok(
+    exists (
+        select 1
+        from public.payment_notification_outbox outbox
+        where outbox.delivery_request_id = 'd6200000-0000-4000-8000-000000000062'
+          and outbox.notification_type = 'customer_confirmation_overdue_admin'
+    ),
+    'overdue confirmation is surfaced to administrators'
+);
+
+select is(
+    (public.get_admin_operations_dashboard(
+        'awaiting_customer_confirmation', 5, 0
+    )->'counts'->>'awaiting_customer_confirmation')::integer,
+    2,
+    'admin dashboard counts awaiting customer confirmation'
+);
+
+select ok(
+    (public.list_admin_delivery_exceptions(5, 0)->>'total')::integer >= 1,
+    'open overdue confirmations and unresolved problems appear in the exceptions queue'
+);
+
+select * from finish();
+rollback;
