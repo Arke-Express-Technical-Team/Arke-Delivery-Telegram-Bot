@@ -91,6 +91,22 @@ class InMemoryPaymentRepository(PaymentRepository):
     async def get_by_reference(self, provider_reference: str) -> PaymentAttempt | None:
         return self._payments.get(provider_reference)
 
+    async def mark_pending_terminal(
+        self,
+        provider_reference: str,
+        status: PaymentStatus,
+    ) -> PaymentAttempt | None:
+        if status not in {PaymentStatus.FAILED, PaymentStatus.ABANDONED}:
+            raise PaymentStatusUpdateError(
+                "Only failed or abandoned statuses can close a pending attempt."
+            )
+        attempt = self._payments.get(provider_reference)
+        if attempt is None or attempt.status is not PaymentStatus.PENDING:
+            return None
+        updated = replace(attempt, status=status, updated_at=_utc_now())
+        self._payments[provider_reference] = updated
+        return updated
+
     async def list_pending_for_delivery(self, delivery_request_id: str) -> list[PaymentAttempt]:
         return [
             p for p in self._payments.values()
@@ -176,6 +192,7 @@ class SupabasePaymentRepository(PaymentRepository):
 
     def __init__(self, supabase_url: str, service_role_key: str) -> None:
         self._rest_root = f"{supabase_url.rstrip('/')}/rest/v1"
+        self._rpc_root = f"{self._rest_root}/rpc"
         self._service_role_key = service_role_key
 
     def _headers(self) -> dict[str, str]:
@@ -185,6 +202,33 @@ class SupabasePaymentRepository(PaymentRepository):
             "Content-Type": "application/json",
             "Prefer": "return=representation",
         }
+
+    async def mark_pending_terminal(
+        self,
+        provider_reference: str,
+        status: PaymentStatus,
+    ) -> PaymentAttempt | None:
+        if status not in {PaymentStatus.FAILED, PaymentStatus.ABANDONED}:
+            raise PaymentStatusUpdateError(
+                "Only failed or abandoned statuses can close a pending attempt."
+            )
+        try:
+            result = await self._request_rpc(
+                "mark_pending_payment_attempt_terminal",
+                {
+                    "p_provider_reference": provider_reference,
+                    "p_target_status": status.value,
+                },
+            )
+            if result is None:
+                return None
+            if not isinstance(result, dict):
+                raise PaymentRepositoryError(
+                    "Supabase returned an invalid terminal payment update."
+                )
+            return self._from_record(result)
+        except PaymentRepositoryError as exc:
+            raise PaymentStatusUpdateError(str(exc)) from exc
 
     async def list_pending_for_delivery(self, delivery_request_id: str) -> list[PaymentAttempt]:
         rows = await self._request_rows("payments", "GET", params={
@@ -208,6 +252,31 @@ class SupabasePaymentRepository(PaymentRepository):
             params["provider_reference"] = f"gt.{after_reference}"
         rows = await self._request_rows("payments", "GET", params=params)
         return [self._from_record(row) for row in rows]
+
+    async def _request_rpc(
+        self,
+        function: str,
+        payload: dict[str, Any],
+    ) -> Any:
+        try:
+            timeout = aiohttp.ClientTimeout(total=15)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(
+                    f"{self._rpc_root}/{function}",
+                    json=payload,
+                    headers=self._headers(),
+                ) as response:
+                    if response.status != 200:
+                        raise PaymentRepositoryError(
+                            f"Supabase RPC {function} failed (HTTP {response.status})."
+                        )
+                    return await response.json()
+        except PaymentRepositoryError:
+            raise
+        except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError) as exc:
+            raise PaymentRepositoryError(
+                f"Unable to execute Supabase RPC {function}."
+            ) from exc
 
     async def _request_rows(
         self,
