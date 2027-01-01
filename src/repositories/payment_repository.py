@@ -76,6 +76,14 @@ class InMemoryPaymentRepository(PaymentRepository):
         _validate_attempt(attempt)
         if attempt.provider_reference in self._payments:
             raise PaymentCreationError("The provider reference already exists.")
+        if attempt.status is PaymentStatus.PENDING and any(
+            stored.delivery_request_id == attempt.delivery_request_id
+            and stored.status is PaymentStatus.PENDING
+            for stored in self._payments.values()
+        ):
+            raise PaymentCreationError(
+                "A pending payment attempt already exists for this delivery request."
+            )
         payment_id = str(uuid.uuid4())
         self._payments[attempt.provider_reference] = replace(attempt, id=payment_id)
         return payment_id
