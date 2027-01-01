@@ -99,6 +99,22 @@ async def test_open_deliveries_lists_only_the_customer_active_requests():
 
 
 @pytest.mark.asyncio
+async def test_empty_active_list_shows_empty_state_and_start_action():
+    callback = make_callback("deliveries:open")
+    repository = InMemoryDeliveryRequestRepository()
+
+    await open_customer_deliveries_handler(callback, repository)
+
+    body = callback.message.edit_text.await_args.args[0]
+    keyboard = callback.message.edit_text.await_args.kwargs["reply_markup"]
+    buttons = [button for row in keyboard.inline_keyboard for button in row]
+
+    assert "You do not have any active delivery requests." in body
+    assert any(button.callback_data == "delivery:start" for button in buttons)
+    callback.answer.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_details_handler_rejects_request_owned_by_another_customer():
     callback = make_callback("deliveries:view:request-123:active:0")
     repository = SimpleNamespace(get_for_customer=AsyncMock(return_value=None))
