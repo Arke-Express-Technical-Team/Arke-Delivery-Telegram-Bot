@@ -15,6 +15,7 @@ from bot.keyboards.admin_operations import (
     build_operations_dashboard_keyboard,
 )
 from bot.messages import (
+    ADMIN_DISPATCH_UNAVAILABLE,
     ADMIN_OPERATIONS_DASHBOARD_TITLE,
     ADMIN_OPERATIONS_EMPTY_EXCEPTIONS,
     ADMIN_OPERATIONS_EMPTY_REQUESTS,
@@ -23,7 +24,6 @@ from bot.messages import (
     ADMIN_OPERATIONS_RECENT_ACTIVITY_TITLE,
     ADMIN_OPERATIONS_RESOLUTION_PROMPT,
     ADMIN_OPERATIONS_RESOLUTION_SAVED,
-    ADMIN_DISPATCH_UNAVAILABLE,
 )
 from bot.states.delivery import AdminStates
 from services.operations_contracts import OperationsRepository
@@ -90,7 +90,8 @@ async def _render_dashboard(
             f"{escape(str(request.get('pickup_location_name', 'Unknown')))} → "
             f"{escape(str(request.get('dropoff_location_name', 'Unknown')))}",
             f"Assigned courier: {escape(courier_label)}",
-            f"Payment: {escape(str(request.get('payment_status', 'unknown')).replace('_', ' ').title())}",
+            "Payment: "
+            f"{escape(str(request.get('payment_status', 'unknown')).replace('_', ' ').title())}",
         ])
 
     if not requests:
@@ -255,7 +256,9 @@ async def admin_operations_action_handler(
                 request_code=escape(str(issue.get("request_reference_code", "Unknown"))),
                 pickup_name=escape(str(issue.get("pickup_location_name", "Unknown"))),
                 dropoff_name=escape(str(issue.get("dropoff_location_name", "Unknown"))),
-                delivery_status=escape(str(issue.get("delivery_status", "unknown")).replace("_", " ").title()),
+                delivery_status=escape(
+                    str(issue.get("delivery_status", "unknown")).replace("_", " ").title()
+                ),
                 description=escape(str(issue.get("description", ""))),
                 resolution_line=resolution_line,
             )
