@@ -19,6 +19,7 @@ from bot.messages import (
     PAYMENT_RETRY_BUTTON_LABEL,
     PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE,
     START_DELIVERY_BUTTON_LABEL,
+    SUPPORT_HELP_BUTTON_LABEL,
     format_message,
 )
 from models.delivery import DeliveryRequest, Location
@@ -51,6 +52,14 @@ def build_start_keyboard(
             InlineKeyboardButton(
                 text=START_DELIVERY_BUTTON_LABEL,
                 callback_data="delivery:start",
+            )
+        ]
+    )
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=SUPPORT_HELP_BUTTON_LABEL,
+                callback_data="support:help",
             )
         ]
     )
