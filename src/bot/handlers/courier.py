@@ -12,7 +12,6 @@ from aiogram.types import CallbackQuery, Message
 from bot.filters.courier import CourierFilter
 from bot.keyboards.courier import (
     build_courier_detail_keyboard,
-    build_courier_notification_keyboard,
     build_courier_queue_keyboard,
     build_courier_start_keyboard,
 )

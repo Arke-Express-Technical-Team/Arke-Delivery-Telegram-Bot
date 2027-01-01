@@ -678,13 +678,13 @@ begin
             telegram_chat_id, delivery_request_id, notification_payload
         ) values (
             null, v_event.id, 'courier_unable_to_deliver_admin',
-            v_admin_id, v_request.id, jsonb_build_object('reason', trim(p_reason))
+            v_admin_id, v_request.id, jsonb_build_object('reason', trim(p_reason), 'courier_id', p_courier_telegram_id)
         ) on conflict do nothing;
     end loop;
 
     return true;
 end;
-$$;
+$;
 
 create or replace function public.report_customer_delivery_problem(
     p_request_id uuid,

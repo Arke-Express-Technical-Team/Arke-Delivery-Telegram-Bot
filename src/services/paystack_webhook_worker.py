@@ -210,11 +210,18 @@ class PaystackWebhookWorker:
                         (
                             COURIER_REASSIGNED_PREVIOUS.format(request_code=request_code)
                             if is_previous
-                            else COURIER_REASSIGNED_NEW.format(request_code=request_code)
+                            else COURIER_ASSIGNED_NOTIFICATION.format(
+                                request_code=request_code,
+                                pickup_name=escape(delivery.pickup.name),
+                                dropoff_name=escape(delivery.dropoff.name),
+                                currency=escape(delivery.price.currency),
+                                amount=delivery.price.amount,
+                            )
                         ),
                         reply_markup=(
                             None if is_previous else build_courier_notification_keyboard()
                         ),
+                        parse_mode="HTML" if not is_previous else None,
                     )
                 elif notification_type == "delivery_reported_customer":
                     await self._bot.send_message(

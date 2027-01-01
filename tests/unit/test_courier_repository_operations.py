@@ -132,7 +132,7 @@ async def test_courier_and_customer_exception_reports_do_not_advance_lifecycle()
     current = await repository.get(request_id)
     assert current is not None and current.status is DeliveryRequestStatus.IN_PROGRESS
     assert await repository.report_courier_unable_to_deliver(
-        request_id, 880052, "Not assigned", (990051),
+        request_id, 880052, "Not assigned", (990051,),
         idempotency_key="exception:wrong-courier",
     ) is False
 

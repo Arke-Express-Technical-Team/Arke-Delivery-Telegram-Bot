@@ -9,7 +9,7 @@ from bot.messages import (
     ADMIN_DISPATCH_PREVIOUS_BUTTON_LABEL,
     ADMIN_DISPATCH_REASSIGN_BUTTON_LABEL,
 )
-from models.delivery import AdminDeliveryRequest, AdminDeliveryRequestPage
+from models.delivery import AdminDeliveryRequest, AdminDeliveryRequestPage, DeliveryRequestStatus
 
 
 def build_admin_dispatch_queue_keyboard(
@@ -68,7 +68,11 @@ def build_admin_dispatch_request_keyboard(
                     callback_data=f"admin:d:a:{request.id}:{courier_id}",
                 )
             ])
-    elif request_group == "in_progress" and request.assigned_courier_telegram_id is not None:
+    elif (
+        request_group == "in_progress"
+        and request.status is DeliveryRequestStatus.IN_PROGRESS
+        and request.assigned_courier_telegram_id is not None
+    ):
         rows.append([
             InlineKeyboardButton(
                 text=ADMIN_DISPATCH_REASSIGN_BUTTON_LABEL,
