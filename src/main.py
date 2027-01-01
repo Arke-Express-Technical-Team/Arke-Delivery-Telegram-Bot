@@ -30,8 +30,8 @@ from repositories.payment_repository import SupabasePaymentRepository
 from repositories.webhook_repository import SupabaseWebhookRepository
 from services.delivery_service import DeliveryService
 from services.location_service import LocationService
-from services.paystack_service import PaystackGateway, PaystackPaymentService
 from services.operations_contracts import OperationsRepository
+from services.paystack_service import PaystackGateway, PaystackPaymentService
 from services.paystack_webhook_worker import PaystackWebhookWorker
 from services.pricing_service import PricingService
 from services.telegram_username_service import TelegramUsernameResolver
