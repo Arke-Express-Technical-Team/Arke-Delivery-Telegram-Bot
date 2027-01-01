@@ -252,8 +252,14 @@ select is(
 
 select is(
     public.enqueue_customer_confirmation_reminders(1, array[990061]::bigint[]),
-    1,
-    'an overdue undisputed confirmation receives one reminder'
+    2,
+    'overdue confirmations with no open support issue receive a reminder'
+);
+
+select is(
+    public.enqueue_customer_confirmation_reminders(1, array[990061]::bigint[]),
+    0,
+    'a second reminder sweep does not enqueue duplicates within the interval'
 );
 
 select is(
@@ -284,6 +290,16 @@ select ok(
 );
 
 select ok(
+    exists (
+        select 1
+        from public.payment_notification_outbox outbox
+        where outbox.delivery_request_id = 'd6100000-0000-4000-8000-000000000061'
+          and outbox.notification_type = 'customer_confirmation_reminder_customer'
+    ),
+    'a resolved delivery issue does not suppress a later confirmation reminder'
+);
+
+select ok(
     not exists (
         select 1
         from public.payment_notification_outbox outbox
@@ -297,8 +313,8 @@ select is(
     (public.get_admin_operations_dashboard(
         'awaiting_customer_confirmation', 5, 0
     )->'counts'->>'awaiting_customer_confirmation')::integer,
-    2,
-    'admin dashboard counts awaiting customer confirmation'
+    3,
+    'admin dashboard counts awaiting customer confirmation including open disputes'
 );
 
 select ok(
