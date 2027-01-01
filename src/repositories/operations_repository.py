@@ -43,6 +43,40 @@ class SupabaseOperationsRepository(OperationsRepository):
                 f"Unable to execute Supabase RPC {function}."
             ) from exc
 
+    async def create_customer_delivery_support_issue(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+        description: str,
+        admin_telegram_user_ids: tuple[int, ...],
+        *,
+        idempotency_key: str,
+    ) -> dict[str, Any] | None:
+        normalized = description.strip()
+        if (
+            customer_telegram_id <= 0
+            or not 3 <= len(normalized) <= 500
+            or not idempotency_key.strip()
+            or len(idempotency_key) > 128
+            or any(user_id <= 0 for user_id in admin_telegram_user_ids)
+        ):
+            raise OperationsRepositoryError("Valid customer support report details are required.")
+        result = await self._request_rpc(
+            "create_customer_delivery_support_issue",
+            {
+                "p_request_id": request_id,
+                "p_customer_telegram_id": customer_telegram_id,
+                "p_description": normalized,
+                "p_admin_telegram_user_ids": list(sorted(set(admin_telegram_user_ids))),
+                "p_idempotency_key": idempotency_key,
+            },
+        )
+        if result is None:
+            return None
+        if not isinstance(result, dict) or not isinstance(result.get("reference_code"), str):
+            raise OperationsRepositoryError("Supabase returned an invalid support issue.")
+        return result
+
     async def get_customer_support_issue_reference(
         self,
         request_id: str,
