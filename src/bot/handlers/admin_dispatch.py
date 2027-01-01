@@ -279,7 +279,10 @@ async def admin_dispatch_action_handler(
                         courier_id=courier_id,
                     ),
                     reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
-                        InlineKeyboardButton(text="View in progress", callback_data=f"admin:d:v:{request_id}:i:0")
+                        InlineKeyboardButton(
+                            text="View in progress",
+                            callback_data=f"admin:d:v:{request_id}:i:0",
+                        )
                     ]]),
                 )
             await callback.answer()

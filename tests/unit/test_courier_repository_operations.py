@@ -161,7 +161,7 @@ async def test_invalid_reassignment_reason_and_idempotency_reuse_are_rejected():
     await repository.reassign_courier(
         request_id, 990051, 880051, 880052, "A valid reason", idempotency_key="reassign:valid"
     )
-    with pytest.raises(Exception):
+    with pytest.raises(DeliveryRequestStatusUpdateError):
         await repository.assign_courier(
             request_id, 990051, 880052, idempotency_key="reassign:valid"
         )
