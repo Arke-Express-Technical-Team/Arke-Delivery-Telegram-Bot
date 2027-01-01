@@ -4,13 +4,13 @@ from urllib.parse import urlencode
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-import bot.messages as messages  # isort: skip
-
 from models.delivery import (
     CustomerDeliveryRequest,
     CustomerDeliveryRequestPage,
     DeliveryRequestStatus,
 )
+
+import bot.messages as messages
 
 
 PAGE_SIZE = 5
