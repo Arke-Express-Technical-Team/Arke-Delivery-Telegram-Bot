@@ -219,6 +219,25 @@ class PaystackPaymentService:
             self._webhook_secret or self._legacy_webhook_secret
         )
 
+    async def _close_pending_attempt(
+        self,
+        provider_reference: str,
+        terminal_status: PaymentStatus,
+    ) -> PaymentAttempt:
+        """Close a failed/abandoned attempt without overwriting a concurrent success."""
+        updated = await self._payments.mark_pending_terminal(
+            provider_reference,
+            terminal_status,
+        )
+        if updated is not None:
+            return updated
+        current = await self._payments.get_by_reference(provider_reference)
+        if current is None or current.status is PaymentStatus.PENDING:
+            raise PaystackVerificationError(
+                "The payment attempt changed while its provider status was being checked."
+            )
+        return current
+
     async def start_checkout(self, delivery_request_id: str, email: str) -> PaymentAttempt:
         """Create a pending attempt, initialize Paystack, then return its hosted URL."""
         if not self.is_configured:
@@ -267,13 +286,21 @@ class PaystackPaymentService:
                         if provider_status == "failed"
                         else PaymentStatus.ABANDONED
                     )
-                    updated = await self._payments.update_status(
+                    closed = await self._close_pending_attempt(
                         previous.provider_reference,
                         terminal_status,
                     )
-                    if updated is None:
+                    if closed.status is PaymentStatus.SUCCESS:
                         raise PaystackInitializationError(
-                            "The previous payment attempt could not be updated."
+                            "Your payment was confirmed while this checkout was being checked. "
+                            "Please do not pay again."
+                        )
+                    if closed.status not in {
+                        PaymentStatus.FAILED,
+                        PaymentStatus.ABANDONED,
+                    }:
+                        raise PaystackInitializationError(
+                            "The previous payment attempt could not be closed safely."
                         )
                     continue
                 if previous.checkout_url:
@@ -491,13 +518,19 @@ class PaystackPaymentService:
                         if provider_status == "failed"
                         else PaymentStatus.ABANDONED
                     )
-                    updated = await self._payments.update_status(
+                    closed = await self._close_pending_attempt(
                         attempt.provider_reference,
                         terminal_status,
                     )
-                    if updated is None:
+                    if closed.status is PaymentStatus.SUCCESS:
+                        queued = True
+                        continue
+                    if closed.status not in {
+                        PaymentStatus.FAILED,
+                        PaymentStatus.ABANDONED,
+                    }:
                         raise PaystackVerificationError(
-                            "The previous payment attempt could not be updated."
+                            "The previous payment attempt could not be closed safely."
                         )
                     continue
                 if provider_status != "success":
