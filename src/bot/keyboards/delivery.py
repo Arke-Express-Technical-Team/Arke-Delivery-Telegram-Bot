@@ -10,6 +10,7 @@ from bot.messages import (
     CONFIRM_REQUEST_BUTTON_LABEL,
     CONTACT_OWNER_BUTTON_LABEL_TEMPLATE,
     DROPOFF_BUTTON_LABEL_TEMPLATE,
+    MY_DELIVERIES_BUTTON_LABEL,
     OTHER_PICKUP_CONTACT_DRAFT_MESSAGE,
     PAYMENT_CANCEL_REQUEST_BUTTON_LABEL,
     PAYMENT_CONTACT_OWNER_BUTTON_LABEL,
@@ -37,6 +38,14 @@ def build_start_keyboard(
                 )
             ]
         )
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=MY_DELIVERIES_BUTTON_LABEL,
+                callback_data="deliveries:open",
+            )
+        ]
+    )
     rows.append(
         [
             InlineKeyboardButton(

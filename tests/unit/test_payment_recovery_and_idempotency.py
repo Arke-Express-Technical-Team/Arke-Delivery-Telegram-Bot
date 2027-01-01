@@ -156,6 +156,7 @@ async def test_start_shows_resume_button_for_latest_pending_request():
     buttons = [button for row in keyboard.inline_keyboard for button in row]
     assert [button.callback_data for button in buttons] == [
         "payment:resume:pending-request-123",
+        "deliveries:open",
         "delivery:start",
     ]
 

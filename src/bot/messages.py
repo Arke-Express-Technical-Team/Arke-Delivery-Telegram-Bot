@@ -72,6 +72,91 @@ ADMIN_VIEW_REQUEST_NOTIFICATION_BUTTON_LABEL = _MESSAGES[
 ]
 
 START_DELIVERY_BUTTON_LABEL = _MESSAGES["start_delivery_button_label"]
+MY_DELIVERIES_BUTTON_LABEL = _MESSAGES["my_deliveries_button_label"]
+CUSTOMER_ACTIVE_DELIVERIES_TITLE_TEMPLATE = _MESSAGES[
+    "customer_active_deliveries_title"
+]
+CUSTOMER_DELIVERY_HISTORY_TITLE_TEMPLATE = _MESSAGES[
+    "customer_delivery_history_title"
+]
+CUSTOMER_DELIVERY_EMPTY_ACTIVE_MESSAGE = _MESSAGES[
+    "customer_delivery_empty_active_message"
+]
+CUSTOMER_DELIVERY_EMPTY_HISTORY_MESSAGE = _MESSAGES[
+    "customer_delivery_empty_history_message"
+]
+CUSTOMER_DELIVERY_LIST_UNAVAILABLE_MESSAGE = _MESSAGES[
+    "customer_delivery_list_unavailable_message"
+]
+CUSTOMER_DELIVERY_NOT_FOUND_MESSAGE = _MESSAGES[
+    "customer_delivery_not_found_message"
+]
+CUSTOMER_DELIVERY_CARD_TEMPLATE = _MESSAGES["customer_delivery_card_template"]
+CUSTOMER_DELIVERY_DETAILS_TEMPLATE = _MESSAGES["customer_delivery_details_template"]
+CUSTOMER_DELIVERY_ACTIVE_TAB_BUTTON_LABEL = _MESSAGES[
+    "customer_delivery_active_tab_button_label"
+]
+CUSTOMER_DELIVERY_HISTORY_TAB_BUTTON_LABEL = _MESSAGES[
+    "customer_delivery_history_tab_button_label"
+]
+CUSTOMER_DELIVERY_PREVIOUS_PAGE_BUTTON_LABEL = _MESSAGES[
+    "customer_delivery_previous_page_button_label"
+]
+CUSTOMER_DELIVERY_NEXT_PAGE_BUTTON_LABEL = _MESSAGES[
+    "customer_delivery_next_page_button_label"
+]
+CUSTOMER_DELIVERY_BACK_BUTTON_LABEL = _MESSAGES["customer_delivery_back_button_label"]
+CUSTOMER_DELIVERY_RESUME_PAYMENT_BUTTON_LABEL = _MESSAGES[
+    "customer_delivery_resume_payment_button_label"
+]
+CUSTOMER_DELIVERY_CONTACT_BUTTON_LABEL = _MESSAGES[
+    "customer_delivery_contact_button_label"
+]
+CUSTOMER_DELIVERY_REPEAT_BUTTON_LABEL = _MESSAGES[
+    "customer_delivery_repeat_button_label"
+]
+CUSTOMER_DELIVERY_TIMELINE_NOT_RECORDED_LABEL = _MESSAGES[
+    "customer_delivery_timeline_not_recorded_label"
+]
+CUSTOMER_DELIVERY_SUPPORT_DRAFT_MESSAGE = _MESSAGES[
+    "customer_delivery_support_draft_message"
+]
+CUSTOMER_DELIVERY_REPEAT_UNAVAILABLE_MESSAGE = _MESSAGES[
+    "customer_delivery_repeat_unavailable_message"
+]
+CUSTOMER_DELIVERY_NEXT_STEP_MESSAGES = {
+    status: _MESSAGES[f"customer_delivery_next_{status}"]
+    for status in (
+        "pending_payment",
+        "paid",
+        "accepted",
+        "in_progress",
+        "awaiting_confirmation",
+        "completed",
+        "cancelled",
+    )
+}
+CUSTOMER_DELIVERY_STATUS_LABELS = {
+    "pending_payment": _MESSAGES["customer_delivery_status_pending_payment"],
+    "paid": _MESSAGES["customer_delivery_status_paid"],
+    "accepted": _MESSAGES["customer_delivery_status_accepted"],
+    "in_progress": _MESSAGES["customer_delivery_status_in_progress"],
+    "awaiting_customer_confirmation": _MESSAGES[
+        "customer_delivery_status_awaiting_customer_confirmation"
+    ],
+    "completed": _MESSAGES["customer_delivery_status_completed"],
+    "cancelled": _MESSAGES["customer_delivery_status_cancelled"],
+}
+CUSTOMER_DELIVERY_PAYMENT_LABELS = {
+    "pending": _MESSAGES["customer_delivery_payment_pending"],
+    "success": _MESSAGES["customer_delivery_payment_success"],
+    "failed": _MESSAGES["customer_delivery_payment_failed"],
+    "abandoned": _MESSAGES["customer_delivery_payment_abandoned"],
+    "reversed": _MESSAGES["customer_delivery_payment_reversed"],
+    "initialization_failed": _MESSAGES[
+        "customer_delivery_payment_initialization_failed"
+    ],
+}
 PICKUP_PROMPT = _MESSAGES["pickup_prompt"]
 DROPOFF_PROMPT = _MESSAGES["dropoff_prompt"]
 SELECTED_PICKUP_LINE_TEMPLATE = _MESSAGES["selected_pickup_line"]

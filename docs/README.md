@@ -30,7 +30,8 @@ If you are new to the project, read the documents in this order:
 | [Shared Contracts](shared-contracts.md) | Domain models, service Protocols, location classification, pricing lookup contract, and contract-change process. | Before implementing a feature that communicates with another module. |
 | [Testing Scenarios](testing-scenarios.md) | Documented cases, expected outcomes, and edge cases for location, pricing, delivery, and validation behavior. | When implementing or reviewing behavior that needs validation. |
 | [Stack and Tooling](stack-and-tooling.md) | Python, aiogram, uv, pyproject.toml, dependency management, linting, and local setup. | When setting up your environment or choosing how to run project commands. |
-| [Implementation Plan](implementation-plan.md) | Project phases, confirmed pickup/pricing data, remaining decisions, and task dependencies. | To understand implementation sequence and identify blockers or dependencies. |
+| [Implementation Plan](implementation-plan.md) | Project foundation phases, confirmed pickup/pricing data, remaining decisions, and task dependencies. | To understand the original foundation sequence. |
+| [Operations Feature Backlog](operations-feature-backlog.md) | Delivery lifecycle, customer tracking, courier dispatch, support, oversight and launch phases with implementation status. | Before starting or reviewing an operational feature phase. |
 | [Error Handling and Logging](error-handling-and-logging.md) | Error categories, missing-price behavior, logging levels, privacy rules, handler boundaries, and error scenarios. | When handling invalid input, missing data, or database/API failures. |\n| [Supabase Persistence](supabase-persistence.md) | Local CLI setup, server-side credentials, delivery/payment tables, and migration scope. | When setting up local persistence or changing the database schema. |
 
 ## Reading by task

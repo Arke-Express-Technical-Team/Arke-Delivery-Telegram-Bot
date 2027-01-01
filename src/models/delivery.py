@@ -20,11 +20,31 @@ class DeliveryRequestStatus(StrEnum):
     PAID = "paid"
     ACCEPTED = "accepted"
     IN_PROGRESS = "in_progress"
+    AWAITING_CUSTOMER_CONFIRMATION = "awaiting_customer_confirmation"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
 
 
 RequestStatus = DeliveryRequestStatus
+
+
+ALLOWED_DELIVERY_STATUS_TRANSITIONS: dict[
+    DeliveryRequestStatus, frozenset[DeliveryRequestStatus]
+] = {
+    DeliveryRequestStatus.PENDING_PAYMENT: frozenset(
+        {DeliveryRequestStatus.PAID, DeliveryRequestStatus.CANCELLED}
+    ),
+    DeliveryRequestStatus.PAID: frozenset({DeliveryRequestStatus.ACCEPTED}),
+    DeliveryRequestStatus.ACCEPTED: frozenset({DeliveryRequestStatus.IN_PROGRESS}),
+    DeliveryRequestStatus.IN_PROGRESS: frozenset(
+        {DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION}
+    ),
+    DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION: frozenset(
+        {DeliveryRequestStatus.COMPLETED}
+    ),
+    DeliveryRequestStatus.COMPLETED: frozenset(),
+    DeliveryRequestStatus.CANCELLED: frozenset(),
+}
 
 
 class PaymentStatus(StrEnum):
@@ -73,6 +93,44 @@ class DeliveryRequest:
     customer_telegram_username: str | None = None
     status: DeliveryRequestStatus = DeliveryRequestStatus.PENDING_PAYMENT
     reference_code: str | None = None
+    created_at: datetime | None = None
+    paid_at: datetime | None = None
+    accepted_at: datetime | None = None
+    in_progress_at: datetime | None = None
+    assigned_courier_telegram_id: int | None = None
+    assigned_at: datetime | None = None
+    delivery_reported_at: datetime | None = None
+    completed_at: datetime | None = None
+    cancelled_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CustomerDeliveryRequest:
+    """Customer-safe view of one persisted delivery and its lifecycle timeline."""
+
+    id: str
+    reference_code: str
+    pickup: Location
+    dropoff: Location
+    price: PricingResult
+    status: DeliveryRequestStatus
+    payment_status: PaymentStatus
+    created_at: datetime
+    paid_at: datetime | None = None
+    accepted_at: datetime | None = None
+    in_progress_at: datetime | None = None
+    assigned_at: datetime | None = None
+    delivery_reported_at: datetime | None = None
+    completed_at: datetime | None = None
+    cancelled_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CustomerDeliveryRequestPage:
+    """One bounded page of a customer's active deliveries or delivery history."""
+
+    requests: tuple[CustomerDeliveryRequest, ...]
+    total: int
 
 
 @dataclass(frozen=True, slots=True)

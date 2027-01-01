@@ -30,6 +30,8 @@ This feature branch does not apply migrations to Supabase Cloud. Apply the check
 
 Stores the Telegram customer ID and optional username, pickup/drop-off identities, exact NGN amount, and delivery lifecycle status. New requests start as `pending_payment`. The request status remains separate from the payment-attempt status.
 
+The Phase 1 tracking migration adds delivery-level `paid_at`, `in_progress_at`, `assigned_courier_telegram_id`, `assigned_at`, `delivery_reported_at`, `completed_at` and `cancelled_at` fields. The earlier administrator-review migration already provides `accepted_at`. Courier ID and assignment time must either both be null or both be present, and a stored courier ID must be positive. These columns are only an assignment data foundation; courier configuration and assignment workflows remain Phase 2.
+
 Each request also has a customer-facing `reference_code` in the `ARK-XXXX` format (four uppercase letters or digits). The UUID `id` remains the primary key and continues to be used by payment rows, webhook metadata, callback data, and foreign keys. A database trigger generates a reference for every new insert. The generator serializes concurrent attempts for the same candidate with a transaction-scoped advisory lock, retries candidates already in use, and is backed by a unique index and a format check constraint. The migration backfills existing rows before setting the column to `NOT NULL`, so previously saved requests remain addressable by UUID and gain a human-readable reference.
 
 The `confirmation_idempotency_key` column is nullable for backward compatibility with pre-existing requests. New Telegram confirmations set it to a stable key derived from the Telegram chat ID, customer ID, and review-message ID. A unique index ensures that repeated or concurrent confirmation updates for the same review message map to one saved request. Requests created by earlier application versions can retain a null key.
@@ -59,15 +61,30 @@ The Python worker verifies `charge.success` directly with Paystack before reques
 
 Delivery requests move from `pending_payment` to `paid` only after the server verifies the payment. A paid delivery is not automatically accepted, started, or completed.
 
+The customer tracking migration adds `awaiting_customer_confirmation` and enforces the allowed lifecycle transitions with a database trigger:
+- `pending_payment → paid` or `cancelled`
+- `paid → accepted`
+- `accepted → in_progress`
+- `in_progress → awaiting_customer_confirmation`
+- `awaiting_customer_confirmation → completed`
+
+Completed and cancelled are terminal states. The `transition_delivery_request_status` RPC compares the expected current status before applying a valid target status; stale or skipped transitions do not update the row. The trigger records the matching milestone timestamp and requires both courier assignment fields before a request can enter `in_progress`. The existing verified Paystack completion RPC remains responsible for moving `pending_payment → paid` atomically with payment updates and notification outbox inserts.
+
 ## Payment retry and confirmation recovery
 
 A delivery request is saved before checkout initialization. A customer can resume the latest pending request from `/start` or use the `Retry payment` button after a checkout initialization/configuration failure. The callback reloads the request using both its ID and the Telegram customer ID and requires `pending_payment` status before restoring the email-entry flow. Each checkout retry creates a new payment attempt and reference, not another delivery request.
 
 The request-confirmation idempotency key is a database constraint, not an FSM-only guard. If a Telegram callback is delivered more than once or more than one application instance handles it, PostgREST conflict handling returns the existing request ID instead of inserting another delivery row.
 
+## Customer delivery queries
+
+The `list_customer_delivery_requests` and `get_customer_delivery_request` security-definer RPCs accept both the request selector and the caller's numeric Telegram ID. They filter by `customer_telegram_id` inside PostgreSQL, returning no row for another customer's request. The list RPC supports bounded pagination and separates active statuses from completed/cancelled history. It returns only customer-facing delivery data, latest payment status and lifecycle timestamps; it excludes Telegram account identifiers and courier Telegram IDs.
+
+The Python repository maps these results to `CustomerDeliveryRequestPage` and `CustomerDeliveryRequest`. Customer handlers must use these repository methods and must not retrieve a request by UUID alone for customer-facing views.
+
 ## Access control
 
-RLS is enabled for delivery requests, payments, payment events, and the notification outbox. Access is revoked from `anon` and `authenticated`; the trusted bot server uses the service-role key and narrowly granted RPC execution. Do not add public policies for these operational records or expose the service-role credential to a client.
+RLS is enabled for delivery requests, payments, payment events, and the notification outbox. Access is revoked from `anon` and `authenticated`; the customer-read and lifecycle RPCs are executable only by `service_role`. The trusted bot server uses the service-role key. Do not add public policies for these operational records or expose the service-role credential to a client.
 
 ## Migrations and tests
 
@@ -80,3 +97,12 @@ supabase test db
 ```
 
 The Python suite uses fakes for Telegram, Paystack, and Supabase HTTP operations. GitHub Actions also runs Ruff, compilation, mypy, pytest, local migration application, and pgTAP assertions. No production Supabase project is contacted by these automated checks.
+
+
+## Phase 1 customer tracking migration
+
+Migration: `20270101003000_customer_delivery_tracking.sql`.
+
+It adds lifecycle timestamps and assignment data, introduces the customer-confirmation status, installs database-side lifecycle validation, and provides owner-scoped customer list/detail RPCs. Apply it only through the normal migration workflow. The feature branch does not apply migrations to the stakeholder-owned Supabase Cloud project.
+
+The SQL regression tests are in `supabase/tests/customer_delivery_tracking.test.sql`; Python repository behavior is covered by the unit suite using fake HTTP sessions.

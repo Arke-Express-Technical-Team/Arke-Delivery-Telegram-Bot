@@ -9,15 +9,19 @@ In models/delivery.py:
 - LocationCategory: StrEnum with FEMALE_HALL, MALE_HALL, and OTHER values.
 - Location(id: str, name: str, category: LocationCategory = LocationCategory.OTHER, requires_manual_arrangement: bool = False): stable ID, display name, classification, and manual-arrangement flag.
 - PricingResult(amount: Decimal, currency: str = "NGN"): money uses Decimal, not float.
-- DeliveryRequest(pickup, dropoff, price, customer_telegram_id, customer_telegram_username, status, reference_code): prepared/persisted delivery data. The optional `reference_code` is populated by persistence; it is never used as a primary or foreign key. Telegram ID and username are added at confirmation; the username may be absent.
+- DeliveryRequest(pickup, dropoff, price, customer_telegram_id, customer_telegram_username, status, reference_code, milestone timestamps, assignment fields): prepared/persisted delivery data. The optional `reference_code` is populated by persistence; it is never used as a primary or foreign key. Telegram ID and username are added at confirmation; the username may be absent. Milestone timestamps are populated when their matching lifecycle transition succeeds. Assignment data consists of a nullable courier Telegram ID and assignment timestamp; Phase 1 stores these fields but does not implement courier configuration or assignment actions.
+- CustomerDeliveryRequest: customer-safe read model with request reference, route, amount, lifecycle status, latest payment status and lifecycle timestamps. It deliberately excludes Telegram account identifiers and the assigned courier's Telegram ID.
+- CustomerDeliveryRequestPage: immutable page of customer-safe request summaries and total count.
 - SavedDeliveryRequest(id, reference_code): immutable result of repository creation containing the UUID primary key and customer-facing `ARK-XXXX` reference.
 - DeliveryRequestStatus: the persisted delivery lifecycle:
   - PENDING_PAYMENT: request is created and awaits payment.
   - PAID: payment has been confirmed; delivery operations have not yet accepted the request.
   - ACCEPTED: Arke Express has accepted the delivery.
   - IN_PROGRESS: the delivery is being carried out.
+  - AWAITING_CUSTOMER_CONFIRMATION: delivery has been reported and the customer must confirm receipt.
   - COMPLETED: delivery work is complete.
   - CANCELLED: the delivery request has been cancelled.
+- Allowed delivery transitions are pending_payment → paid or cancelled; paid → accepted; accepted → in_progress; in_progress → awaiting_customer_confirmation; awaiting_customer_confirmation → completed. Completed and cancelled are terminal. Skipped or stale transitions are rejected. Entering in_progress requires an assigned courier ID and assignment timestamp.
 - Payment outcomes such as failed, abandoned, or reversed belong to the separate payment status, not DeliveryRequestStatus.
 - ManualArrangementRequiredError: raised when a selected location cannot proceed through normal request preparation.
 
@@ -61,9 +65,13 @@ In services/contracts.py:
 - PricingProvider.calculate(pickup, dropoff) -> PricingResult | None
 - DeliveryRequestRepository.create(request) -> SavedDeliveryRequest
 - DeliveryRequestRepository.get(request_id) -> DeliveryRequest | None
-- DeliveryRequestRepository.update_status(request_id, status) -> DeliveryRequest | None
+- DeliveryRequestRepository.update_status(request_id, status) -> DeliveryRequest | None (compatibility wrapper that applies only an allowed transition)
+- DeliveryRequestRepository.transition_status(request_id, expected_status, target_status) -> DeliveryRequest | None (conditional compare-and-set transition)
+- DeliveryRequestRepository.list_active_for_customer(customer_telegram_id, limit, offset) -> CustomerDeliveryRequestPage
+- DeliveryRequestRepository.list_history_for_customer(customer_telegram_id, limit, offset) -> CustomerDeliveryRequestPage
+- DeliveryRequestRepository.get_for_customer(request_id, customer_telegram_id) -> CustomerDeliveryRequest | None
 
-get returns None when the ID does not exist. update_status returns the updated request, or None when no row exists. Both durable and in-memory implementations follow the same protocol. The in-memory implementation is for tests only.
+get returns None when the ID does not exist. A lifecycle transition returns the updated request only when the expected current state matches and the target is allowed; otherwise it returns None. Customer list/detail methods always require the numeric Telegram customer ID and enforce ownership in the repository/database query. Active requests exclude completed/cancelled records; history contains only completed/cancelled requests. Both durable and in-memory implementations follow the same protocol. The in-memory implementation is for tests only.
 
 In services/validation.py:
 
