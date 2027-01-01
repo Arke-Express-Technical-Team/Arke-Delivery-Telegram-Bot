@@ -5,7 +5,6 @@ from urllib.parse import urlencode
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 import bot.messages as messages
-
 from models.delivery import (
     CustomerDeliveryRequest,
     CustomerDeliveryRequestPage,
