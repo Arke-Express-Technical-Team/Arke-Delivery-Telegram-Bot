@@ -314,3 +314,58 @@ async def test_customer_cannot_confirm_another_customers_delivery():
 
     callback.message.edit_text.assert_not_awaited()
     assert callback.answer.await_args.kwargs["show_alert"] is True
+
+
+@pytest.mark.asyncio
+async def test_admin_dispatch_details_show_customer_and_courier_usernames_only():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    await repository.assign_courier(
+        request_id,
+        990051,
+        880051,
+        idempotency_key="assign-for-admin-details",
+    )
+    callback = make_callback(f"admin:d:v:{request_id}:i:0", 990051)
+
+    await admin_dispatch_action_handler(
+        callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,
+        frozenset({880051, 880052}),
+        FakeUsernameResolver(),
+    )
+
+    message = callback.message.edit_text.await_args.args[0]
+    assert "@customer_one" in message
+    assert "@courier_alpha" in message
+    assert "775051" not in message
+    assert "880051" not in message
+
+
+@pytest.mark.asyncio
+async def test_admin_assignment_keyboard_labels_couriers_with_usernames():
+    repository = InMemoryDeliveryRequestRepository()
+    request_id = await create_accepted_request(repository)
+    callback = make_callback(f"admin:d:v:{request_id}:a:0", 990051)
+
+    await admin_dispatch_action_handler(
+        callback,  # type: ignore[arg-type]
+        FakeState(),  # type: ignore[arg-type]
+        repository,
+        frozenset({880051, 880052}),
+        FakeUsernameResolver(),
+    )
+
+    keyboard = callback.message.edit_text.await_args.kwargs["reply_markup"]
+    labels = [row[0].text for row in keyboard.inline_keyboard[:-1]]
+    callbacks = [row[0].callback_data for row in keyboard.inline_keyboard[:-1]]
+    assert labels == [
+        "Assign courier · @courier_alpha",
+        "Assign courier · @courier_beta",
+    ]
+    assert callbacks == [
+        f"admin:d:a:{request_id}:880051",
+        f"admin:d:a:{request_id}:880052",
+    ]
+    assert all("8800" not in label for label in labels)
