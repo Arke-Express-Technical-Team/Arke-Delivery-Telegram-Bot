@@ -192,7 +192,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $phase3$
 declare
     v_request public.delivery_requests%rowtype;
     v_existing public.delivery_operation_events%rowtype;
@@ -363,7 +363,7 @@ begin
 
     return jsonb_build_object('total', v_total, 'issues', v_issues);
 end;
-$$;
+$phase3$;
 
 create or replace function public.get_admin_delivery_support_issue(p_issue_id uuid)
 returns jsonb
