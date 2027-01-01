@@ -18,7 +18,6 @@ from bot.keyboards.admin import (
 from bot.messages import (
     ADMIN_ACCEPTED_MESSAGE_TEMPLATE,
     ADMIN_ACCESS_DENIED_MESSAGE,
-    ADMIN_CUSTOMER_USERNAME_MISSING_LABEL,
     ADMIN_DASHBOARD_MESSAGE_TEMPLATE,
     ADMIN_DASHBOARD_UNAVAILABLE_MESSAGE,
     ADMIN_EMPTY_DASHBOARD_MESSAGE,
@@ -33,6 +32,7 @@ from bot.messages import (
 )
 from models.delivery import AdminDeliveryRequest, PaidDeliveryRequestPage
 from services.contracts import DeliveryRequestRepository
+from services.telegram_username_service import TelegramUsernameResolver
 
 logger = logging.getLogger(__name__)
 router = Router(name="admin")
@@ -87,19 +87,17 @@ def _format_created_at(value: datetime) -> str:
     return local_timestamp.strftime("%d %b %Y, %I:%M %p WAT")
 
 
-def format_admin_request_details(request: AdminDeliveryRequest) -> str:
-    """Render only the fields required for an authorized paid-request review."""
-    username = (
-        f"@{request.customer_telegram_username}"
-        if request.customer_telegram_username
-        else ADMIN_CUSTOMER_USERNAME_MISSING_LABEL
-    )
+def format_admin_request_details(
+    request: AdminDeliveryRequest,
+    *,
+    customer_username: str,
+) -> str:
+    """Render paid-request details using a display username, never a Telegram ID."""
     return format_message(
         ADMIN_REQUEST_DETAILS_TEMPLATE,
         request_code=escape(request.reference_code),
         status=escape(request.status.value.replace("_", " ").title()),
-        customer_username=escape(username),
-        customer_telegram_id=request.customer_telegram_id,
+        customer_username=escape(customer_username),
         pickup_name=escape(request.pickup.name),
         dropoff_name=escape(request.dropoff.name),
         currency=escape(request.price.currency),
@@ -148,6 +146,7 @@ async def _show_dashboard(
 async def admin_action_handler(
     callback: CallbackQuery,
     delivery_request_repository: DeliveryRequestRepository,
+    telegram_username_resolver: TelegramUsernameResolver,
 ) -> None:
     """Dispatch an admin callback after rechecking its numeric Telegram identity."""
     callback_data = callback.data or ""
@@ -181,9 +180,16 @@ async def admin_action_handler(
                     show_alert=True,
                 )
                 return
+            customer_username = await telegram_username_resolver.resolve_display_username(
+                request.customer_telegram_id,
+                fallback_username=request.customer_telegram_username,
+            )
             if isinstance(callback.message, Message):
                 await callback.message.edit_text(
-                    format_admin_request_details(request),
+                    format_admin_request_details(
+                        request,
+                        customer_username=customer_username,
+                    ),
                     reply_markup=build_admin_request_keyboard(
                         request_id,
                         dashboard_offset=dashboard_offset,
