@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from aiogram import F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from bot.keyboards.customer_deliveries import (
     PAGE_SIZE,
@@ -119,7 +119,7 @@ def _build_delivery_list(
     *,
     request_group: str,
     offset: int,
-) -> tuple[str, object]:
+) -> tuple[str, InlineKeyboardMarkup]:
     if request_group == "history":
         title = format_message(
             CUSTOMER_DELIVERY_HISTORY_TITLE_TEMPLATE,
