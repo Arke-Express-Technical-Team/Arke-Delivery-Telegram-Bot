@@ -244,6 +244,10 @@ class PaystackPaymentService:
         # Check before issuing another payable reference for the same request.
         try:
             pending = await self._payments.list_pending_for_delivery(delivery_request_id)
+            if len(pending) > 1:
+                raise PaystackInitializationError(
+                    "More than one pending checkout exists for this request. Contact support before retrying."
+                )
             for previous in pending:
                 transaction = await self._gateway.verify_transaction(previous.provider_reference)
                 if transaction.get("status") == "success":
@@ -289,11 +293,24 @@ class PaystackPaymentService:
         )
         try:
             await self._payments.create(attempt)
-        except PaymentCreationError as exc:
-            raise PaystackInitializationError(
-                "The payment attempt could not be saved."
-            ) from exc
-        except PaymentRepositoryError as exc:
+        except (PaymentCreationError, PaymentRepositoryError) as exc:
+            # A concurrent retry may have inserted the unique pending attempt.
+            # Reuse its checkout URL; never initialize a second payable reference.
+            try:
+                concurrent_pending = await self._payments.list_pending_for_delivery(
+                    delivery_request_id
+                )
+            except PaymentRepositoryError as lookup_error:
+                raise PaystackInitializationError(
+                    "The existing payment attempt could not be checked. Please try again shortly."
+                ) from lookup_error
+            if len(concurrent_pending) == 1:
+                existing = concurrent_pending[0]
+                if existing.checkout_url:
+                    return existing
+                raise PaystackInitializationError(
+                    "A previous checkout is being prepared. Please try again shortly."
+                ) from exc
             raise PaystackInitializationError(
                 "The payment attempt could not be saved."
             ) from exc
@@ -425,6 +442,64 @@ class PaystackPaymentService:
             payment_reference=reference,
             payload={"event": "charge.success", "data": {"reference": reference}},
         )
+
+    async def reconcile_delivery_pending_attempts(
+        self,
+        delivery_request_id: str,
+    ) -> bool:
+        """Verify existing pending attempts and enqueue success without starting checkout."""
+        if self._webhook_repository is None:
+            raise PaystackNotConfiguredError("The durable webhook queue is not configured.")
+        try:
+            attempts = await self._payments.list_pending_for_delivery(delivery_request_id)
+            if len(attempts) > 1:
+                raise PaystackVerificationError(
+                    "Multiple pending attempts require support review before retry."
+                )
+            queued = False
+            for attempt in attempts:
+                verified = await self._gateway.verify_transaction(attempt.provider_reference)
+                if verified.get("status") != "success":
+                    continue
+                if verified.get("reference") != attempt.provider_reference:
+                    raise PaystackVerificationError(
+                        "The verified transaction reference does not match."
+                    )
+                if verified.get("currency") != attempt.currency or attempt.currency != "NGN":
+                    raise PaystackVerificationError(
+                        "The verified transaction currency does not match."
+                    )
+                amount_value = verified.get("amount")
+                if isinstance(amount_value, bool) or not isinstance(amount_value, (int, str)):
+                    raise PaystackVerificationError(
+                        "The verified transaction amount is invalid."
+                    )
+                try:
+                    if int(amount_value) != int(attempt.amount * 100):
+                        raise PaystackVerificationError(
+                            "The verified transaction amount does not match."
+                        )
+                except (TypeError, ValueError, InvalidOperation) as exc:
+                    raise PaystackVerificationError(
+                        "The verified transaction amount is invalid."
+                    ) from exc
+                await self._webhook_repository.enqueue_event(
+                    provider_event_id=f"paystack:reconciliation:{attempt.provider_reference}",
+                    event_type="charge.success",
+                    payment_reference=attempt.provider_reference,
+                    payload={
+                        "event": "charge.success",
+                        "data": {"reference": attempt.provider_reference},
+                    },
+                )
+                queued = True
+            return queued
+        except (PaystackServiceError, PaymentRepositoryError) as exc:
+            if isinstance(exc, PaystackVerificationError):
+                raise
+            raise PaystackVerificationError(
+                "The existing payment attempt could not be verified."
+            ) from exc
 
     async def _verify_successful_transaction(
         self,
