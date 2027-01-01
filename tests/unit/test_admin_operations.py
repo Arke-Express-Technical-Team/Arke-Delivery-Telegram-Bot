@@ -10,7 +10,6 @@ from bot.handlers.admin_operations import (
     admin_operations_action_handler,
     collect_exception_resolution_handler,
 )
-from bot.messages import ADMIN_OPERATIONS_RESOLUTION_SAVED
 from bot.states.delivery import AdminStates
 
 
