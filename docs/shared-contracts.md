@@ -92,6 +92,27 @@ Supabase stores the Telegram customer ID, optional username, location IDs/names/
 
 Repository failures use a shared DeliveryRequestRepositoryError base class with operation-specific subclasses: DeliveryRequestSaveError, DeliveryRequestRetrievalError, and DeliveryRequestStatusUpdateError. Storage response details and credentials must not be exposed to Telegram users.
 
+## Phase 2 dispatch and courier models
+
+In `models/delivery.py`:
+
+- `AdminDeliveryRequest` includes the accepted/assignment and fulfilment milestone timestamps plus the assigned courier Telegram ID.
+- `AdminDeliveryRequestPage` carries a bounded dispatch page and total count.
+- `CourierDeliveryRequest` is a courier-safe projection containing request reference, route, amount, status and relevant milestones. It excludes customer Telegram identity fields.
+- `CourierDeliveryRequestPage` carries active work or completed history for one courier.
+
+The repository contract adds:
+
+- `list_admin_dispatch_requests(group, limit, offset)` and `get_admin_dispatch_request(id, group)` for accepted dispatch and in-progress operations. The in-progress group includes requests awaiting customer confirmation.
+- `assign_courier(id, admin_id, courier_id, idempotency_key)` for the conditional `accepted → in_progress` dispatch transition.
+- `reassign_courier(id, admin_id, expected_courier_id, new_courier_id, reason, idempotency_key)` for a compare-and-set reassignment that requires a reason and keeps the request in progress.
+- `list_active_for_courier`, `list_history_for_courier`, and `get_for_courier` for caller-scoped courier work.
+- `report_delivery(id, courier_id, idempotency_key)` for `in_progress → awaiting_customer_confirmation`.
+- `confirm_delivery(id, customer_id, admin_ids, idempotency_key)` for owner-scoped `awaiting_customer_confirmation → completed`.
+- `report_courier_unable_to_deliver` and `report_customer_delivery_problem` for auditable exception reports to configured administrators. These reports do not silently change the delivery status.
+
+The in-memory and Supabase adapters expose the same operations. The Supabase adapter delegates all state changes, event persistence and outbox insertion to transactional RPCs. These RPCs must remain service-role-only. Idempotency keys are supplied per Telegram operation so duplicate callbacks do not repeat transitions or notification insertion.
+
 ## Module expectations
 
 - Locations: accepts location IDs/domain values and returns approved Location objects and classifications. No Telegram imports.

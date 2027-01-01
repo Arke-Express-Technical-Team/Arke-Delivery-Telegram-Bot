@@ -34,13 +34,17 @@ Use awaiting_customer_confirmation as the proposed new status name. Assignment s
 
 ## Phase 2 — Dispatch and courier fulfillment
 
-- [ ] **06. Add the courier role.** Configure courier Telegram IDs using the existing role configuration pattern. Provide a courier menu for assigned work.
-- [ ] **07. Add assignment to admin.** Show available configured couriers on accepted requests, allow selection and record the assignment. Explain when no couriers are configured.
-- [ ] **08. Notify both parties.** Tell the customer the delivery is underway and send the assigned courier the reference and necessary route details. Provide a way to reopen the assignment.
-- [ ] **09. Add courier work queue.** List assigned in-progress deliveries and details, with clear next actions. Keep completed work accessible as history.
-- [ ] **10. Add delivered action.** Courier confirms handoff, moving the request to awaiting_customer_confirmation. Notify the customer with Confirm receipt and Report a problem buttons.
-- [ ] **11. Add customer confirmation.** On confirmation, mark completed, record the timestamp and notify the customer. Update courier and admin views. Repeated taps should show the current result.
-- [ ] **12. Handle reassignment and exceptions.** Let admins reassign unfinished work with a reason and notify affected couriers. Let couriers report an inability to deliver for admin follow-up.
+- [x] **06. Add the courier role.** Configure courier Telegram IDs using the existing role configuration pattern. Provide a courier menu for assigned work.
+- [x] **07. Add assignment to admin.** Show available configured couriers on accepted requests, allow selection and record the assignment. Explain when no couriers are configured.
+- [x] **08. Notify both parties.** Tell the customer the delivery is underway and send the assigned courier the reference and necessary route details. Provide a way to reopen the assignment.
+- [x] **09. Add courier work queue.** List assigned in-progress deliveries and details, with clear next actions. Keep completed work accessible as history.
+- [x] **10. Add delivered action.** Courier confirms handoff, moving the request to awaiting_customer_confirmation. Notify the customer with Confirm receipt and Report a problem buttons.
+- [x] **11. Add customer confirmation.** On confirmation, mark completed, record the timestamp and notify the customer. Update courier and admin views. Repeated taps should show the current result.
+- [x] **12. Handle reassignment and exceptions.** Let admins reassign unfinished work with a reason and notify affected couriers. Let couriers report an inability to deliver for admin follow-up.
+
+### Phase 2 implementation note
+
+Implemented on branch `feat/phase-2-courier-dispatch-fulfillment`. The courier allowlist is configured with `COURIER_TELEGRAM_USER_IDS`; dispatch begins immediately on assignment. Assignment, reassignment, courier/customer reporting, and completion are performed by server-only Supabase RPCs that write an operation event and notification-outbox rows atomically. The new migration is `supabase/migrations/20270101005000_phase_2_courier_dispatch.sql`; it must be applied to the target Supabase environment before deploying this application version. Apply the migration through the approved migration workflow, not from the running bot.
 
 ## Phase 3 — Support and operational visibility
 

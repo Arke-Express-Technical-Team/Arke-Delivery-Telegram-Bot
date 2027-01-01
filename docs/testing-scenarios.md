@@ -348,3 +348,41 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 | Inspect Phase 1 assignment fields | The schema stores the numeric courier Telegram ID and assignment time only; courier role, allowlist, dispatch controls, courier messages and reassignment are not enabled until Phase 2. |
 
 The customer list/detail RPCs must filter by both request identifier (when applicable) and the caller's Telegram ID inside the database. Do not retrieve unrestricted request records and filter ownership in the Telegram handler.
+
+
+## 20. Phase 2 courier dispatch and fulfillment
+
+| Scenario | Expected outcome |
+|---|---|
+| Courier allowlist is empty | Courier authorization fails closed and the admin dispatch view explains how to configure couriers. |
+| Configure duplicate courier IDs with whitespace | Settings normalize the list and expose a unique set of positive numeric IDs. |
+| Configure malformed, zero, or negative courier IDs | Settings validation fails before startup. |
+| Configured courier sends `/start` | The courier menu opens with assigned deliveries and completed history. |
+| Unconfigured user opens a courier callback | The courier router rejects the action. |
+| Admin opens accepted dispatch queue | Only accepted requests awaiting assignment are shown with bounded pagination. |
+| Admin opens in-progress dispatch queue | In-progress work and requests awaiting customer confirmation are shown. |
+| No courier is configured | Assignment is unavailable and the administrator receives a clear configuration message. |
+| Admin assigns a configured courier | A conditional database operation records the courier and changes `accepted → in_progress` immediately. |
+| Two admins assign the same accepted request concurrently | Only one courier assignment wins; a competing or stale action cannot overwrite it. |
+| Assignment callback is repeated | The current assignment is returned and no duplicate operational event or notification is created. |
+| Customer receives dispatch notification | The message identifies the human-readable request reference and confirms the delivery is underway. |
+| Courier receives assignment notification | The message includes request reference, pickup, drop-off and fee, with a shortcut back to the courier queue. |
+| Courier opens active queue or details | Only work assigned to that courier is returned; the projection excludes customer Telegram identity fields. |
+| Courier opens completed history | Only completed work previously assigned to that courier is returned. |
+| Admin reassigns unfinished work | A reason is required; the expected old courier ID must still match; status remains `in_progress`. |
+| Courier is reassigned | The previous courier is notified they no longer own the work; the new courier receives route details and a queue shortcut. |
+| Old courier tries to open or report reassigned work | The scoped repository/database returns no request and the action is rejected. |
+| Assigned courier reports handoff | The request changes `in_progress → awaiting_customer_confirmation` and records `delivery_reported_at`. |
+| Another courier reports the same request | The database rejects the action because the caller is not the assigned courier. |
+| Courier repeats the handoff action | Current handoff state is returned without duplicate event or customer notification. |
+| Customer receives handoff notification | Confirm receipt and Report a problem buttons are shown. |
+| Owning customer confirms receipt | The request changes to `completed`, records `completed_at`, and queues customer, courier and configured-admin notifications. |
+| Another customer confirms receipt | The ownership-scoped RPC returns no request and no state changes. |
+| Customer repeats receipt confirmation | Current completed state is returned without duplicate event or notifications. |
+| Courier reports inability to deliver with a reason | An operational event is recorded, admins are notified, and delivery status remains in progress for manual follow-up. |
+| Customer reports a delivery problem with a reason | An operational event is recorded, admins are notified, and the request remains awaiting confirmation. |
+| Reason is empty, too short or too long | The handler asks for a valid reason; the repository and RPC reject invalid input. |
+| Supabase changes state but Telegram notification delivery fails | The operational transaction remains committed; the existing outbox worker retries the notification. |
+| Reassignment/exception/confirmation callback is stale | Conditional database operations reject stale ownership/state; the UI asks the user to refresh. |
+| Run Phase 2 pgTAP tests | RLS/grants, courier scoping, transition rules, idempotency, event history and outbox insertion are verified. |
+| Production deployment | Apply migration `20270101005000_phase_2_courier_dispatch.sql` to the target Supabase project before deploying the application branch. |
