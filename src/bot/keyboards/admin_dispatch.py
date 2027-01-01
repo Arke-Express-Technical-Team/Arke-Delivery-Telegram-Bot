@@ -22,7 +22,10 @@ def build_admin_dispatch_queue_keyboard(
     rows = [
         [InlineKeyboardButton(
             text=request.reference_code,
-            callback_data=f"admin:d:v:{request.id}:{'a' if request_group == 'accepted' else 'i'}:{offset}",
+            callback_data=(
+                f"admin:d:v:{request.id}:"
+                f"{'a' if request_group == 'accepted' else 'i'}:{offset}"
+            ),
         )]
         for request in page.requests
     ]
@@ -30,12 +33,18 @@ def build_admin_dispatch_queue_keyboard(
     if offset > 0:
         navigation.append(InlineKeyboardButton(
             text=ADMIN_DISPATCH_PREVIOUS_BUTTON_LABEL,
-            callback_data=f"admin:d:q:{'a' if request_group == 'accepted' else 'i'}:{max(0, offset - page_size)}",
+            callback_data=(
+                f"admin:d:q:{'a' if request_group == 'accepted' else 'i'}:"
+                f"{max(0, offset - page_size)}"
+            ),
         ))
     if offset + len(page.requests) < page.total:
         navigation.append(InlineKeyboardButton(
             text=ADMIN_DISPATCH_NEXT_BUTTON_LABEL,
-            callback_data=f"admin:d:q:{'a' if request_group == 'accepted' else 'i'}:{offset + page_size}",
+            callback_data=(
+                f"admin:d:q:{'a' if request_group == 'accepted' else 'i'}:"
+                f"{offset + page_size}"
+            ),
         ))
     if navigation:
         rows.append(navigation)

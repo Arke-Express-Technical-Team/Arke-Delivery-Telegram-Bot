@@ -10,8 +10,8 @@ from bot.commands import START_COMMAND
 from bot.filters.admin import AdminFilter
 from bot.filters.courier import CourierFilter
 from bot.handlers.admin import build_admin_dashboard
-from bot.keyboards.delivery import build_start_keyboard
 from bot.keyboards.courier import build_courier_start_keyboard
+from bot.keyboards.delivery import build_start_keyboard
 from bot.messages import ADMIN_DASHBOARD_UNAVAILABLE_MESSAGE, COURIER_WELCOME, WELCOME_MESSAGE
 from services.contracts import DeliveryRequestRepository
 

@@ -19,8 +19,18 @@ from models.delivery import (
 def build_courier_start_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text=COURIER_ACTIVE_BUTTON_LABEL, callback_data="courier:queue:active:0")],
-            [InlineKeyboardButton(text=COURIER_HISTORY_BUTTON_LABEL, callback_data="courier:queue:history:0")],
+            [
+                InlineKeyboardButton(
+                    text=COURIER_ACTIVE_BUTTON_LABEL,
+                    callback_data="courier:queue:active:0",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=COURIER_HISTORY_BUTTON_LABEL,
+                    callback_data="courier:queue:history:0",
+                )
+            ],
         ]
     )
 
@@ -55,7 +65,12 @@ def build_courier_queue_keyboard(
                 callback_data=f"courier:queue:{request_group}:{offset + page_size}",
             )
         ])
-    rows.append([InlineKeyboardButton(text=COURIER_BACK_BUTTON_LABEL, callback_data="courier:home")])
+    rows.append([
+        InlineKeyboardButton(
+            text=COURIER_BACK_BUTTON_LABEL,
+            callback_data="courier:home",
+        )
+    ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
