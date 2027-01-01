@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-import bot.messages as messages
+import bot.messages as messages  # isort: skip
 from models.delivery import (
     CustomerDeliveryRequest,
     CustomerDeliveryRequestPage,
