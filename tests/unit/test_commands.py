@@ -69,6 +69,7 @@ async def test_start_handler_replies_with_welcome_and_delivery_button() -> None:
     assert [button.callback_data for button in buttons] == [
         "deliveries:open",
         "delivery:start",
+        "support:help",
     ]
 
 
@@ -122,6 +123,7 @@ async def test_main_registers_telegram_webhook_and_keeps_http_server_running(
             telegram_webhook_secret=SecretStr("t" * 32),
             http_host="127.0.0.1",
             port=8080,
+            customer_confirmation_reminder_hours=24,
         ),
     )
     monkeypatch.setattr(application, "configure_logging", MagicMock())
