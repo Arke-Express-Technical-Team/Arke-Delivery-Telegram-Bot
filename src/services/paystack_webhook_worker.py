@@ -10,6 +10,7 @@ from aiogram import Bot
 
 from bot.keyboards.admin import build_admin_notification_keyboard
 from bot.keyboards.admin_dispatch import build_admin_dispatch_notification_keyboard
+from bot.keyboards.admin_operations import build_admin_exception_notification_keyboard
 from bot.keyboards.courier import build_courier_notification_keyboard
 from bot.keyboards.customer_deliveries import build_customer_delivery_confirmation_keyboard
 from bot.messages import (
@@ -22,6 +23,7 @@ from bot.messages import (
     CUSTOMER_DELIVERY_PROBLEM_ADMIN,
     CUSTOMER_CONFIRMATION_REMINDER_MESSAGE,
     CUSTOMER_CONFIRMATION_OVERDUE_ADMIN,
+    CUSTOMER_SUPPORT_ISSUE_ADMIN,
     SUPPORT_ISSUE_RESOLVED_CUSTOMER,
     DELIVERY_ACCEPTED_MESSAGE_TEMPLATE,
     DELIVERY_COMPLETED_ADMIN,
@@ -229,6 +231,7 @@ class PaystackWebhookWorker:
                 "delivery_completed_admin",
                 "courier_unable_to_deliver_admin",
                 "customer_delivery_problem_admin",
+                "customer_support_issue_admin",
                 "support_issue_resolved_customer",
                 "customer_confirmation_reminder_customer",
                 "customer_confirmation_overdue_admin",
@@ -324,6 +327,25 @@ class PaystackWebhookWorker:
                             reason=escape(str(payload.get("reason", "No reason supplied"))),
                         ),
                         reply_markup=build_admin_dispatch_notification_keyboard(request_id),
+                        parse_mode="HTML",
+                    )
+                elif notification_type == "customer_support_issue_admin":
+                    customer_username = (
+                        await self._telegram_username_resolver.resolve_display_username(
+                            delivery.customer_telegram_id,
+                        )
+                        if delivery.customer_telegram_id is not None
+                        else USERNAME_UNAVAILABLE_LABEL
+                    )
+                    await self._bot.send_message(
+                        chat_id,
+                        CUSTOMER_SUPPORT_ISSUE_ADMIN.format(
+                            issue_reference=escape(str(payload.get("issue_reference", "Support issue"))),
+                            request_code=request_code,
+                            customer_username=escape(customer_username),
+                            reason=escape(str(payload.get("reason", "No details supplied"))),
+                        ),
+                        reply_markup=build_admin_exception_notification_keyboard(),
                         parse_mode="HTML",
                     )
                 elif notification_type == "support_issue_resolved_customer":
