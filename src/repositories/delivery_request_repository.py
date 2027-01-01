@@ -530,7 +530,11 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                     amount=Decimal(str(row["amount"])),
                     currency=str(row["currency"]),
                 ),
-                customer_telegram_id=int(row["customer_telegram_id"]),
+                customer_telegram_id=(
+                    int(row["customer_telegram_id"])
+                    if row.get("customer_telegram_id") is not None
+                    else None
+                ),
                 customer_telegram_username=row.get("customer_telegram_username"),
                 status=DeliveryRequestStatus(row["status"]),
                 reference_code=str(row["reference_code"]),

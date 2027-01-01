@@ -277,6 +277,9 @@ class FakeRPCSession(FakeSession):
 @pytest.mark.asyncio
 async def test_customer_active_list_uses_scoped_rpc_and_maps_milestones(monkeypatch):
     row = response_record("in_progress")
+    # The customer RPC omits identity fields from its projection.
+    row.pop("customer_telegram_id")
+    row.pop("customer_telegram_username")
     row.update({
         "created_at": "2027-01-01T00:00:00+00:00",
         "paid_at": "2027-01-01T00:01:00+00:00",
