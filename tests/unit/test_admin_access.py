@@ -69,3 +69,26 @@ async def test_admin_filter_rejects_forged_callback_from_non_admin() -> None:
         admin_telegram_user_ids=frozenset({123456789, 987654321}),
     )
     assert allowed is False
+
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("user_id", [555666777, 888999000])
+async def test_courier_filter_allows_only_configured_numeric_ids(user_id: int) -> None:
+    from bot.filters.courier import CourierFilter
+
+    message = SimpleNamespace(from_user=SimpleNamespace(id=user_id))
+    allowed = await CourierFilter()(
+        message,  # type: ignore[arg-type]
+        courier_telegram_user_ids=frozenset({555666777, 888999000}),
+    )
+
+    assert allowed is True
+
+
+@pytest.mark.asyncio
+async def test_courier_filter_fails_closed_for_unconfigured_users() -> None:
+    from bot.filters.courier import CourierFilter
+
+    message = SimpleNamespace(from_user=SimpleNamespace(id=123456789))
+    assert await CourierFilter()(message) is False  # type: ignore[arg-type]

@@ -137,3 +137,40 @@ def test_settings_rejects_invalid_telegram_webhook_secret(secret: str) -> None:
             bot_token=SecretStr("test-token"),
             telegram_webhook_secret=SecretStr(secret),
         )
+
+
+
+def test_settings_have_no_couriers_when_the_allowlist_is_empty() -> None:
+    settings = Settings(bot_token=SecretStr("test-token"))
+
+    assert settings.authorized_courier_telegram_user_ids == frozenset()
+
+
+def test_settings_parse_and_deduplicate_courier_telegram_user_ids() -> None:
+    settings = Settings(
+        bot_token=SecretStr("test-token"),
+        courier_telegram_user_ids="555666777, 888999000, 555666777",
+    )
+
+    assert settings.courier_telegram_user_ids == "555666777,888999000"
+    assert settings.authorized_courier_telegram_user_ids == frozenset(
+        {555666777, 888999000}
+    )
+
+
+@pytest.mark.parametrize(
+    "courier_ids",
+    [
+        "555666777,not-a-number",
+        "555666777,,888999000",
+        "0",
+        "-555666777",
+        "555 666 777",
+    ],
+)
+def test_settings_reject_invalid_courier_telegram_user_ids(courier_ids: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            bot_token=SecretStr("test-token"),
+            courier_telegram_user_ids=courier_ids,
+        )

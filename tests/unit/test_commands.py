@@ -99,6 +99,7 @@ async def test_main_registers_telegram_webhook_and_keeps_http_server_running(
             log_level="INFO",
             owner_telegram_username="tr_ea_su_re",
             authorized_admin_telegram_user_ids=frozenset({123456789, 987654321}),
+            authorized_courier_telegram_user_ids=frozenset({555666777}),
             supabase_url="http://localhost:54321",
             supabase_service_role_key=SecretStr("test-service-role-key"),
             paystack_secret_key=None,
@@ -126,6 +127,7 @@ async def test_main_registers_telegram_webhook_and_keeps_http_server_running(
     assert captured_workflow_data["admin_telegram_user_ids"] == frozenset(
         {123456789, 987654321}
     )
+    assert captured_workflow_data["courier_telegram_user_ids"] == frozenset({555666777})
     assert events == [
         "http_setup",
         "http_start",
