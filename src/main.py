@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from bot.commands import register_bot_commands
 from bot.handlers.admin import router as admin_router
+from bot.handlers.customer_deliveries import router as customer_deliveries_router
 from bot.handlers.delivery import router as delivery_router
 from bot.handlers.errors import router as error_router
 from bot.handlers.payment import router as payment_router
@@ -82,6 +83,7 @@ async def main() -> None:
     dispatcher.include_router(start_router)
     dispatcher.include_router(admin_router)
     dispatcher.include_router(delivery_router)
+    dispatcher.include_router(customer_deliveries_router)
     dispatcher.include_router(payment_router)
     dispatcher.include_router(error_router)
 

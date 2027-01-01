@@ -263,10 +263,180 @@ async def test_cancel_pending_for_customer_returns_none_when_not_pending_or_not_
     assert session.request_data["params"]["status"] == "eq.pending_payment"
 
 
+class FakeRPCSession(FakeSession):
+    def __init__(self, request_response: FakeResponse, rpc_response: FakeResponse) -> None:
+        super().__init__(request_response)
+        self.rpc_response = rpc_response
+        self.rpc_data: dict[str, Any] = {}
+
+    def post(self, url: str, *, json: dict[str, Any], headers: dict[str, str]) -> FakeResponse:
+        self.rpc_data = {"url": url, "json": json, "headers": headers}
+        return self.rpc_response
+
+
 @pytest.mark.asyncio
-async def test_update_status_patches_and_returns_updated_request(monkeypatch):
-    session = FakeSession(FakeResponse(200, [response_record("accepted")]))
+async def test_customer_active_list_uses_scoped_rpc_and_maps_milestones(monkeypatch):
+    row = response_record("in_progress")
+    row.update({
+        "created_at": "2027-01-01T00:00:00+00:00",
+        "paid_at": "2027-01-01T00:01:00+00:00",
+        "accepted_at": "2027-01-01T00:02:00+00:00",
+        "in_progress_at": "2027-01-01T00:03:00+00:00",
+        "assigned_at": "2027-01-01T00:02:30+00:00",
+        "delivery_reported_at": None,
+        "completed_at": None,
+        "cancelled_at": None,
+        "payment_status": "success",
+    })
+    session = FakeRPCSession(
+        FakeResponse(200, []),
+        FakeResponse(200, {"total": 1, "requests": [row]}),
+    )
+    monkeypatch.setattr(
+        "repositories.delivery_request_repository.aiohttp.ClientSession",
+        lambda **kwargs: session,
+    )
+    repository = SupabaseDeliveryRequestRepository(
+        "https://project.supabase.co",
+        "service-role-secret",
+    )
+
+    page = await repository.list_active_for_customer(123456789, limit=5, offset=0)
+
+    assert page.total == 1
+    assert page.requests[0].status is DeliveryRequestStatus.IN_PROGRESS
+    assert page.requests[0].payment_status.value == "success"
+    assert page.requests[0].in_progress_at is not None
+    assert page.requests[0].assigned_at is not None
+    assert session.rpc_data["url"].endswith("/rpc/list_customer_delivery_requests")
+    assert session.rpc_data["json"] == {
+        "p_customer_telegram_id": 123456789,
+        "p_request_group": "active",
+        "p_limit": 5,
+        "p_offset": 0,
+    }
+
+
+@pytest.mark.asyncio
+async def test_customer_details_rpc_returns_none_for_non_owner(monkeypatch):
+    session = FakeRPCSession(
+        FakeResponse(200, []),
+        FakeResponse(200, None),
+    )
+    monkeypatch.setattr(
+        "repositories.delivery_request_repository.aiohttp.ClientSession",
+        lambda **kwargs: session,
+    )
+    repository = SupabaseDeliveryRequestRepository(
+        "https://project.supabase.co",
+        "service-role-secret",
+    )
+
+    request = await repository.get_for_customer(
+        response_record()["id"],
+        999999,
+    )
+
+    assert request is None
+    assert session.rpc_data["json"] == {
+        "p_request_id": response_record()["id"],
+        "p_customer_telegram_id": 999999,
+    }
+
+
+@pytest.mark.asyncio
+async def test_transition_status_uses_conditional_rpc(monkeypatch):
+    paid = response_record("paid")
+    paid["paid_at"] = "2027-01-01T00:01:00+00:00"
+    session = FakeRPCSession(
+        FakeResponse(200, []),
+        FakeResponse(200, paid),
+    )
+    monkeypatch.setattr(
+        "repositories.delivery_request_repository.aiohttp.ClientSession",
+        lambda **kwargs: session,
+    )
+    repository = SupabaseDeliveryRequestRepository(
+        "https://project.supabase.co",
+        "service-role-secret",
+    )
+
+    updated = await repository.transition_status(
+        response_record()["id"],
+        DeliveryRequestStatus.PENDING_PAYMENT,
+        DeliveryRequestStatus.PAID,
+    )
+
+    assert updated is not None
+    assert updated.status is DeliveryRequestStatus.PAID
+    assert session.rpc_data["url"].endswith("/rpc/transition_delivery_request_status")
+    assert session.rpc_data["json"] == {
+        "p_request_id": response_record()["id"],
+        "p_expected_status": "pending_payment",
+        "p_target_status": "paid",
+    }
+
+
+@pytest.mark.asyncio
+async def test_repeated_transition_returns_current_target_state(monkeypatch):
+    accepted = response_record("accepted")
+    accepted["accepted_at"] = "2027-01-01T00:02:00+00:00"
+    session = FakeSession(FakeResponse(200, [accepted]))
     repository = fake_repository(monkeypatch, session)
+
+    current = await repository.transition_status(
+        response_record()["id"],
+        DeliveryRequestStatus.PENDING_PAYMENT,
+        DeliveryRequestStatus.ACCEPTED,
+    )
+
+    assert current is not None
+    assert current.status is DeliveryRequestStatus.ACCEPTED
+    assert session.request_data["method"] == "GET"
+
+
+@pytest.mark.asyncio
+async def test_transition_status_rejects_illegal_transition_without_rpc(monkeypatch):
+    session = FakeRPCSession(
+        FakeResponse(200, []),
+        FakeResponse(200, {}),
+    )
+    monkeypatch.setattr(
+        "repositories.delivery_request_repository.aiohttp.ClientSession",
+        lambda **kwargs: session,
+    )
+    repository = SupabaseDeliveryRequestRepository(
+        "https://project.supabase.co",
+        "service-role-secret",
+    )
+
+    result = await repository.transition_status(
+        response_record()["id"],
+        DeliveryRequestStatus.PENDING_PAYMENT,
+        DeliveryRequestStatus.IN_PROGRESS,
+    )
+
+    assert result is None
+    assert session.rpc_data == {}
+
+
+@pytest.mark.asyncio
+async def test_update_status_uses_conditional_rpc_and_returns_updated_request(monkeypatch):
+    paid = response_record("paid")
+    accepted = response_record("accepted")
+    accepted["accepted_at"] = "2027-01-01T00:02:00+00:00"
+    session = FakeRPCSession(
+        FakeResponse(200, [paid]),
+        FakeResponse(200, accepted),
+    )
+    monkeypatch.setattr(
+        "repositories.delivery_request_repository.aiohttp.ClientSession",
+        lambda **kwargs: session,
+    )
+    repository = SupabaseDeliveryRequestRepository(
+        "https://project.supabase.co",
+        "service-role-secret",
+    )
 
     updated = await repository.update_status(
         response_record()["id"],
@@ -275,13 +445,10 @@ async def test_update_status_patches_and_returns_updated_request(monkeypatch):
 
     assert updated is not None
     assert updated.status is DeliveryRequestStatus.ACCEPTED
-    assert session.request_data["method"] == "PATCH"
-    assert session.request_data["params"] == {
-        "id": f"eq.{response_record()['id']}",
-        "select": "*",
-    }
-    assert session.request_data["json"]["status"] == "accepted"
-    assert "updated_at" in session.request_data["json"]
+    assert session.request_data["method"] == "GET"
+    assert session.rpc_data["url"].endswith("/rpc/transition_delivery_request_status")
+    assert session.rpc_data["json"]["p_expected_status"] == "paid"
+    assert session.rpc_data["json"]["p_target_status"] == "accepted"
 
 
 @pytest.mark.asyncio

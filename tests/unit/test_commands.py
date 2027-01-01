@@ -52,8 +52,10 @@ async def test_start_handler_replies_with_welcome_and_delivery_button() -> None:
     assert message.answer.await_args.args == (WELCOME_MESSAGE,)
     keyboard = message.answer.await_args.kwargs["reply_markup"]
     buttons = [button for row in keyboard.inline_keyboard for button in row]
-    assert len(buttons) == 1
-    assert buttons[0].callback_data == "delivery:start"
+    assert [button.callback_data for button in buttons] == [
+        "deliveries:open",
+        "delivery:start",
+    ]
 
 
 @pytest.mark.asyncio

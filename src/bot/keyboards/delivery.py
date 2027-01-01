@@ -17,6 +17,7 @@ from bot.messages import (
     PAYMENT_RESUME_BUTTON_LABEL,
     PAYMENT_RETRY_BUTTON_LABEL,
     PAYMENT_UNAVAILABLE_CONTACT_DRAFT_MESSAGE,
+    MY_DELIVERIES_BUTTON_LABEL,
     START_DELIVERY_BUTTON_LABEL,
     format_message,
 )
@@ -37,6 +38,14 @@ def build_start_keyboard(
                 )
             ]
         )
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=MY_DELIVERIES_BUTTON_LABEL,
+                callback_data="deliveries:open",
+            )
+        ]
+    )
     rows.append(
         [
             InlineKeyboardButton(

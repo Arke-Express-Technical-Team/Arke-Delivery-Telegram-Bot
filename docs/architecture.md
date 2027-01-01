@@ -63,7 +63,11 @@ Implement public contracts in shared-contracts.md. Do not import another feature
 
 ## Decisions still pending stakeholder confirmation
 
-Routes without a configured price remain unavailable, and pickup and drop-off must always be different locations even where the category pricing fallback would otherwise return a fee. The request lifecycle is defined. Paid-request review and the conditional `paid → accepted` transition, including administrator authorization and customer acceptance notifications, are implemented and documented in `docs/admin-access.md`. Later delivery transitions such as `accepted → in_progress` remain separate work. Automatic owner notification or request handoff after a normal request also remains out of scope.
+Routes without a configured price remain unavailable, and pickup and drop-off must always be different locations even where the category pricing fallback would otherwise return a fee. The delivery lifecycle is now enforced as `pending_payment → paid → accepted → in_progress → awaiting_customer_confirmation → completed`, with cancellation allowed only from `pending_payment`. Milestone timestamps are stored separately. The database transition trigger and conditional RPC reject skipped or stale transitions; moving into `in_progress` requires assignment data. Paid-request review, the conditional `paid → accepted` transition, administrator authorization and customer acceptance notifications remain documented in `docs/admin-access.md`.
+
+Customer-facing active deliveries, request details and completed/cancelled history use customer-scoped repository methods. The customer detail projection omits Telegram identity fields and assigned courier IDs. Repeat requests are repriced through the current LocationProvider and DeliveryService data before the customer reviews and confirms a new request.
+
+Phase 1 stores courier assignment data only. Courier ID configuration, the courier role, menus, assignment actions, dispatch notifications, delivery-report actions and customer receipt confirmation controls are intentionally deferred to Phase 2. Automatic owner notification or request handoff after initial request creation also remains out of scope.
 
 ## Delivery Request Persistence
 
@@ -71,7 +75,7 @@ The `DeliveryRequestRepository` protocol defines the contract for persisting del
 
 **Current state:** `SupabaseDeliveryRequestRepository` writes confirmed requests through the Supabase REST API. The app stores the Telegram customer ID, optional username, pickup/drop-off identities, exact decimal NGN amount, and a database-generated UUID. `InMemoryDeliveryRequestRepository` remains available for unit tests.
 
-The schema is versioned under `supabase/migrations/`. It includes `delivery_requests`, `payments`, and `payment_events`. DeliveryRequest has a RequestStatus lifecycle of pending_payment, paid, accepted, in_progress, completed, and cancelled. Payment outcomes remain in the separate payment status. The repository protocol supports create, get by ID, and update_status; the Supabase adapter reconstructs saved location categories when retrieving a request. Payment tables are schema foundations only; Paystack initialization, callbacks, and webhook processing are not implemented in this change.
+The schema is versioned under `supabase/migrations/`. It includes `delivery_requests`, `payments`, `payment_events` and the notification outbox. DeliveryRequest has a RequestStatus lifecycle of pending_payment, paid, accepted, in_progress, awaiting_customer_confirmation, completed and cancelled. Payment outcomes remain in the separate payment status. The repository contract supports creation, customer/admin retrieval, owner-scoped active/history queries and conditional lifecycle transitions. The Supabase adapter reconstructs saved location categories and milestone timestamps. Paystack initialization, callbacks and webhook processing are already part of the current application.
 
 The bot requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` at startup. The service-role key is server-only. RLS is enabled on all operational tables and access is revoked from `anon` and `authenticated`; the bot server accesses them with the service-role key. Local development uses the Supabase CLI stack. Production migrations are not applied automatically by this repository change.
 
@@ -96,3 +100,10 @@ The repository injected by the composition root is SupabaseDeliveryRequestReposi
 ## Telegram and Paystack webhook hosting
 
 The application runs one aiohttp server for three endpoints: GET /healthz, POST /webhooks/telegram, and POST /webhooks/paystack. Telegram is webhook-only; no long-polling worker runs alongside it. Startup registers the public Telegram URL, a secret token, and only the update types used by the configured dispatcher. Incoming Telegram requests are checked against X-Telegram-Bot-Api-Secret-Token before an aiogram Update is passed to Dispatcher.feed_update. Existing service and repository dependencies are passed to the dispatcher for normal handler injection.
+
+
+## Customer delivery tracking
+
+The `customer_deliveries` router handles the My deliveries entry point, paginated active requests and history, ownership-checked request details, support links and repeat-request preparation. It calls only the shared `DeliveryRequestRepository`, `LocationProvider` and `DeliveryService` contracts. The repository enforces Telegram customer ownership and returns a customer-safe projection; handlers do not query Supabase directly.
+
+The customer detail view uses the persisted lifecycle and payment status with individual milestone timestamps. A repeat action resolves the saved location IDs against the current approved catalogue and recalculates the price through DeliveryService; it does not clone an old price or directly create another request.

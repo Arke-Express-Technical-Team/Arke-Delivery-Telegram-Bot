@@ -24,11 +24,13 @@ Use awaiting_customer_confirmation as the proposed new status name. Assignment s
 
 ## Phase 1 — Delivery records and customer tracking
 
-- [ ] **01. Define lifecycle transitions.** Add the confirmation-pending status, document allowed transitions and record milestone timestamps. Test normal and repeated actions.
-- [ ] **02. Store courier assignments.** Record courier Telegram ID, assignment time and delivery-reported time. Preserve assignment history if reassignment is supported.
-- [ ] **03. Add customer active deliveries.** Provide a My deliveries entry point with reference, route, status and next action. Show a helpful empty state and a way to start a request.
-- [ ] **04. Add delivery details.** Show route, amount, payment state, timeline and relevant support action. Show friendly status labels and only the customer's own requests.
-- [ ] **05. Add delivery history.** Paginate completed and cancelled requests, newest first. Allow opening details and starting a similar request using current prices.
+- [x] **01. Define lifecycle transitions.** Added `awaiting_customer_confirmation`, the allowed lifecycle transitions, milestone timestamps, conditional status updates and database enforcement. Normal, stale, invalid and repeated transitions are covered by tests.
+- [x] **02. Store courier assignments.** Added nullable courier Telegram ID and assignment timestamp fields, plus delivery-reported time. This is a data foundation only: Phase 1 does not configure couriers, create a courier role, expose courier actions or notify couriers. Assignment history is not needed until reassignment is implemented.
+- [x] **03. Add customer active deliveries.** Added a My deliveries entry point with paginated active requests, reference, route, friendly status, payment status and next step. The empty state includes a path to start a new request.
+- [x] **04. Add delivery details.** Added ownership-scoped details with route, amount, payment state, milestone timeline and a delivery-specific support link.
+- [x] **05. Add delivery history.** Added paginated completed/cancelled history, newest terminal activity first, with detail navigation and a repeat action that revalidates the route using current prices.
+
+**Phase 1 implementation boundary:** The repository stores assignment-related fields, but no courier identity allowlist, courier role, courier menu, dispatch action, assignment workflow or courier notifications are included. Those are Phase 2 work. A courier assignment is intended to mean immediate dispatch; the lifecycle enters `in_progress` when the assignment is made and the courier takes responsibility.
 
 ## Phase 2 — Dispatch and courier fulfillment
 
@@ -73,7 +75,7 @@ Use awaiting_customer_confirmation as the proposed new status name. Assignment s
 
 ## Decisions to make during implementation
 
-- Confirm whether assignment means immediate dispatch or whether a separate courier acceptance step is needed.-Answer courier assignment means immediate dispatch
+- Decision: assigning a courier means dispatch begins immediately; there is no separate courier acceptance step.
 - Choose reminder timing and the staff escalation window for unconfirmed deliveries.
 - Agree on cancellation and refund handling for each stage.
 - Define the business-day cutoff for reporting and whether founder access includes all admin actions by default.

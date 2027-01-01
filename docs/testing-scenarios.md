@@ -192,8 +192,9 @@ The current priced destination set is derived from DeliveryService outcomes rath
 |---|---|
 | Inspect the command registry | Only implemented slash commands are listed, with a non-empty description. |
 | Register commands during startup | The bot publishes the centralized command definitions through Telegram's command API before the Telegram webhook is registered. |
-| Invoke /start | The start handler responds with the welcome message and the Start a delivery button. |
-| Select Start a delivery | The existing delivery:start callback begins the unchanged delivery conversation. |
+| Invoke /start as a customer | The start handler responds with the welcome message, My deliveries and Start a delivery buttons. |
+| Select My deliveries | The deliveries:open callback displays the customer's active requests. |
+| Select Start a delivery | The existing delivery:start callback begins the delivery conversation. |
 
 
 ## 12. Supabase persistence
@@ -220,10 +221,17 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 | Scenario | Expected outcome |
 |---|---|
 | Construct a new DeliveryRequest | Its initial status is PENDING_PAYMENT. |
-| Inspect DeliveryRequestStatus | It defines PENDING_PAYMENT, PAID, ACCEPTED, IN_PROGRESS, COMPLETED, and CANCELLED. |
-| Persist a request | The database status constraint accepts only the same six lifecycle values. |
-| Mark a request paid | Delivery request status becomes PAID; payment outcome is tracked separately. |
-| Mark a request accepted/in progress/completed/cancelled | The selected DeliveryRequestStatus is persisted and returned by the repository. |
+| Inspect DeliveryRequestStatus | It defines PENDING_PAYMENT, PAID, ACCEPTED, IN_PROGRESS, AWAITING_CUSTOMER_CONFIRMATION, COMPLETED, and CANCELLED. |
+| Persist a request | The database status constraint accepts only the same seven lifecycle values. |
+| Mark a request paid | Delivery request status becomes PAID; payment outcome is tracked separately and paid_at is recorded. |
+| Accept a paid request | The acceptance timestamp is recorded and the conditional admin transition remains protected by the existing acceptance RPC. |
+| Move an accepted request into progress | The request must have both a positive assigned courier Telegram ID and assigned_at timestamp; in_progress_at is recorded separately. |
+| Report a delivery | The request moves from IN_PROGRESS to AWAITING_CUSTOMER_CONFIRMATION and delivery_reported_at is recorded. |
+| Confirm completion | The request moves from AWAITING_CUSTOMER_CONFIRMATION to COMPLETED and completed_at is recorded. |
+| Cancel a pending-payment request | The request moves to CANCELLED and cancelled_at is recorded. |
+| Attempt a skipped, stale, or terminal transition | The transition is rejected and the persisted status/timestamps remain unchanged. |
+| Repeat a transition after it already succeeded | The current target state is returned without changing the original milestone timestamp. |
+| Attempt to start progress without assignment data | The repository rejects it and the database trigger prevents it. |
 | Retrieve a persisted request | Pickup and drop-off category values are reconstructed as LocationCategory enum values. |
 
 
@@ -316,3 +324,27 @@ The Python repository tests mock the Supabase REST response. The Supabase CI wor
 | Delivery persistence fails during confirmation | The handler preserves the confirmation state and does not report success, allowing the same callback to be retried with the same key. |
 | Two webhook workers try to claim the same unexpired event lease | The first worker claims it; the next claim excludes it until the lease expires. |
 | Run database tests | pgTAP verifies the unique confirmation index, duplicate insert behavior, webhook deduplication, and lease exclusion. |
+
+
+## 19. Phase 1 customer delivery tracking
+
+| Scenario | Expected outcome |
+|---|---|
+| Open My deliveries | The bot lists only the caller's active requests and offers History and Start a delivery actions. |
+| Customer has no active requests | A helpful empty state is shown with a Start a delivery button. |
+| Customer has no completed/cancelled requests | History shows a separate empty state with the normal navigation controls. |
+| Customer opens active deliveries | Pending-payment, paid, accepted, in-progress and awaiting-customer-confirmation requests are listed; completed and cancelled requests are excluded. |
+| Customer opens history | Only completed and cancelled requests are shown, newest terminal activity first. |
+| Customer opens a request detail | Route, reference, amount, payment state, friendly delivery status, next step and milestone timeline are displayed. |
+| Customer attempts to open another customer's request UUID | Repository/database ownership filtering returns no record; no details are shown. |
+| A customer has multiple active or historical requests | Results are paginated with a bounded page size and stable newest-first ordering. |
+| Customer opens a pending-payment request | A Resume payment action is available; the existing payment handler rechecks ownership and pending status. |
+| Customer opens an in-progress request | Details show the recorded assignment time and in-progress milestone; no courier Telegram ID is exposed. |
+| Customer opens an awaiting-confirmation request | Details explain that receipt confirmation is the next step; Phase 2 implements the confirmation controls. |
+| Customer opens a completed or cancelled request | The request is read-only and offers a repeat-request action plus support. |
+| Customer repeats a completed/cancelled request | The saved location IDs are re-resolved and the route is repriced using current approved data; the customer must review and confirm the new request. |
+| A saved location is no longer approved or priced | Repeat action is rejected with a friendly message; no old price or replacement route is invented. |
+| Customer list/detail database query fails | A safe temporary-unavailability response is shown and the technical failure is logged. |
+| Inspect Phase 1 assignment fields | The schema stores the numeric courier Telegram ID and assignment time only; courier role, allowlist, dispatch controls, courier messages and reassignment are not enabled until Phase 2. |
+
+The customer list/detail RPCs must filter by both request identifier (when applicable) and the caller's Telegram ID inside the database. Do not retrieve unrestricted request records and filter ownership in the Telegram handler.

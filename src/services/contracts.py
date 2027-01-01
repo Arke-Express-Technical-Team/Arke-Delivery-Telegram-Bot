@@ -5,6 +5,8 @@ from typing import Any, Protocol
 
 from models.delivery import (
     AdminDeliveryRequest,
+    CustomerDeliveryRequest,
+    CustomerDeliveryRequestPage,
     DeliveryRequest,
     DeliveryRequestStatus,
     Location,
@@ -112,6 +114,23 @@ class DeliveryRequestRepository(Protocol):
         A retry from the same winning admin returns the existing acceptance;
         a different admin receives None and cannot replace the original actor.
         """
+        ...
+    async def list_active_for_customer(
+        self, customer_telegram_id: int, *, limit: int, offset: int
+    ) -> CustomerDeliveryRequestPage: ...
+    async def list_history_for_customer(
+        self, customer_telegram_id: int, *, limit: int, offset: int
+    ) -> CustomerDeliveryRequestPage: ...
+    async def get_for_customer(
+        self, request_id: str, customer_telegram_id: int
+    ) -> CustomerDeliveryRequest | None: ...
+    async def transition_status(
+        self,
+        request_id: str,
+        expected_status: DeliveryRequestStatus,
+        target_status: DeliveryRequestStatus,
+    ) -> DeliveryRequest | None:
+        """Apply one allowed lifecycle transition only when the expected state matches."""
         ...
     async def update_status(
         self, request_id: str, status: DeliveryRequestStatus

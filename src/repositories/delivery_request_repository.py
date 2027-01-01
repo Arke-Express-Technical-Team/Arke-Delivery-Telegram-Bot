@@ -10,7 +10,10 @@ from typing import Any
 import aiohttp
 
 from models.delivery import (
+    ALLOWED_DELIVERY_STATUS_TRANSITIONS,
     AdminDeliveryRequest,
+    CustomerDeliveryRequest,
+    CustomerDeliveryRequestPage,
     DeliveryRequest,
     DeliveryRequestStatus,
     Location,
@@ -52,6 +55,12 @@ def _parse_datetime(value: Any) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
+def _parse_optional_datetime(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    return _parse_datetime(value)
+
+
 class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
     """In-memory implementation for isolated tests; data is not durable."""
 
@@ -59,7 +68,8 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         self._storage: dict[str, DeliveryRequest] = {}
         self._created_at: dict[str, datetime] = {}
         self._accepted_by: dict[str, int] = {}
-        self._acceptance_lock = asyncio.Lock()
+        self._payment_status: dict[str, PaymentStatus] = {}
+        self._status_lock = asyncio.Lock()
         self._idempotency_keys: dict[str, str] = {}
 
     async def create(
@@ -78,6 +88,15 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
                     status=request.status,
                     customer_telegram_username=request.customer_telegram_username,
                     reference_code=request.reference_code,
+                    created_at=request.created_at,
+                    paid_at=request.paid_at,
+                    accepted_at=request.accepted_at,
+                    in_progress_at=request.in_progress_at,
+                    assigned_courier_telegram_id=request.assigned_courier_telegram_id,
+                    assigned_at=request.assigned_at,
+                    delivery_reported_at=request.delivery_reported_at,
+                    completed_at=request.completed_at,
+                    cancelled_at=request.cancelled_at,
                 )
                 if existing_request != request:
                     raise DeliveryRequestSaveError(
@@ -96,8 +115,14 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             reference_code = generate_request_reference()
 
         request_id = str(uuid.uuid4())
-        self._storage[request_id] = replace(request, reference_code=reference_code)
-        self._created_at[request_id] = datetime.now(UTC)
+        created_at = datetime.now(UTC)
+        self._storage[request_id] = replace(
+            request,
+            reference_code=reference_code,
+            created_at=created_at,
+        )
+        self._created_at[request_id] = created_at
+        self._payment_status[request_id] = PaymentStatus.PENDING
         if idempotency_key is not None:
             self._idempotency_keys[idempotency_key] = request_id
         return SavedDeliveryRequest(request_id, reference_code)
@@ -122,6 +147,112 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             payment_status=PaymentStatus.SUCCESS,
             created_at=self._created_at[request_id],
         )
+
+    def _customer_request(
+        self,
+        request_id: str,
+        request: DeliveryRequest,
+    ) -> CustomerDeliveryRequest:
+        if request.customer_telegram_id is None or request.reference_code is None:
+            raise DeliveryRequestRetrievalError(
+                "The stored delivery request is missing customer details."
+            )
+        return CustomerDeliveryRequest(
+            id=request_id,
+            reference_code=request.reference_code,
+            pickup=request.pickup,
+            dropoff=request.dropoff,
+            price=request.price,
+            status=request.status,
+            payment_status=self._payment_status.get(request_id, PaymentStatus.PENDING),
+            created_at=request.created_at or self._created_at[request_id],
+            paid_at=request.paid_at,
+            accepted_at=request.accepted_at,
+            in_progress_at=request.in_progress_at,
+            assigned_at=request.assigned_at,
+            delivery_reported_at=request.delivery_reported_at,
+            completed_at=request.completed_at,
+            cancelled_at=request.cancelled_at,
+        )
+
+    async def _list_customer_requests(
+        self,
+        customer_telegram_id: int,
+        *,
+        limit: int,
+        offset: int,
+        history: bool,
+    ) -> CustomerDeliveryRequestPage:
+        bounded_limit = max(1, min(limit, 20))
+        allowed_statuses = (
+            {DeliveryRequestStatus.COMPLETED, DeliveryRequestStatus.CANCELLED}
+            if history
+            else {
+                DeliveryRequestStatus.PENDING_PAYMENT,
+                DeliveryRequestStatus.PAID,
+                DeliveryRequestStatus.ACCEPTED,
+                DeliveryRequestStatus.IN_PROGRESS,
+                DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION,
+            }
+        )
+        matching = [
+            (request_id, request)
+            for request_id, request in self._storage.items()
+            if request.customer_telegram_id == customer_telegram_id
+            and request.status in allowed_statuses
+        ]
+        matching.sort(
+            key=lambda item: (
+                (
+                    item[1].completed_at or item[1].cancelled_at or self._created_at[item[0]]
+                )
+                if history
+                else self._created_at[item[0]],
+                item[0],
+            ),
+            reverse=True,
+        )
+        total = len(matching)
+        selected = matching[max(0, offset) : max(0, offset) + bounded_limit]
+        return CustomerDeliveryRequestPage(
+            requests=tuple(
+                self._customer_request(request_id, request)
+                for request_id, request in selected
+            ),
+            total=total,
+        )
+
+    async def list_active_for_customer(
+        self,
+        customer_telegram_id: int,
+        *,
+        limit: int,
+        offset: int,
+    ) -> CustomerDeliveryRequestPage:
+        return await self._list_customer_requests(
+            customer_telegram_id, limit=limit, offset=offset, history=False
+        )
+
+    async def list_history_for_customer(
+        self,
+        customer_telegram_id: int,
+        *,
+        limit: int,
+        offset: int,
+    ) -> CustomerDeliveryRequestPage:
+        return await self._list_customer_requests(
+            customer_telegram_id, limit=limit, offset=offset, history=True
+        )
+
+    async def get_for_customer(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+    ) -> CustomerDeliveryRequest | None:
+        request = await self.get(request_id)
+        if request is None or request.customer_telegram_id != customer_telegram_id:
+            return None
+        return self._customer_request(request_id, request)
 
     async def list_paid_for_review(
         self,
@@ -163,7 +294,7 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             raise DeliveryRequestStatusUpdateError("A valid administrator ID is required.")
 
         # Mirror the atomic single-row transition used by the Supabase RPC.
-        async with self._acceptance_lock:
+        async with self._status_lock:
             request = self._storage.get(request_id)
             if request is None:
                 return None
@@ -178,7 +309,12 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
             if request.status is not DeliveryRequestStatus.PAID:
                 return None
 
-            accepted = replace(request, status=DeliveryRequestStatus.ACCEPTED)
+            accepted_at = datetime.now(UTC)
+            accepted = replace(
+                request,
+                status=DeliveryRequestStatus.ACCEPTED,
+                accepted_at=accepted_at,
+            )
             self._storage[request_id] = accepted
             self._accepted_by[request_id] = admin_telegram_user_id
             return self._admin_request(request_id, accepted)
@@ -205,9 +341,11 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         request = await self.get_pending_for_customer(request_id, customer_telegram_id)
         if request is None:
             return None
-        cancelled = replace(request, status=DeliveryRequestStatus.CANCELLED)
-        self._storage[request_id] = cancelled
-        return cancelled
+        return await self.transition_status(
+            request_id,
+            DeliveryRequestStatus.PENDING_PAYMENT,
+            DeliveryRequestStatus.CANCELLED,
+        )
 
     async def get_latest_pending_for_customer(
         self,
@@ -221,6 +359,47 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
                 return request_id, request
         return None
 
+    async def transition_status(
+        self,
+        request_id: str,
+        expected_status: DeliveryRequestStatus,
+        target_status: DeliveryRequestStatus,
+    ) -> DeliveryRequest | None:
+        async with self._status_lock:
+            request = self._storage.get(request_id)
+            if request is None:
+                return None
+            if request.status is target_status:
+                return request
+            if request.status is not expected_status:
+                return None
+            if target_status not in ALLOWED_DELIVERY_STATUS_TRANSITIONS[expected_status]:
+                return None
+            if target_status is DeliveryRequestStatus.IN_PROGRESS and (
+                request.assigned_courier_telegram_id is None or request.assigned_at is None
+            ):
+                return None
+
+            now = datetime.now(UTC)
+            updates: dict[str, Any] = {"status": target_status}
+            if target_status is DeliveryRequestStatus.PAID:
+                updates["paid_at"] = request.paid_at or now
+                self._payment_status[request_id] = PaymentStatus.SUCCESS
+            elif target_status is DeliveryRequestStatus.ACCEPTED:
+                updates["accepted_at"] = request.accepted_at or now
+            elif target_status is DeliveryRequestStatus.IN_PROGRESS:
+                updates["in_progress_at"] = request.in_progress_at or now
+            elif target_status is DeliveryRequestStatus.AWAITING_CUSTOMER_CONFIRMATION:
+                updates["delivery_reported_at"] = request.delivery_reported_at or now
+            elif target_status is DeliveryRequestStatus.COMPLETED:
+                updates["completed_at"] = request.completed_at or now
+            elif target_status is DeliveryRequestStatus.CANCELLED:
+                updates["cancelled_at"] = request.cancelled_at or now
+
+            updated_request = replace(request, **updates)
+            self._storage[request_id] = updated_request
+            return updated_request
+
     async def update_status(
         self,
         request_id: str,
@@ -229,9 +408,7 @@ class InMemoryDeliveryRequestRepository(DeliveryRequestRepository):
         request = await self.get(request_id)
         if request is None:
             return None
-        updated_request = replace(request, status=status)
-        self._storage[request_id] = updated_request
-        return updated_request
+        return await self.transition_status(request_id, request.status, status)
 
 
 class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
@@ -357,6 +534,21 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                 customer_telegram_username=row.get("customer_telegram_username"),
                 status=DeliveryRequestStatus(row["status"]),
                 reference_code=str(row["reference_code"]),
+                created_at=_parse_optional_datetime(row.get("created_at")),
+                paid_at=_parse_optional_datetime(row.get("paid_at")),
+                accepted_at=_parse_optional_datetime(row.get("accepted_at")),
+                in_progress_at=_parse_optional_datetime(row.get("in_progress_at")),
+                assigned_courier_telegram_id=(
+                    int(row["assigned_courier_telegram_id"])
+                    if row.get("assigned_courier_telegram_id") is not None
+                    else None
+                ),
+                assigned_at=_parse_optional_datetime(row.get("assigned_at")),
+                delivery_reported_at=_parse_optional_datetime(
+                    row.get("delivery_reported_at")
+                ),
+                completed_at=_parse_optional_datetime(row.get("completed_at")),
+                cancelled_at=_parse_optional_datetime(row.get("cancelled_at")),
             )
         except (KeyError, ValueError, TypeError, InvalidOperation) as exc:
             raise DeliveryRequestRepositoryError(
@@ -385,6 +577,37 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
             raise DeliveryRequestRepositoryError(
                 "Supabase returned incomplete paid-request details."
             ) from exc
+
+    @classmethod
+    def _from_customer_record(cls, row: dict[str, Any]) -> CustomerDeliveryRequest:
+        request = cls._from_record(row)
+        if request.reference_code is None or request.created_at is None:
+            raise DeliveryRequestRepositoryError(
+                "Supabase returned incomplete customer delivery details."
+            )
+        try:
+            payment_status = PaymentStatus(row.get("payment_status", PaymentStatus.PENDING.value))
+        except ValueError as exc:
+            raise DeliveryRequestRepositoryError(
+                "Supabase returned an invalid customer payment status."
+            ) from exc
+        return CustomerDeliveryRequest(
+            id=str(row["id"]),
+            reference_code=request.reference_code,
+            pickup=request.pickup,
+            dropoff=request.dropoff,
+            price=request.price,
+            status=request.status,
+            payment_status=payment_status,
+            created_at=request.created_at,
+            paid_at=request.paid_at,
+            accepted_at=request.accepted_at,
+            in_progress_at=request.in_progress_at,
+            assigned_at=request.assigned_at,
+            delivery_reported_at=request.delivery_reported_at,
+            completed_at=request.completed_at,
+            cancelled_at=request.cancelled_at,
+        )
 
     async def create(
         self,
@@ -454,6 +677,98 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
                     "Supabase returned more than one request for a unique identifier."
                 )
             return self._from_record(rows[0])
+        except DeliveryRequestRepositoryError as exc:
+            raise DeliveryRequestRetrievalError(str(exc)) from exc
+
+    async def _list_customer_requests(
+        self,
+        customer_telegram_id: int,
+        *,
+        limit: int,
+        offset: int,
+        request_group: str,
+    ) -> CustomerDeliveryRequestPage:
+        try:
+            result = await self._request_rpc(
+                "list_customer_delivery_requests",
+                {
+                    "p_customer_telegram_id": customer_telegram_id,
+                    "p_request_group": request_group,
+                    "p_limit": max(1, min(limit, 20)),
+                    "p_offset": max(0, offset),
+                },
+            )
+            if not isinstance(result, dict):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned an invalid customer delivery page."
+                )
+            requests = result.get("requests")
+            total = result.get("total")
+            if (
+                not isinstance(requests, list)
+                or any(not isinstance(row, dict) for row in requests)
+                or isinstance(total, bool)
+                or not isinstance(total, int)
+                or total < 0
+            ):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned incomplete customer delivery pagination data."
+                )
+            return CustomerDeliveryRequestPage(
+                requests=tuple(self._from_customer_record(row) for row in requests),
+                total=total,
+            )
+        except DeliveryRequestRepositoryError as exc:
+            raise DeliveryRequestRetrievalError(str(exc)) from exc
+
+    async def list_active_for_customer(
+        self,
+        customer_telegram_id: int,
+        *,
+        limit: int,
+        offset: int,
+    ) -> CustomerDeliveryRequestPage:
+        return await self._list_customer_requests(
+            customer_telegram_id,
+            limit=limit,
+            offset=offset,
+            request_group="active",
+        )
+
+    async def list_history_for_customer(
+        self,
+        customer_telegram_id: int,
+        *,
+        limit: int,
+        offset: int,
+    ) -> CustomerDeliveryRequestPage:
+        return await self._list_customer_requests(
+            customer_telegram_id,
+            limit=limit,
+            offset=offset,
+            request_group="history",
+        )
+
+    async def get_for_customer(
+        self,
+        request_id: str,
+        customer_telegram_id: int,
+    ) -> CustomerDeliveryRequest | None:
+        try:
+            result = await self._request_rpc(
+                "get_customer_delivery_request",
+                {
+                    "p_request_id": request_id,
+                    "p_customer_telegram_id": customer_telegram_id,
+                },
+            )
+            if result is None:
+                return None
+            if not isinstance(result, dict):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned invalid customer delivery details."
+                )
+            return self._from_customer_record(result)
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestRetrievalError(str(exc)) from exc
 
@@ -615,27 +930,45 @@ class SupabaseDeliveryRequestRepository(DeliveryRequestRepository):
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestStatusUpdateError(str(exc)) from exc
 
+    async def transition_status(
+        self,
+        request_id: str,
+        expected_status: DeliveryRequestStatus,
+        target_status: DeliveryRequestStatus,
+    ) -> DeliveryRequest | None:
+        try:
+            if target_status not in ALLOWED_DELIVERY_STATUS_TRANSITIONS[expected_status]:
+                current = await self.get(request_id)
+                if current is not None and current.status is target_status:
+                    return current
+                return None
+            result = await self._request_rpc(
+                "transition_delivery_request_status",
+                {
+                    "p_request_id": request_id,
+                    "p_expected_status": expected_status.value,
+                    "p_target_status": target_status.value,
+                },
+            )
+            if result is None:
+                return None
+            if not isinstance(result, dict):
+                raise DeliveryRequestRepositoryError(
+                    "Supabase returned invalid lifecycle transition details."
+                )
+            return self._from_record(result)
+        except DeliveryRequestRepositoryError as exc:
+            raise DeliveryRequestStatusUpdateError(str(exc)) from exc
+
     async def update_status(
         self,
         request_id: str,
         status: DeliveryRequestStatus,
     ) -> DeliveryRequest | None:
-        payload = {
-            "status": status.value,
-            "updated_at": datetime.now(UTC).isoformat(),
-        }
         try:
-            rows = await self._request_rows(
-                "PATCH",
-                params={"id": f"eq.{request_id}", "select": "*"},
-                payload=payload,
-            )
-            if not rows:
+            current = await self.get(request_id)
+            if current is None:
                 return None
-            if len(rows) != 1:
-                raise DeliveryRequestRepositoryError(
-                    "Supabase updated more than one request for a unique identifier."
-                )
-            return self._from_record(rows[0])
+            return await self.transition_status(request_id, current.status, status)
         except DeliveryRequestRepositoryError as exc:
             raise DeliveryRequestStatusUpdateError(str(exc)) from exc
