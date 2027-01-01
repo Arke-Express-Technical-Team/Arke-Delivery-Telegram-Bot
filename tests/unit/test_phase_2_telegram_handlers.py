@@ -292,7 +292,7 @@ async def test_courier_and_customer_exception_reports_leave_request_open():
         775051, "The package has not been handed over"
     )
     operations_repository = SimpleNamespace(
-        get_customer_support_issue_reference=AsyncMock(
+        create_customer_delivery_support_issue=AsyncMock(
             return_value={"reference_code": "SUP-AB12CD34"}
         )
     )
