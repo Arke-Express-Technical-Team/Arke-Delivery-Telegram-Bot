@@ -10,9 +10,6 @@ from aiogram.exceptions import TelegramAPIError
 logger = logging.getLogger(__name__)
 
 USERNAME_UNAVAILABLE_LABEL = "Username unavailable"
-_CACHE_MISS = object()
-
-
 class TelegramUsernameResolver:
     """Resolve Telegram user IDs to display usernames without exposing numeric IDs."""
 
@@ -50,15 +47,13 @@ class TelegramUsernameResolver:
         return dict(zip(user_ids, usernames, strict=True))
 
     async def _lookup_username(self, telegram_user_id: int) -> str | None:
-        cached_username = self._username_cache.get(telegram_user_id, _CACHE_MISS)
-        if cached_username is not _CACHE_MISS:
-            return cached_username
+        if telegram_user_id in self._username_cache:
+            return self._username_cache[telegram_user_id]
 
         lock = self._lookup_locks.setdefault(telegram_user_id, asyncio.Lock())
         async with lock:
-            cached_username = self._username_cache.get(telegram_user_id, _CACHE_MISS)
-            if cached_username is not _CACHE_MISS:
-                return cached_username
+            if telegram_user_id in self._username_cache:
+                return self._username_cache[telegram_user_id]
 
             try:
                 chat = await self._bot.get_chat(chat_id=telegram_user_id)
