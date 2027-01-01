@@ -50,6 +50,12 @@ insert into public.delivery_requests (
     'peter', 'Peter', 'male_hall', 'lydia', 'Lydia', 'female_hall',
     900.00, 'NGN', 'awaiting_customer_confirmation', 'ARK-P362',
     886062, now() - interval '3 hours', now() - interval '3 hours', now() - interval '2 hours'
+),
+(
+    'd6300000-0000-4000-8000-000000000063', 776063, 'phase3_customer_three',
+    'joshua', 'Joshua', 'male_hall', 'mary', 'Mary', 'female_hall',
+    950.00, 'NGN', 'in_progress', 'ARK-P363',
+    886063, now() - interval '2 hours', now() - interval '2 hours', null
 );
 
 insert into public.delivery_operation_events (
@@ -87,6 +93,56 @@ select is(
         where delivery_request_id = 'd6100000-0000-4000-8000-000000000061'
     ),
     'only the owning customer receives the generated support reference'
+);
+
+select ok(
+    public.create_customer_delivery_support_issue(
+        'd6300000-0000-4000-8000-000000000063',
+        776063,
+        'Courier has not arrived at the agreed pickup location.',
+        array[990061]::bigint[],
+        'phase3:customer-support:63'
+    ) is not null,
+    'a customer can report an issue for an active delivery before handoff'
+);
+
+select is(
+    (
+        select issue.issue_type
+        from public.delivery_support_issues issue
+        join public.delivery_requests request on request.id = issue.delivery_request_id
+        where request.id = 'd6300000-0000-4000-8000-000000000063'
+    ),
+    'customer_support_request',
+    'active delivery support reports are persisted with their own issue type'
+);
+
+select ok(
+    exists (
+        select 1
+        from public.payment_notification_outbox outbox
+        where outbox.delivery_request_id = 'd6300000-0000-4000-8000-000000000063'
+          and outbox.notification_type = 'customer_support_issue_admin'
+    ),
+    'active delivery support reports notify administrators through the outbox'
+);
+
+select ok(
+    public.create_customer_delivery_support_issue(
+        'd6300000-0000-4000-8000-000000000063',
+        776064,
+        'A different customer must not be able to report on this request.',
+        array[990061]::bigint[],
+        'phase3:customer-support:wrong-owner'
+    ) is null,
+    'support report RPC enforces customer request ownership'
+);
+
+select is(
+    (select status from public.delivery_requests
+     where id = 'd6300000-0000-4000-8000-000000000063'),
+    'in_progress',
+    'reporting a support issue does not change delivery status'
 );
 
 select ok(
