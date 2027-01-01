@@ -696,6 +696,49 @@ begin
 end;
 $$;
 
+create or replace function public.mark_pending_payment_attempt_terminal(
+    p_provider_reference text,
+    p_target_status text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $pay_terminal$
+declare
+    v_payment public.payments%rowtype;
+begin
+    if p_provider_reference is null
+       or length(trim(p_provider_reference)) = 0
+       or p_target_status not in ('failed', 'abandoned') then
+        raise exception 'Invalid terminal payment update';
+    end if;
+
+    select * into v_payment
+    from public.payments
+    where provider = 'paystack'
+      and provider_reference = p_provider_reference
+    for update;
+
+    if not found or v_payment.status <> 'pending' then
+        return null;
+    end if;
+
+    update public.payments
+       set status = p_target_status,
+           updated_at = now()
+     where id = v_payment.id
+       and status = 'pending'
+    returning * into v_payment;
+
+    if not found then
+        return null;
+    end if;
+
+    return to_jsonb(v_payment);
+end;
+$pay_terminal$;
+
 -- A pending Paystack attempt is a live payable checkout. Never allow concurrent
 -- retries to create a second pending reference for the same delivery.
 do $$
@@ -733,6 +776,8 @@ revoke all on function public.enqueue_customer_confirmation_reminders(integer, b
     from public, anon, authenticated;
 revoke all on function public.get_admin_operations_dashboard(text, integer, integer)
     from public, anon, authenticated;
+revoke all on function public.mark_pending_payment_attempt_terminal(text, text)
+    from public, anon, authenticated;
 
 grant execute on function public.get_customer_support_issue_reference(uuid, bigint, text)
     to service_role;
@@ -747,4 +792,6 @@ grant execute on function public.resolve_delivery_support_issue(uuid, bigint, te
 grant execute on function public.enqueue_customer_confirmation_reminders(integer, bigint[])
     to service_role;
 grant execute on function public.get_admin_operations_dashboard(text, integer, integer)
+    to service_role;
+grant execute on function public.mark_pending_payment_attempt_terminal(text, text)
     to service_role;
