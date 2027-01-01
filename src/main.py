@@ -30,6 +30,7 @@ from services.location_service import LocationService
 from services.paystack_service import PaystackGateway, PaystackPaymentService
 from services.paystack_webhook_worker import PaystackWebhookWorker
 from services.pricing_service import PricingService
+from services.telegram_username_service import TelegramUsernameResolver
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +83,7 @@ async def main() -> None:
 
     configure_logging(settings.log_level)
     bot = Bot(token=settings.bot_token.get_secret_value())
+    telegram_username_resolver = TelegramUsernameResolver(bot)
     dispatcher = Dispatcher(storage=MemoryStorage())
     dispatcher.include_router(start_router)
     dispatcher.include_router(admin_dispatch_router)
@@ -136,6 +138,7 @@ async def main() -> None:
         "owner_telegram_username": settings.owner_telegram_username,
         "admin_telegram_user_ids": admin_telegram_user_ids,
         "courier_telegram_user_ids": courier_telegram_user_ids,
+        "telegram_username_resolver": telegram_username_resolver,
     }
 
     http_app = create_http_app(
@@ -153,6 +156,7 @@ async def main() -> None:
         bot,
         admin_telegram_user_ids=admin_telegram_user_ids,
         pending_attempts=payment_repository.list_pending_for_reconciliation,
+        telegram_username_resolver=telegram_username_resolver,
     )
     worker_task: asyncio.Task[None] | None = None
     try:
