@@ -710,6 +710,7 @@ declare
 begin
     if p_provider_reference is null
        or length(trim(p_provider_reference)) = 0
+       or p_target_status is null
        or p_target_status not in ('failed', 'abandoned') then
         raise exception 'Invalid terminal payment update';
     end if;
