@@ -27,18 +27,14 @@ async def test_resolver_fetches_username_by_id_and_reuses_cached_result():
 
 
 @pytest.mark.asyncio
-async def test_resolver_uses_stored_username_only_as_fallback_and_never_displays_id():
+async def test_resolver_never_displays_an_id_when_telegram_has_no_username():
     bot = SimpleNamespace(get_chat=AsyncMock(return_value=SimpleNamespace(username=None)))
     resolver = TelegramUsernameResolver(bot)  # type: ignore[arg-type]
 
-    with_fallback = await resolver.resolve_display_username(
-        775051,
-        fallback_username="customer_one",
-    )
-    without_fallback = await resolver.resolve_display_username(775051)
+    display_username = await resolver.resolve_display_username(775051)
 
-    assert with_fallback == "@customer_one"
-    assert without_fallback == USERNAME_UNAVAILABLE_LABEL
+    assert display_username == USERNAME_UNAVAILABLE_LABEL
+    assert "775051" not in display_username
     bot.get_chat.assert_awaited_once_with(chat_id=775051)
 
 
