@@ -145,6 +145,18 @@ select is(
     'reporting a support issue does not change delivery status'
 );
 
+select is(
+    public.report_delivery_to_customer(
+        'd6300000-0000-4000-8000-000000000063',
+        886063,
+        'phase3:handoff:63'
+    )->>'status',
+    'awaiting_customer_confirmation',
+    'the open support request remains attached after the courier reports handoff'
+);
+
+
+
 select ok(
     public.resolve_delivery_support_issue(
         (
@@ -215,6 +227,16 @@ select ok(
           and outbox.notification_type = 'customer_confirmation_overdue_admin'
     ),
     'overdue confirmation is surfaced to administrators'
+);
+
+select ok(
+    not exists (
+        select 1
+        from public.payment_notification_outbox outbox
+        where outbox.delivery_request_id = 'd6300000-0000-4000-8000-000000000063'
+          and outbox.notification_type = 'customer_confirmation_reminder_customer'
+    ),
+    'any open customer support issue suppresses confirmation reminders'
 );
 
 select is(
