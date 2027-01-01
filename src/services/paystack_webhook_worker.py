@@ -19,10 +19,10 @@ from bot.messages import (
     COURIER_REASSIGNED_PREVIOUS,
     COURIER_REPORTED_CUSTOMER,
     COURIER_UNABLE_ADMIN,
+    CUSTOMER_CONFIRMATION_OVERDUE_ADMIN,
+    CUSTOMER_CONFIRMATION_REMINDER_MESSAGE,
     CUSTOMER_DELIVERY_DISPATCHED,
     CUSTOMER_DELIVERY_PROBLEM_ADMIN,
-    CUSTOMER_CONFIRMATION_REMINDER_MESSAGE,
-    CUSTOMER_CONFIRMATION_OVERDUE_ADMIN,
     CUSTOMER_SUPPORT_ISSUE_ADMIN,
     SUPPORT_ISSUE_RESOLVED_CUSTOMER,
     DELIVERY_ACCEPTED_MESSAGE_TEMPLATE,
@@ -340,7 +340,9 @@ class PaystackWebhookWorker:
                     await self._bot.send_message(
                         chat_id,
                         CUSTOMER_SUPPORT_ISSUE_ADMIN.format(
-                            issue_reference=escape(str(payload.get("issue_reference", "Support issue"))),
+                            issue_reference=escape(
+                                str(payload.get("issue_reference", "Support issue"))
+                            ),
                             request_code=request_code,
                             customer_username=escape(customer_username),
                             reason=escape(str(payload.get("reason", "No details supplied"))),
@@ -354,7 +356,14 @@ class PaystackWebhookWorker:
                         SUPPORT_ISSUE_RESOLVED_CUSTOMER.format(
                             issue_reference=escape(str(payload.get("issue_reference", "Support issue"))),
                             request_code=request_code,
-                            resolution=escape(str(payload.get("resolution", "The support team reviewed your report."))),
+                            resolution=escape(
+                                str(
+                                    payload.get(
+                                        "resolution",
+                                        "The support team reviewed your report.",
+                                    )
+                                )
+                            ),
                         ),
                         parse_mode="HTML",
                     )
