@@ -107,3 +107,15 @@ def build_exception_detail_keyboard(issue_id: str, *, is_open: bool) -> InlineKe
         InlineKeyboardButton(text="Dashboard", callback_data="admin:ops:home"),
     ])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def build_admin_exception_notification_keyboard() -> InlineKeyboardMarkup:
+    """Open the authorized administrator's exceptions queue."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(
+                text="Open exceptions queue",
+                callback_data="admin:ops:exceptions:0",
+            )]
+        ]
+    )
