@@ -28,7 +28,7 @@ from bot.messages import (
     PAYMENT_UNAVAILABLE_MESSAGE,
 )
 from bot.states.delivery import DeliveryRequestStates
-from models.delivery import CustomerDeliveryRequest, DeliveryRequest, DeliveryRequestStatus
+from models.delivery import DeliveryRequest, DeliveryRequestStatus
 from services.contracts import (
     DeliveryRequestRepository,
     DeliveryRequestRepositoryError,
