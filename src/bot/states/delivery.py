@@ -20,6 +20,7 @@ class AdminStates(StatesGroup):
 
     awaiting_reassignment_reason = State()
     awaiting_reassignment_courier = State()
+    awaiting_exception_resolution = State()
 
 
 class CourierStates(StatesGroup):
