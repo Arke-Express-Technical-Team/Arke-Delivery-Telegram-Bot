@@ -1,5 +1,7 @@
 """Reusable keyboards for customer delivery lists and details."""
 
+# ruff: noqa: I001 -- keep the shared bot.messages module import with domain types.
+
 from urllib.parse import urlencode
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
