@@ -522,7 +522,6 @@ begin
               select 1
               from public.delivery_support_issues issue
               where issue.delivery_request_id = request.id
-                and issue.issue_type = 'customer_delivery_problem'
                 and issue.status = 'open'
           )
         order by request.delivery_reported_at, request.id
