@@ -288,3 +288,5 @@ PAYMENT_STATUS_CONFIRMED_MESSAGE = _MESSAGES["payment_status_confirmed_message"]
 PAYMENT_STATUS_PENDING_MESSAGE = _MESSAGES["payment_status_pending_message"]
 PAYMENT_STATUS_CHECK_FAILED_MESSAGE = _MESSAGES["payment_status_check_failed_message"]
 PAYMENT_CONFIRMATION_DELAY_NOTE = _MESSAGES["payment_confirmation_delay_note"]
+
+CUSTOMER_SUPPORT_ISSUE_ADMIN = _MESSAGES["customer_support_issue_admin"]
