@@ -310,6 +310,47 @@ async def test_courier_and_customer_exception_reports_leave_request_open():
 
 
 @pytest.mark.asyncio
+async def test_customer_can_report_support_issue_for_any_active_owned_delivery():
+    request = SimpleNamespace(
+        reference_code="ARK-ACT1",
+        status=DeliveryRequestStatus.IN_PROGRESS,
+    )
+    repository = SimpleNamespace(
+        get_for_customer=AsyncMock(return_value=request),
+        report_customer_delivery_problem=AsyncMock(),
+    )
+    operations_repository = SimpleNamespace(
+        create_customer_delivery_support_issue=AsyncMock(
+            return_value={"reference_code": "SUP-AC71B2D3"}
+        )
+    )
+    state = FakeState()
+    callback = make_callback("deliveries:problem:active-request", 775051)
+
+    await start_customer_delivery_problem_handler(
+        callback,
+        state,  # type: ignore[arg-type]
+        repository,
+    )
+
+    assert state.current is CustomerDeliveryStates.awaiting_problem_reason
+    message = make_message(775051, "Courier has not arrived at the pickup point")
+    await collect_customer_delivery_problem_handler(
+        message,  # type: ignore[arg-type]
+        state,  # type: ignore[arg-type]
+        repository,
+        frozenset({990051}),
+        operations_repository,
+    )
+
+    operations_repository.create_customer_delivery_support_issue.assert_awaited_once()
+    repository.report_customer_delivery_problem.assert_not_awaited()
+    acknowledgement = message.answer.await_args.args[0]
+    assert "ARK-ACT1" in acknowledgement
+    assert "SUP-AC71B2D3" in acknowledgement
+
+
+@pytest.mark.asyncio
 async def test_customer_cannot_confirm_another_customers_delivery():
     repository = InMemoryDeliveryRequestRepository()
     request_id = await create_accepted_request(repository)
