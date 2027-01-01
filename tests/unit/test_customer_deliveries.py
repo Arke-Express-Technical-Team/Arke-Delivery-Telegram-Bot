@@ -149,7 +149,10 @@ def test_customer_detail_keyboard_exposes_only_state_relevant_actions():
     completed_buttons = [button for row in completed_keyboard.inline_keyboard for button in row]
 
     assert any(button.callback_data == "payment:resume:request-123" for button in pending_buttons)
-    assert any(button.callback_data == "deliveries:repeat:request-123" for button in completed_buttons)
+    assert any(
+        button.callback_data == "deliveries:repeat:request-123"
+        for button in completed_buttons
+    )
 
 
 @pytest.mark.asyncio
