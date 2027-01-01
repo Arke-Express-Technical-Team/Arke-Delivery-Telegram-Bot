@@ -20,6 +20,9 @@ from bot.messages import (
     COURIER_UNABLE_ADMIN,
     CUSTOMER_DELIVERY_DISPATCHED,
     CUSTOMER_DELIVERY_PROBLEM_ADMIN,
+    CUSTOMER_CONFIRMATION_REMINDER_MESSAGE,
+    CUSTOMER_CONFIRMATION_OVERDUE_ADMIN,
+    SUPPORT_ISSUE_RESOLVED_CUSTOMER,
     DELIVERY_ACCEPTED_MESSAGE_TEMPLATE,
     DELIVERY_COMPLETED_ADMIN,
     DELIVERY_COMPLETED_COURIER,
@@ -226,6 +229,9 @@ class PaystackWebhookWorker:
                 "delivery_completed_admin",
                 "courier_unable_to_deliver_admin",
                 "customer_delivery_problem_admin",
+                "support_issue_resolved_customer",
+                "customer_confirmation_reminder_customer",
+                "customer_confirmation_overdue_admin",
             }:
                 delivery = await self._payment_service.get_delivery_request_for_notification(
                     request_id
@@ -316,6 +322,35 @@ class PaystackWebhookWorker:
                             request_code=request_code,
                             courier_username=escape(courier_username),
                             reason=escape(str(payload.get("reason", "No reason supplied"))),
+                        ),
+                        reply_markup=build_admin_dispatch_notification_keyboard(request_id),
+                        parse_mode="HTML",
+                    )
+                elif notification_type == "support_issue_resolved_customer":
+                    await self._bot.send_message(
+                        chat_id,
+                        SUPPORT_ISSUE_RESOLVED_CUSTOMER.format(
+                            issue_reference=escape(str(payload.get("issue_reference", "Support issue"))),
+                            request_code=request_code,
+                            resolution=escape(str(payload.get("resolution", "The support team reviewed your report."))),
+                        ),
+                        parse_mode="HTML",
+                    )
+                elif notification_type == "customer_confirmation_reminder_customer":
+                    await self._bot.send_message(
+                        chat_id,
+                        CUSTOMER_CONFIRMATION_REMINDER_MESSAGE.format(
+                            request_code=request_code
+                        ),
+                        reply_markup=build_customer_delivery_confirmation_keyboard(request_id),
+                        parse_mode="HTML",
+                    )
+                elif notification_type == "customer_confirmation_overdue_admin":
+                    await self._bot.send_message(
+                        chat_id,
+                        CUSTOMER_CONFIRMATION_OVERDUE_ADMIN.format(
+                            request_code=request_code,
+                            issue_reference=escape(str(payload.get("issue_reference", "Support issue"))),
                         ),
                         reply_markup=build_admin_dispatch_notification_keyboard(request_id),
                         parse_mode="HTML",
