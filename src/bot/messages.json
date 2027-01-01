@@ -155,5 +155,6 @@
   "courier_unable_received": "Your report for delivery request {request_code} has been sent to Arke Express. The delivery remains in progress for admin follow-up.",
   "operation_reason_invalid": "Please send a reason between 3 and 500 characters.",
   "courier_access_denied": "You are not authorized to access courier tools.",
-  "courier_action_unavailable": "Courier actions are temporarily unavailable. Please try again shortly."
+  "courier_action_unavailable": "Courier actions are temporarily unavailable. Please try again shortly.",
+  "admin_dispatch_request_card": "{request_code}\n{pickup_name} → {dropoff_name}\nStatus: {status}"
 }
