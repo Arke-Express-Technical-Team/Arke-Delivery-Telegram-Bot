@@ -14,6 +14,7 @@ alter table public.delivery_operation_events
         'delivery_confirmed',
         'courier_unable_to_deliver',
         'customer_delivery_problem',
+        'customer_support_issue_reported',
         'customer_confirmation_overdue',
         'support_issue_resolved'
     )),
@@ -30,6 +31,7 @@ create table if not exists public.delivery_support_issues (
         references public.delivery_operation_events(id) on delete restrict,
     issue_type text not null check (issue_type in (
         'customer_delivery_problem',
+        'customer_support_request',
         'courier_unable_to_deliver',
         'confirmation_overdue'
     )),
@@ -79,6 +81,7 @@ alter table public.payment_notification_outbox
         'delivery_completed_admin',
         'courier_unable_to_deliver_admin',
         'customer_delivery_problem_admin',
+        'customer_support_issue_admin',
         'support_issue_resolved_customer',
         'customer_confirmation_reminder_customer',
         'customer_confirmation_overdue_admin'
@@ -100,6 +103,7 @@ declare
 begin
     v_issue_type := case new.event_type
         when 'customer_delivery_problem' then 'customer_delivery_problem'
+        when 'customer_support_issue_reported' then 'customer_support_request'
         when 'courier_unable_to_deliver' then 'courier_unable_to_deliver'
         when 'customer_confirmation_overdue' then 'confirmation_overdue'
         else null
@@ -176,6 +180,114 @@ as $$
     order by issue.created_at desc
     limit 1;
 $$;
+
+create or replace function public.create_customer_delivery_support_issue(
+    p_request_id uuid,
+    p_customer_telegram_id bigint,
+    p_description text,
+    p_admin_telegram_user_ids bigint[],
+    p_idempotency_key text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $
+declare
+    v_request public.delivery_requests%rowtype;
+    v_existing public.delivery_operation_events%rowtype;
+    v_event public.delivery_operation_events%rowtype;
+    v_issue public.delivery_support_issues%rowtype;
+    v_admin_id bigint;
+begin
+    if p_customer_telegram_id is null or p_customer_telegram_id <= 0
+       or p_description is null or length(trim(p_description)) not between 3 and 500
+       or p_idempotency_key is null
+       or length(trim(p_idempotency_key)) not between 1 and 128
+       or exists (
+           select 1 from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[])) admin_id
+           where admin_id <= 0
+       ) then
+        raise exception 'Invalid customer support issue details';
+    end if;
+
+    select * into v_existing
+    from public.delivery_operation_events
+    where idempotency_key = p_idempotency_key;
+    if found then
+        if v_existing.delivery_request_id <> p_request_id
+           or v_existing.actor_telegram_id <> p_customer_telegram_id
+           or v_existing.event_type <> 'customer_support_issue_reported'
+           or v_existing.reason <> trim(p_description) then
+            raise exception 'Idempotency key was reused for another support report';
+        end if;
+        select * into v_issue
+        from public.delivery_support_issues
+        where source_event_id = v_existing.id;
+        if not found then
+            raise exception 'The saved support report is missing its issue record';
+        end if;
+        return jsonb_build_object(
+            'id', v_issue.id,
+            'reference_code', v_issue.reference_code,
+            'status', v_issue.status,
+            'created_at', v_issue.created_at
+        );
+    end if;
+
+    select * into v_request
+    from public.delivery_requests
+    where id = p_request_id
+      and customer_telegram_id = p_customer_telegram_id
+      and status not in ('completed', 'cancelled')
+    for update;
+    if not found then
+        return null;
+    end if;
+
+    insert into public.delivery_operation_events (
+        delivery_request_id, event_type, actor_role, actor_telegram_id,
+        reason, idempotency_key
+    ) values (
+        v_request.id, 'customer_support_issue_reported', 'customer',
+        p_customer_telegram_id, trim(p_description), p_idempotency_key
+    ) returning * into v_event;
+
+    select * into v_issue
+    from public.delivery_support_issues
+    where source_event_id = v_event.id;
+    if not found then
+        raise exception 'The support issue trigger did not create an issue record';
+    end if;
+
+    for v_admin_id in
+        select distinct admin_user.telegram_id
+        from unnest(coalesce(p_admin_telegram_user_ids, '{}'::bigint[]))
+             as admin_user(telegram_id)
+        where admin_user.telegram_id > 0
+    loop
+        insert into public.payment_notification_outbox (
+            payment_event_id, delivery_event_id, notification_type,
+            telegram_chat_id, delivery_request_id, notification_payload
+        ) values (
+            null, v_event.id, 'customer_support_issue_admin',
+            v_admin_id, v_request.id,
+            jsonb_build_object(
+                'issue_reference', v_issue.reference_code,
+                'reason', trim(p_description)
+            )
+        )
+        on conflict do nothing;
+    end loop;
+
+    return jsonb_build_object(
+        'id', v_issue.id,
+        'reference_code', v_issue.reference_code,
+        'status', v_issue.status,
+        'created_at', v_issue.created_at
+    );
+end;
+$;
 
 create or replace function public.list_admin_delivery_exceptions(
     p_limit integer default 5,
@@ -609,6 +721,8 @@ revoke all on function public.create_support_issue_from_operation_event()
     from public, anon, authenticated;
 revoke all on function public.get_customer_support_issue_reference(uuid, bigint, text)
     from public, anon, authenticated;
+revoke all on function public.create_customer_delivery_support_issue(uuid, bigint, text, bigint[], text)
+    from public, anon, authenticated;
 revoke all on function public.list_admin_delivery_exceptions(integer, integer)
     from public, anon, authenticated;
 revoke all on function public.get_admin_delivery_support_issue(uuid)
@@ -621,6 +735,8 @@ revoke all on function public.get_admin_operations_dashboard(text, integer, inte
     from public, anon, authenticated;
 
 grant execute on function public.get_customer_support_issue_reference(uuid, bigint, text)
+    to service_role;
+grant execute on function public.create_customer_delivery_support_issue(uuid, bigint, text, bigint[], text)
     to service_role;
 grant execute on function public.list_admin_delivery_exceptions(integer, integer)
     to service_role;
