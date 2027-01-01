@@ -296,11 +296,13 @@ class PaystackWebhookWorker:
                         DELIVERY_COMPLETED_ADMIN.format(request_code=request_code),
                     )
                 elif notification_type == "courier_unable_to_deliver_admin":
-                    courier_id = payload.get("courier_id")
-                    try:
-                        courier_id = int(courier_id)
-                    except (TypeError, ValueError):
-                        courier_id = None
+                    raw_courier_id = payload.get("courier_id")
+                    courier_id = (
+                        raw_courier_id
+                        if isinstance(raw_courier_id, int)
+                        and not isinstance(raw_courier_id, bool)
+                        else None
+                    )
                     courier_username = (
                         await self._telegram_username_resolver.resolve_display_username(
                             courier_id
