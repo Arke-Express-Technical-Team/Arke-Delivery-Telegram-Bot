@@ -52,7 +52,7 @@ Implemented on branch `feat/phase-2-courier-dispatch-fulfillment`. The courier a
 - [x] **14. Add an exceptions queue.** Added paginated open customer/courier issues and overdue confirmations. Admins can record a resolution; the customer outcome is queued through the notification outbox. The request lifecycle is not changed by issue resolution or reminders.
 - [x] **15. Expand admin dashboard.** Added counts and paginated status views for paid, accepted, in-progress, awaiting-customer-confirmation and completed requests, including assignment and recent activity.
 - [ ] **16. Add cancellation and payment resolution.** EXCLUDED from this implementation as requested. No Phase 3 cancellation or refund workflow has been added.
-- [x] **17. Improve payment recovery.** Added explicit payment-status checks and clearer retry guidance. A partial unique index and service-side reuse rule prevent multiple pending checkout attempts for one delivery.
+- [x] **17. Improve payment recovery.** Added explicit payment-status checks and clearer retry guidance. A partial unique index and service-side reuse rule prevent multiple pending checkout attempts for one delivery. Verified failed/abandoned attempts are closed through a pending-only RPC, so a delayed check cannot overwrite a webhook-confirmed success.
 
 
 
