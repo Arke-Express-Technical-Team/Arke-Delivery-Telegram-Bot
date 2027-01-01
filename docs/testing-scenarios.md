@@ -386,3 +386,32 @@ The customer list/detail RPCs must filter by both request identifier (when appli
 | Reassignment/exception/confirmation callback is stale | Conditional database operations reject stale ownership/state; the UI asks the user to refresh. |
 | Run Phase 2 pgTAP tests | RLS/grants, courier scoping, transition rules, idempotency, event history and outbox insertion are verified. |
 | Production deployment | Apply migration `20270101005000_phase_2_courier_dispatch.sql` to the target Supabase project before deploying the application branch. |
+
+
+## Phase 3 — Support and operational visibility
+
+### Customer support
+1. Open the customer start menu and choose Help. Confirm the support guidance and configured owner contact link are shown.
+2. Open an owned delivery awaiting customer confirmation and choose Report a problem. Submit a 3–500 character issue description.
+3. Confirm the customer receives an acknowledgment containing a `SUP-XXXXXXXX` reference, the customer problem event and support issue are persisted once, and configured admins are notified through the outbox.
+4. Try to report against a delivery owned by another Telegram account. Confirm the repository rejects it and no issue is created.
+
+### Exceptions and resolution
+1. Record a courier inability report and a customer delivery problem. Confirm both appear in the paginated admin exceptions queue with request reference, issue type and description.
+2. Configure `CUSTOMER_CONFIRMATION_REMINDER_HOURS=1` in a non-production environment and create an undisputed request awaiting customer confirmation with a handoff timestamp older than one hour. Confirm the reminder sweep creates one overdue issue and queues customer/admin outbox notifications.
+3. Run the reminder sweep again immediately. Confirm it does not enqueue a duplicate reminder.
+4. Create an unresolved customer delivery problem for an awaiting-confirmation request. Confirm the reminder sweep suppresses the customer confirmation reminder while the dispute is open.
+5. Resolve an open issue as an authorized admin. Confirm the resolution is auditable, a customer outcome is queued once, the support issue becomes resolved, and delivery/payment statuses do not change.
+6. Confirm overdue or disputed requests remain awaiting customer confirmation until the existing customer receipt-confirmation operation changes the lifecycle.
+
+### Admin dashboard
+1. Seed requests across paid, accepted, in-progress, awaiting-customer-confirmation and completed statuses. Confirm all five counts are accurate.
+2. Open every status page and verify page boundaries, previous/next navigation and refresh behavior.
+3. Confirm in-progress rows show assigned courier names when available and the activity section shows recent operations without exposing Telegram numeric IDs.
+
+### Payment recovery
+1. Open a pending request and use Resume latest payment. Confirm the existing pending checkout URL is reused rather than creating another attempt.
+2. Start two checkout initializations concurrently for one delivery. Confirm the database allows at most one pending payment attempt and the losing caller reuses the existing checkout or receives a safe in-progress response.
+3. Click Check payment status while Paystack still reports a pending transaction. Confirm no new checkout is initialized and the customer is advised not to pay again while the provider is processing.
+4. Simulate a successful Paystack verification with a delayed webhook. Confirm the status check queues the deterministic reconciliation event and the existing worker processes payment confirmation once.
+5. Verify mismatched amount, currency or provider reference is rejected and does not mark the delivery paid.
